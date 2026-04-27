@@ -7,9 +7,9 @@
 ***
 
 **Date Log**
-
-- 2026/4/20 - Project Start (Day 1)
+- 2026/4/27 - The HTML demo is ready.push to show.
 - 2026/4/26 - Hardware Migration Decision: Switched primary development platform from CC2540 to ESP32-S3 for better LED strip control and development convenience. CC2540 remains the target for future mass production due to its ultra-low power and cost. Current dev tip: Use an ATX breakout board for convenient 5V/3.3V power. Awaiting PCB.
+- 2026/4/20 - Project Start (Day 1)
 
 ***
 
