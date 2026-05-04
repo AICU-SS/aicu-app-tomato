@@ -1,0 +1,14 @@
+{
+  "C_Cpp.intelliSenseEngine": "default",
+  "clangd.path": "C:\\Espressif\\tools\\esp-clang\\esp-20.1.1_20250829\\esp-clang\\bin\\clangd.exe",
+  "clangd.arguments": [
+    "--background-index",
+    "--query-driver=**",
+    "--compile-commands-dir=e:\\code\\FocusGuard_Tomato_Light\\Firmware\\prototype_esp32s3\\esp32v3\\v1.0.3 esp-idf\\TheTomato\\build"
+  ],
+  "idf.currentSetup": "F:\\esp\\.espressif\\v6.0\\esp-idf",
+  "idf.portWin": "COM3",
+  "idf.openOcdConfigs": [
+    "board/esp32s3-builtin.cfg"
+  ]
+}

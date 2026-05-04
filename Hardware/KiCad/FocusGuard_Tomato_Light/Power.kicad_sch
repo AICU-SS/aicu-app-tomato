@@ -1565,6 +1565,12 @@
 					(unit 1)
 				)
 			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "R1")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -1678,6 +1684,12 @@
 					(unit 1)
 				)
 			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "P2")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -1754,6 +1766,12 @@
 		(instances
 			(project "FocusGuard_Tomato_Light"
 				(path "/7899a079-ac1f-400d-8c75-974c89dfbad1/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "R2")
+					(unit 1)
+				)
+			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
 					(reference "R2")
 					(unit 1)
 				)
@@ -1840,6 +1858,12 @@
 					(unit 1)
 				)
 			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "C3")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -1918,6 +1942,12 @@
 		(instances
 			(project "FocusGuard_Tomato_Light"
 				(path "/7899a079-ac1f-400d-8c75-974c89dfbad1/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "C1")
+					(unit 1)
+				)
+			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
 					(reference "C1")
 					(unit 1)
 				)
@@ -2004,6 +2034,12 @@
 					(unit 1)
 				)
 			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "C2")
+					(unit 1)
+				)
+			)
 		)
 	)
 	(symbol
@@ -2083,6 +2119,12 @@
 		(instances
 			(project "FocusGuard_Tomato_Light"
 				(path "/7899a079-ac1f-400d-8c75-974c89dfbad1/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
+					(reference "U1")
+					(unit 1)
+				)
+			)
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227/c973ca05-4048-42e2-8d9c-dedf5a63ade4"
 					(reference "U1")
 					(unit 1)
 				)

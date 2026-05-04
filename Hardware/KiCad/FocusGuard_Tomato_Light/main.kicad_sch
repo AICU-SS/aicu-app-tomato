@@ -52,6 +52,52 @@
 		)
 	)
 	(sheet
+		(at 109.22 120.65)
+		(size 41.91 39.37)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "b8c1e96c-356f-472d-b6c6-77a1b145770f")
+		(property "Sheetname" "esp32s3"
+			(at 109.22 119.9384 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "esp32s3.kicad_sch"
+			(at 109.22 160.6046 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "main"
+				(path "/a386f572-083b-4cb3-80df-21e32a49d227"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
 		(at 200.66 22.86)
 		(size 64.77 48.26)
 		(exclude_from_sim no)
