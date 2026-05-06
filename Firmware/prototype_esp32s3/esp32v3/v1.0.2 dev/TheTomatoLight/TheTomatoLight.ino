@@ -2,6 +2,7 @@
 #include <WebServer.h>
 #include <Adafruit_NeoPixel.h>
 #include <ArduinoJson.h>
+#include "tomato_hardware.h"
 
 // ==================== 硬件配置 ====================
 #define LED_PIN     14
@@ -16,6 +17,7 @@ Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 // ==================== 状态机 ====================
 enum SystemState {
   STATE_IDLE_OFF,
+  STATE_DEMO_MODE,      // 展示模式
   STATE_GREEN_FOCUS,
   STATE_GREEN_WARNING,
   STATE_YELLOW_BREAK,
@@ -37,6 +39,14 @@ const unsigned long FLASHING_DURATION = 10 * 1000;
 unsigned long lastBreathUpdate = 0;
 int breathBrightness = 0;
 bool breathDirection = true;
+int breathStep = 5;                // 呼吸步长，控制呼吸频率
+unsigned long lastFrequencyUpdate = 0; // 上次更新呼吸频率的时间
+const int ACTIVE_LEDS = 25;        // 实际点亮的灯珠数量（熄灭5颗）
+
+// ==================== 展示流程 ====================
+bool isInDemoMode = false;         // 是否在展示模式
+int demoStep = 0;                  // 展示步骤
+unsigned long demoStartTime = 0;   // 展示开始时间
 
 // ==================== 网络 ====================
 const char* ssid = "Hi_juice";
@@ -66,8 +76,8 @@ void setState(SystemState newState) {
   currentState = newState;
   stateStartTime = millis();
 
-  // 运行中标记：只有待机是停止，其他全部是运行
-  isTimerRunning = (newState != STATE_IDLE_OFF);
+  // 运行中标记：待机和展示模式是停止，其他是运行
+  isTimerRunning = (newState != STATE_IDLE_OFF && newState != STATE_DEMO_MODE);
 
   Serial.print("状态切换: ");
   Serial.println(newState);
@@ -77,8 +87,106 @@ void setState(SystemState newState) {
   updateLEDs();
 }
 
+// ==================== 展示流程处理 ====================
+void updateDemoMode() {
+  unsigned long currentTime = millis();
+  unsigned long elapsed = currentTime - demoStartTime;
+  int extinguished = 0;
+
+  switch (demoStep) {
+    case 0:
+      strip.fill(strip.Color(0, 255, 0));
+      strip.setBrightness(255);
+      strip.show();
+      if (elapsed > 1000) {
+        demoStep = 1;
+        demoStartTime = currentTime;
+        Serial.println("展示步骤1: 开始分段熄灭");
+      }
+      break;
+
+    case 1:
+      strip.fill(strip.Color(0, 255, 0));
+      strip.setBrightness(255);
+      extinguished = (elapsed / 500) * 5;
+      if (extinguished > NUM_LEDS) extinguished = NUM_LEDS;
+      for (int i = NUM_LEDS - extinguished; i < NUM_LEDS; i++) {
+        strip.setPixelColor(i, 0);
+      }
+      strip.show();
+      if (elapsed > 3000) {
+        demoStep = 2;
+        demoStartTime = currentTime;
+        Serial.println("展示步骤2: 跑马灯效果");
+      }
+      break;
+
+    case 2:
+      runMarqueeEffect(strip.Color(0, 255, 0));
+      strip.setBrightness(200);
+      strip.show();
+      if (elapsed > 3000) {
+        demoStep = 3;
+        demoStartTime = currentTime;
+        Serial.println("展示步骤3: 切换黄灯");
+      }
+      break;
+
+    case 3:
+      strip.fill(strip.Color(255, 255, 0));
+      strip.setBrightness(200);
+      strip.show();
+      if (elapsed > 1000) {
+        demoStep = 4;
+        demoStartTime = currentTime;
+        Serial.println("展示步骤4: 全灭");
+      }
+      break;
+
+    case 4:
+      strip.clear();
+      strip.show();
+      if (elapsed > 500) {
+        demoStep = 5;
+        demoStartTime = currentTime;
+        Serial.println("展示步骤5: 结束展示，进入正常专注状态");
+      }
+      break;
+
+    case 5:
+      isInDemoMode = false;
+      demoStep = 0;
+      setState(STATE_GREEN_FOCUS);
+      break;
+  }
+}
+
+// ==================== 更新呼吸频率（每5分钟变慢） ====================
+void updateBreathFrequency() {
+  unsigned long currentTime = millis();
+  unsigned long elapsed = currentTime - stateStartTime;
+  
+  // 每5分钟更新一次呼吸频率
+  if (currentTime - lastFrequencyUpdate > 5 * 60 * 1000) {
+    lastFrequencyUpdate = currentTime;
+    
+    // 计算已经过去的5分钟间隔数
+    int intervals = elapsed / (5 * 60 * 1000);
+    
+    // 呼吸步长逐渐减小，频率变慢（最小步长为1）
+    breathStep = max(1, 5 - intervals);
+    Serial.printf("呼吸频率更新: 步长 = %d\n", breathStep);
+  }
+}
+
 // ==================== 灯光 ====================
 void updateLEDs() {
+  // 展示模式有独立的灯光处理
+  if (currentState == STATE_DEMO_MODE) {
+    updateDemoMode();
+    return;
+  }
+
   strip.clear();
   uint32_t color = 0;
   uint8_t brightness = 100;
@@ -89,17 +197,32 @@ void updateLEDs() {
       strip.show();
       return;
 
-    case STATE_GREEN_FOCUS:
+    case STATE_GREEN_FOCUS: {
+      // 更新呼吸频率
+      updateBreathFrequency();
+      
       color = strip.Color(0, 255, 0);
       if (currentTime - lastBreathUpdate > 20) {
         lastBreathUpdate = currentTime;
-        breathBrightness += breathDirection ? 5 : -5;
+        breathBrightness += breathDirection ? breathStep : -breathStep;
         if (breathBrightness >= 255) { breathBrightness = 255; breathDirection = false; }
         if (breathBrightness <= 50)  { breathBrightness = 50;  breathDirection = true; }
       }
       brightness = breathBrightness;
-      strip.fill(color);
+      
+      // 动态计算点亮的灯珠数量：前5分钟30颗全开，每5分钟关闭5颗
+      unsigned long elapsed = currentTime - stateStartTime;
+      int fiveMinuteIntervals = elapsed / (5 * 60 * 1000); // 计算经过了多少个5分钟间隔
+      int ledsToLight = NUM_LEDS - (fiveMinuteIntervals * 5);
+      if (ledsToLight < 0) ledsToLight = 0;
+      if (ledsToLight > NUM_LEDS) ledsToLight = NUM_LEDS;
+      
+      // 点亮计算得出的灯珠数量
+      for (int i = 0; i < ledsToLight; i++) {
+        strip.setPixelColor(i, color);
+      }
       break;
+    }
 
     case STATE_GREEN_WARNING:
     case STATE_YELLOW_WARNING:
@@ -128,6 +251,7 @@ void updateLEDs() {
 const char* getStateText(SystemState state) {
   switch(state) {
     case STATE_IDLE_OFF: return "待机";
+    case STATE_DEMO_MODE: return "展示中";
     case STATE_GREEN_FOCUS: return "专注中";
     case STATE_GREEN_WARNING: return "专注中 (即将切换)";
     case STATE_YELLOW_BREAK: return "休息中";
@@ -195,6 +319,10 @@ void updateStateMachine() {
 
     case STATE_IDLE_OFF:
       break;
+
+    case STATE_DEMO_MODE:
+      // 展示模式由updateDemoMode()独立处理
+      break;
   }
 }
 
@@ -235,8 +363,12 @@ void checkButton() {
   if ((currentTime - lastDebounceTime) > DEBOUNCE_DELAY) {
     // 【运行中直接屏蔽按键】
     if (currentButtonState == LOW && currentState == STATE_IDLE_OFF) {
-      Serial.println("物理按键：启动番茄");
-      setState(STATE_GREEN_FOCUS);
+      Serial.println("物理按键：启动展示流程");
+      // 进入展示模式
+      isInDemoMode = true;
+      demoStep = 0;
+      demoStartTime = currentTime;
+      setState(STATE_DEMO_MODE);
     }
   }
   lastButtonState = currentButtonState;
@@ -491,6 +623,95 @@ void handleRoot() {
             .break-timer { font-size: 3.5em; }
             .break-message { font-size: 1.3em; }
         }
+
+        /* 协议弹窗样式 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 25px;
+            background: linear-gradient(135deg, #00b894, #00cec9);
+            color: white;
+        }
+
+        .modal-header h3 {
+            margin: 0;
+            font-size: 1.4em;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.8em;
+            cursor: pointer;
+            padding: 0 10px;
+        }
+
+        .modal-body {
+            padding: 25px;
+            color: #333;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        .modal-body p {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .modal-body a {
+            color: #00b894;
+            text-decoration: none;
+        }
+
+        .modal-body a:hover {
+            text-decoration: underline;
+        }
+
+        /* 底部版权链接 */
+        .footer {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            font-size: 0.9em;
+        }
+
+        .footer a {
+            color: rgba(0, 0, 0, 0.4);
+            text-decoration: none;
+            padding: 8px 15px;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 20px;
+        }
+
+        .footer a:hover {
+            color: #00b894;
+            background: rgba(255, 255, 255, 1);
+        }
     </style>
 </head>
 <body>
@@ -534,6 +755,33 @@ void handleRoot() {
         </div>
     </div>
 
+    <!-- Apache License 2.0 协议弹窗 -->
+    <div id="licenseModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📜 Apache License 2.0</h3>
+                <button class="modal-close" onclick="closeLicenseModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Copyright (c) 2026 悦和美物（YinHarmonoy，chider）</p>
+                <p>Licensed under the Apache License, Version 2.0 (the "License");</p>
+                <p>you may not use this file except in compliance with the License.</p>
+                <p>You may obtain a copy of the License at</p>
+                <p><a href="http://www.apache.org/licenses/LICENSE-2.0" target="_blank">http://www.apache.org/licenses/LICENSE-2.0</a></p>
+                <p>Unless required by applicable law or agreed to in writing, software</p>
+                <p>distributed under the License is distributed on an "AS IS" BASIS,</p>
+                <p>WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</p>
+                <p>See the License for the specific language governing permissions and</p>
+                <p>limitations under the License.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部版权链接 -->
+    <div class="footer">
+        <a href="#" onclick="openLicenseModal()">📜 Apache License 2.0</a>
+    </div>
+
     <script>
         const STATE = {
             IDLE: 0,
@@ -553,6 +801,11 @@ void handleRoot() {
         let lastTouchTime = 0;
         const TOUCH_COOLDOWN = 2000;
         const POLL_INTERVAL = 1000;
+        
+        // 呼吸效果同步变量
+        let breathSpeed = 0.002;
+        let breathBrightness = 128;
+        let breathDirection = true;
 
         const initContainer = document.getElementById('initContainer');
         const focusContainer = document.getElementById('focusContainer');
@@ -588,8 +841,8 @@ void handleRoot() {
             function animate() {
                 if (localState !== STATE.FOCUS && localState !== STATE.WARNING_FOCUS) return;
                 ctx.clearRect(0, 0, width, height);
-                const breathingSpeed = 0.002;
-                const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * breathingSpeed));
+                // 使用同步的呼吸速度参数
+                const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * breathSpeed));
                 const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, maxRadius * pulse);
                 const colorStart = 'rgba(0, 184, 148, 0.9)';
                 const colorEnd = 'rgba(0, 184, 148, 0)';
@@ -620,6 +873,18 @@ void handleRoot() {
             const remaining = data.remaining;
             const isFocusPhase = data.isFocusPhase;
             const isBreakPhase = data.isBreakPhase;
+            
+            // 同步呼吸效果参数
+            if (data.breathSpeed !== undefined) {
+                // 将硬件步长转换为Web呼吸速度
+                breathSpeed = 0.001 + (6 - data.breathSpeed) * 0.0005;
+            }
+            if (data.breathBrightness !== undefined) {
+                breathBrightness = data.breathBrightness;
+            }
+            if (data.breathDirection !== undefined) {
+                breathDirection = data.breathDirection;
+            }
             
             const minutes = Math.floor(remaining / 60000);
             const seconds = Math.floor((remaining % 60000) / 1000);
@@ -744,6 +1009,22 @@ void handleRoot() {
             }
         });
 
+        // 协议弹窗功能
+        function openLicenseModal() {
+            document.getElementById('licenseModal').style.display = 'flex';
+        }
+
+        function closeLicenseModal() {
+            document.getElementById('licenseModal').style.display = 'none';
+        }
+
+        // ESC键关闭弹窗
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeLicenseModal();
+            }
+        });
+
         window.onload = async () => {
             await syncStatus();
             startPolling();
@@ -771,6 +1052,11 @@ void handleApiStatus() {
   doc["isFocusPhase"] = (currentState == STATE_GREEN_FOCUS || currentState == STATE_GREEN_WARNING);
   doc["isBreakPhase"] = (currentState == STATE_YELLOW_BREAK || currentState == STATE_YELLOW_WARNING || currentState == STATE_YELLOW_FLASHING);
   doc["version"] = "1.0.2";
+  
+  // 呼吸效果同步字段
+  doc["breathSpeed"] = breathStep;  // 呼吸步长，控制呼吸频率
+  doc["breathBrightness"] = breathBrightness;  // 当前呼吸亮度
+  doc["breathDirection"] = breathDirection;    // 呼吸方向
   
   String res;
   serializeJson(doc, res);
@@ -811,6 +1097,9 @@ void setup() {
   strip.show();
 
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  
+  // 初始化额外硬件
+  tomato_hardware_init();
 
   WiFi.begin(ssid, password);
   while (WiFi.status() != WL_CONNECTED) {
@@ -831,5 +1120,10 @@ void loop() {
   updateStateMachine();
   updateLEDs();
   checkButton();
+  
+  // 更新额外硬件状态
+  tomato_update_leds_from_state((int)currentState);
+  tomato_hardware_update();
+  
   delay(10);
 }
