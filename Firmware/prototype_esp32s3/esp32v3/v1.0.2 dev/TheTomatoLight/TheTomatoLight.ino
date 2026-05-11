@@ -5,11 +5,11 @@
 #include "tomato_hardware.h"
 
 // ==================== 硬件配置 ====================
-#define LED_PIN     14
+#define LED_PIN     4
 #define NUM_LEDS    30
 
 // ==================== 按键配置 ====================
-#define BUTTON_PIN  4
+#define BUTTON_PIN  0
 #define DEBOUNCE_DELAY 50
 
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);

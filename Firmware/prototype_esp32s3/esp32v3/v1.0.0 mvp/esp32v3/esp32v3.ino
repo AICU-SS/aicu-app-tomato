@@ -4,8 +4,8 @@
 #include <ArduinoJson.h>
 
 // ==================== 硬件配置 ====================
-#define LED_PIN     14
-#define NUM_LEDS    30
+#define LED_PIN     10
+#define NUM_LEDS    60
 
 // ==================== 按键配置 ====================
 #define BUTTON_PIN  4
