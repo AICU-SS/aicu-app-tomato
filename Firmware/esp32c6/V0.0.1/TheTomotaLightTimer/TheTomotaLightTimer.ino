@@ -2,10 +2,13 @@
 #include <WebServer.h>
 #include <Adafruit_NeoPixel.h>
 
-#define BUTTON_PIN 9
+#define BUTTON_PIN 7
 #define LED_PIN 4
 #define BUZZER_PIN 6
 #define NUM_LEDS 4
+
+#define BUZZER_RESOLUTION 8
+#define BUZZER_FREQ 5000
 
 const char* ssid = "Hi_juice";
 const char* password = "aa555888";
@@ -71,6 +74,8 @@ void startTimer() {
     startTime = millis();
     timerLocked = true;
     breathPhase = 0;
+    playCoinSound();
+    coinLightEffect();
 }
 
 void resetTimer() {
@@ -80,7 +85,8 @@ void resetTimer() {
     breathBrightness = 0;
     pixels.clear();
     pixels.show();
-    digitalWrite(BUZZER_PIN, LOW);
+    buzzerOff();
+    updateDisplay();
 }
 
 void playBuzzer() {
@@ -91,6 +97,59 @@ void playBuzzer() {
     digitalWrite(BUZZER_PIN, HIGH);
     delay(100);
     digitalWrite(BUZZER_PIN, LOW);
+}
+
+void buzzerTone(uint16_t freq, uint16_t duration) {
+    ledcWriteTone(BUZZER_PIN, freq);
+    delay(duration);
+    ledcWriteTone(BUZZER_PIN, 0);
+}
+
+void buzzerOff() {
+    ledcWriteTone(BUZZER_PIN, 0);
+}
+
+void playMarioVictory() {
+    const int mario_notes[] = {
+        523, 659, 784, 1047, 1319, 1568, 1047, 784, 659, 523,
+        659, 784, 1047, 1319, 1568, 1047, 784, 659, 784, 1047, 1319
+    };
+    const int mario_durations[] = {
+        150, 150, 150, 150, 300, 300, 150, 150, 150, 150,
+        150, 150, 150, 150, 300, 150, 150, 150, 150, 150, 300
+    };
+    
+    for (int i = 0; i < sizeof(mario_notes) / sizeof(mario_notes[0]); i++) {
+        buzzerTone(mario_notes[i], mario_durations[i]);
+        buzzerOff();
+        delay(30);
+    }
+    buzzerOff();
+}
+
+void playCoinSound() {
+    buzzerTone(800, 100);
+    buzzerOff();
+    delay(50);
+    buzzerTone(1000, 150);
+    buzzerOff();
+}
+
+void coinLightEffect() {
+    pixels.clear();
+    
+    for (int i = 0; i < NUM_LEDS; i++) {
+        pixels.setPixelColor(i, pixels.Color(255, 215, 0));
+        pixels.setBrightness(200);
+        pixels.show();
+        delay(80);
+    }
+    
+    for (int i = NUM_LEDS - 1; i >= 0; i--) {
+        pixels.setPixelColor(i, pixels.Color(0, 0, 0));
+        pixels.show();
+        delay(60);
+    }
 }
 
 void updateBreathEffect() {
@@ -457,8 +516,9 @@ void setup() {
     Serial.begin(115200);
 
     pinMode(BUTTON_PIN, INPUT_PULLUP);
-    pinMode(BUZZER_PIN, OUTPUT);
-    digitalWrite(BUZZER_PIN, LOW);
+    
+    ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
+    buzzerOff();
 
     pixels.begin();
     pixels.clear();
@@ -508,7 +568,7 @@ void loop() {
         if (now - startTime >= BREAK_DURATION) {
             currentState = COMPLETED;
             timerLocked = false;
-            playBuzzer();
+            playMarioVictory();
             Serial.println("Timer completed");
         }
     }
