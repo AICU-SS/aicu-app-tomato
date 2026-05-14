@@ -10,8 +10,8 @@
 #define BUZZER_RESOLUTION 8
 #define BUZZER_FREQ 5000
 
-const char* ssid = "Hi_juice";
-const char* password = "aa555888";
+const char* ssid = "YOUR_SSID";
+const char* password = "YOUR_PASSWORD";
 
 Adafruit_NeoPixel pixels(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 WebServer server(80);
