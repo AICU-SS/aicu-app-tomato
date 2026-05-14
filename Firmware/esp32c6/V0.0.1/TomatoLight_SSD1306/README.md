@@ -1,104 +1,196 @@
-# 🍅 番茄专注灯 SSD1306 版本
+# 🍅 TomatoLight_SSD1306 | 番茄专注灯 SSD1306 版本
 
-## 项目简介
+## 项目简介 | Project Overview
 
-基于 ESP32-C6 的番茄工作法计时器，使用 **SSD1306 OLED 显示屏**，低功耗设计。
+基于 **ESP32-C6** 的番茄工作法计时器，使用 **SSD1306 OLED 显示屏（SPI接口）**、**NeoPixel LED 灯带** 和 **无源蜂鸣器**。
 
-## 显示屏参数
+Pomodoro timer based on ESP32-C6 with SSD1306 OLED display (SPI interface), NeoPixel LED strip, and passive buzzer.
 
-- **尺寸**：1.3英寸
-- **分辨率**：128 × 64
-- **驱动IC**：SSD1306
-- **接口**：I2C
-- **特点**：低功耗、高对比度
+---
 
-## 硬件连接
+## 硬件连接 | Hardware Connection
 
-### GPIO 引脚分配
+### 显示屏接口 | Display Interface
 
-| ESP32-C6 GPIO | 功能 | 说明 |
-|---------------|------|------|
-| GPIO4 | OLED SDA | I2C数据线 |
-| GPIO5 | OLED SCL | I2C时钟线 |
-| GPIO9 | 按键开关 | 内部上拉 |
-| GPIO18 | LED灯带数据 | NeoPixel |
-| GPIO19 | 无源蜂鸣器 | PWM控制 |
+**SSD1306 OLED 使用 SPI 接口**
 
-### 接线图
+| ESP32-C6 GPIO | SSD1306 Pin | Function |
+|--------------|-------------|----------|
+| GPIO15 (TFT_CS) | CS | Chip Select |
+| GPIO20 (TFT_DC) | DC | Data/Command |
+| GPIO21 | RST | Reset (Optional) |
+| GPIO22 (TFT_SCK) | SCK | SPI Clock |
+| GPIO23 (TFT_MOSI) | MOSI | SPI Data |
+| 3.3V | VCC | Power |
+| GND | GND | Ground |
+
+### 其他硬件 | Other Hardware
+
+| ESP32-C6 GPIO | Function | Component |
+|--------------|----------|-----------|
+| GPIO9 | BUTTON_PIN | Tactile Button (INPUT_PULLUP) |
+| GPIO18 | LED_PIN | NeoPixel Data |
+| GPIO19 | BUZZER_PIN | Passive Buzzer (PWM) |
+
+### 接线图 | Wiring Diagram
 
 ```
-ESP32-C6              SSD1306 OLED
-──────────────────────────────────────────────
-GPIO4    ──────────── SDA (第1脚)
-GPIO5    ──────────── SCL (第2脚)
-3.3V    ──────────── VCC (第3脚)
-GND     ──────────── GND (第4脚)
+ESP32-C6              SSD1306 OLED (SPI)
+───────────────────────────────────────────
+GPIO15   ──────────── CS (Pin 2)
+GPIO20   ──────────── DC (Pin 3)
+GPIO21   ──────────── RST (Pin 4)
+GPIO22   ──────────── SCK (Pin 5)
+GPIO23   ──────────── MOSI (Pin 6)
+3.3V     ──────────── VCC (Pin 7)
+GND      ──────────── GND (Pin 8)
+         ──────────── BLK (Pin 1) ──→ 3.3V or GND
 
-ESP32-C6              其他组件
-──────────────────────────────────────────────
-GPIO9    ──────────── 按键开关 ───┬─ 按键另一端 ──── GND
-GPIO18   ──────────── LED灯带 DIN
-GPIO19   ──────────── 无源蜂鸣器 +
-GND      ──────────── 无源蜂鸣器 -
-5V       ──────────── LED灯带 VCC
+ESP32-C6              Other Components
+───────────────────────────────────────────
+GPIO9    ──────────── Button ──┬─ GND
+GPIO18   ──────────── NeoPixel DIN
+GPIO19   ──────────── Buzzer +
+GND      ──────────── Buzzer -
 ```
 
-## 库依赖
+### 显示屏引脚顺序 | Display Pinout
 
-安装以下 Arduino 库：
+```
+1.BLK   2.CS   3.DC   4.RST   5.SCK   6.MOSI   7.VCC   8.GND
+│       │      │      │       │       │        │       │
+└───────┴──────┴──────┴───────┴───────┴────────┴───────┴───────┘
+          (Left to right, component side up)
+          (从左到右，元件面朝上)
+```
 
-| 库名称 | 安装方式 | 用途 |
-|--------|----------|------|
-| **Adafruit SSD1306** | Library Manager 搜索 "SSD1306" | 显示屏驱动 |
-| **Adafruit GFX Library** | Library Manager 搜索 "Adafruit GFX" | 图形库 |
-| **Adafruit NeoPixel** | Library Manager 搜索 "Adafruit NeoPixel" | LED灯带控制 |
+---
 
-## WiFi 配置
+## 软件配置 | Software Configuration
 
-在代码中修改：
+### WiFi 设置 | WiFi Settings
+
 ```cpp
 const char* ssid = "Hi_juice";
 const char* password = "aa555888";
 ```
 
-## 功能特性
+### 时间配置 | Timer Settings
 
-| 功能 | 说明 |
-|------|------|
-| 专注计时 | 25分钟绿色呼吸灯 |
-| 休息计时 | 5分钟黄色常亮 |
-| 完成提示 | 超级玛丽过关音效 + 下水道音效 |
-| 启动提示 | 投币音效 |
-| 关闭灯光 | 完成后自动关闭LED |
-| Web控制 | 开始/重置/状态查看 |
-| Web呼吸效果 | 专注时背景呼吸动画 |
+| Setting | Value | Description |
+|---------|-------|-------------|
+| Focus Duration | 25 minutes | 专注时间 |
+| Break Duration | 5 minutes | 休息时间 |
+| Breath Step | 5 | 呼吸灯亮度步长 |
+| Breath Interval | 20ms | 呼吸灯更新间隔 |
 
-## 显示屏界面
+---
 
-| 状态 | 显示内容 |
-|------|---------|
-| IDLE | "番茄钟"、"等待开始"、25:00 |
-| FOCUS | "专注中"、百分比、倒计时、进度条 |
-| BREAK | "休息中"、百分比、倒计时 |
-| COMPLETED | "已完成" |
+## Web 界面 | Web Interface
 
-## 功耗优化
+连接设备 WiFi 后，在浏览器中访问设备 IP 地址：
 
-- OLED屏幕自发光，无需背光
-- LED在完成状态下自动熄灭
-- 适合电池供电场景
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/` | GET | 主界面（沉浸式番茄钟） |
+| `/status` | GET | 获取计时器状态 (JSON) |
+| `/start` | GET | 开始计时 |
+| `/reset` | GET | 重置计时 |
 
-## 常见问题
+### Web 功能 | Web Features
 
-**Q: 屏幕不显示？**
-- 检查 I2C 地址（默认 0x3C）
-- 检查 SDA/SCL 接线
+- 🎨 **沉浸式专注模式**：全屏体验，绿色呼吸背景
+- 🍅 **番茄计时器**：25分钟专注 + 5分钟休息
+- ⚠️ **干扰检测**：触摸警告提示
+- 📊 **进度条**：实时显示剩余时间
 
-**Q: 编译报错？**
-- 确保安装了 Adafruit SSD1306 和 GFX 库
+---
 
-## 许可证
+## 功能特性 | Features
+
+| Feature | Status | Description |
+|---------|--------|-------------|
+| ✅ | Focus Timer | 25分钟专注计时 |
+| ✅ | Break Timer | 5分钟休息计时 |
+| ✅ | Breathing LED | 绿色呼吸灯效果 |
+| ✅ | Buzzer Sounds | 超级玛丽音效（投币、过关、下水道） |
+| ✅ | SSD1306 Display | 128x64 OLED 显示 |
+| ✅ | Button Control | 物理按钮控制 |
+| ✅ | Web Interface | 远程控制界面 |
+| ✅ | WiFi Connectivity | WiFi 连接 |
+
+---
+
+## 番茄钟流程 | Pomodoro Flow
+
+```
+┌─────────────┐     按下按钮     ┌─────────────┐
+│   IDLE      │ ─────────────→ │   FOCUS     │
+│  等待开始   │                 │   专注中    │
+└─────────────┘                 │ 25:00 → 00:00│
+                                └──────┬──────┘
+                                       │ (时间到)
+                                       ▼
+┌─────────────┐     时间到     ┌─────────────┐
+│  COMPLETED  │ ←──────────── │   BREAK     │
+│    完成     │                 │   休息中    │
+└─────────────┘                 │ 05:00 → 00:00│
+                                └─────────────┘
+```
+
+---
+
+## 音效功能 | Sound Effects
+
+| Sound | Description | Trigger |
+|-------|-------------|---------|
+| **Coin Sound** | 投币音效 | 按下按钮开始计时 |
+| **Mario Victory** | 超级玛丽过关音效 | 完成一个番茄周期 |
+| **Pipe Sound** | 下水道音效 | 周期结束后 |
+
+---
+
+## 库依赖 | Library Dependencies
+
+| Library | Source | Purpose |
+|---------|--------|---------|
+| WiFi | Built-in | WiFi connectivity |
+| WebServer | Built-in | Web server |
+| Adafruit NeoPixel | Library Manager | LED strip control |
+| Adafruit GFX | Library Manager | Graphics library |
+| Adafruit SSD1306 | Library Manager | OLED display driver |
+
+---
+
+## 串口调试 | Serial Debug
+
+| Setting | Value |
+|---------|-------|
+| Baud Rate | 115200 |
+| Data Bits | 8 |
+| Stop Bits | 1 |
+| Parity | None |
+
+### 调试输出示例 | Debug Output Example
+
+```
+WiFi connected
+Server started. IP: 192.168.1.100
+```
+
+---
+
+## 许可证 | License
 
 Apache License 2.0
 
-Copyright (c) 2026 悦和美物
+Copyright (c) 2026 悦和美物 (YinHarmonoy, chider)
+
+---
+
+## 注意事项 | Notes
+
+1. **SSD1306 接口**：本版本使用 **SPI 接口**，如需使用 I2C 接口，请修改初始化代码
+2. **屏幕背光**：BLK 引脚可接 3.3V（常亮）或 GND（关闭），也可接 GPIO 控制
+3. **无源蜂鸣器**：需要外部驱动电路或使用 PWM 直接驱动
+4. **NeoPixel**：确保使用 5V 电源，并添加适当的限流电阻

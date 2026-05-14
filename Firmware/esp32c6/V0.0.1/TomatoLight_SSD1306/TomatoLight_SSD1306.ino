@@ -9,14 +9,19 @@
 #define BUZZER_PIN 19
 #define NUM_LEDS 4
 
+#define BUZZER_CHANNEL 0
 #define BUZZER_RESOLUTION 8
 #define BUZZER_FREQ 5000
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
-#define OLED_RESET -1
 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+#define OLED_SCK  4
+#define OLED_MOSI 5
+#define OLED_DC   7
+#define OLED_RST  6
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_SCK, OLED_DC, OLED_RST, -1);
 
 const char* ssid = "Hi_juice";
 const char* password = "aa555888";
@@ -45,6 +50,94 @@ unsigned long lastBreathUpdate = 0;
 bool buttonPressed = false;
 unsigned long lastButtonTime = 0;
 const unsigned long DEBOUNCE_DELAY = 200;
+
+bool screenOn = false;
+bool displayEnabled = true;
+unsigned long lastScreenOnTime = 0;
+const unsigned long SCREEN_INTERVAL = 10 * 60 * 1000;
+const unsigned long SCREEN_DURATION = 30 * 1000;
+
+#define MAX_STARS 8
+#define MAX_RAINS 15
+int starX[MAX_STARS];
+int starY[MAX_STARS];
+int starLen[MAX_STARS];
+int rainX[MAX_RAINS];
+int rainY[MAX_RAINS];
+int rainLen[MAX_RAINS];
+unsigned long lastAnimUpdate = 0;
+
+void drawMeteorRain() {
+    for (int i = 0; i < MAX_STARS; i++) {
+        if (starY[i] < 16) {
+            for (int j = 0; j < starLen[i]; j++) {
+                int drawY = starY[i] + j;
+                int drawX = starX[i] - j;
+                if (drawX >= 0 && drawX < 128 && drawY >= 0 && drawY < 16) {
+                    display.drawPixel(drawX, drawY, SSD1306_WHITE);
+                }
+            }
+        }
+    }
+}
+
+void updateMeteorRain() {
+    for (int i = 0; i < MAX_STARS; i++) {
+        starX[i] -= 2;
+        starY[i] += 1;
+        if (starX[i] < 0 || starY[i] >= 16) {
+            starX[i] = random(20, 128);
+            starY[i] = 0;
+            starLen[i] = random(3, 8);
+        }
+    }
+}
+
+void drawRainDrop() {
+    for (int i = 0; i < MAX_RAINS; i++) {
+        if (rainY[i] >= 16 && rainY[i] < 64) {
+            for (int j = 0; j < rainLen[i]; j++) {
+                int drawY = rainY[i] + j;
+                if (drawY >= 16 && drawY < 64) {
+                    display.drawPixel(rainX[i], drawY, SSD1306_WHITE);
+                }
+            }
+        }
+    }
+}
+
+void updateRainDrop() {
+    for (int i = 0; i < MAX_RAINS; i++) {
+        rainY[i] += 2;
+        if (rainY[i] >= 64 || rainX[i] < 0) {
+            rainX[i] = random(0, 128);
+            rainY[i] = random(16, 24);
+            rainLen[i] = random(4, 10);
+        }
+    }
+}
+
+void drawScreenSaver() {
+    display.clearDisplay();
+    updateMeteorRain();
+    drawMeteorRain();
+    updateRainDrop();
+    drawRainDrop();
+    display.display();
+}
+
+void initScreenSaver() {
+    for (int i = 0; i < MAX_STARS; i++) {
+        starX[i] = random(20, 128);
+        starY[i] = random(0, 16);
+        starLen[i] = random(3, 8);
+    }
+    for (int i = 0; i < MAX_RAINS; i++) {
+        rainX[i] = random(0, 128);
+        rainY[i] = random(16, 64);
+        rainLen[i] = random(4, 10);
+    }
+}
 
 String getTimeString() {
     unsigned long elapsed = millis() - startTime;
@@ -89,7 +182,6 @@ void startTimer() {
 void resetTimer() {
     currentState = IDLE;
     timerLocked = false;
-    breathPhase = 0;
     breathBrightness = 0;
     pixels.clear();
     pixels.show();
@@ -99,13 +191,13 @@ void resetTimer() {
 }
 
 void buzzerTone(uint16_t freq, uint16_t duration) {
-    ledcWriteTone(BUZZER_PIN, freq);
+    ledcWriteTone(BUZZER_CHANNEL, freq);
     delay(duration);
-    ledcWriteTone(BUZZER_PIN, 0);
+    ledcWriteTone(BUZZER_CHANNEL, 0);
 }
 
 void buzzerOff() {
-    ledcWriteTone(BUZZER_PIN, 0);
+    ledcWriteTone(BUZZER_CHANNEL, 0);
 }
 
 void playMarioVictory() {
@@ -145,14 +237,12 @@ void playCoinSound() {
 
 void coinLightEffect() {
     pixels.clear();
-
     for (int i = 0; i < NUM_LEDS; i++) {
         pixels.setPixelColor(i, pixels.Color(255, 215, 0));
         pixels.setBrightness(200);
         pixels.show();
         delay(80);
     }
-
     for (int i = NUM_LEDS - 1; i >= 0; i--) {
         pixels.setPixelColor(i, pixels.Color(0, 0, 0));
         pixels.show();
@@ -162,54 +252,48 @@ void coinLightEffect() {
 
 void updateDisplay() {
     display.clearDisplay();
-
+    display.setTextColor(SSD1306_WHITE);
     String timeStr = getTimeString();
 
     if (currentState == IDLE) {
-        display.setTextSize(2);
-        display.setTextColor(SSD1306_WHITE);
-        display.setCursor(35, 10);
-        display.print("番茄钟");
+        if (!screenOn) {
+            display.clearDisplay();
+            display.display();
+        }
+    } else if (displayEnabled) {
         display.setTextSize(1);
-        display.setCursor(25, 35);
-        display.print("等待开始");
-        display.setTextSize(2);
-        display.setCursor(30, 50);
-        display.print(timeStr);
-    } else {
-        display.setTextSize(1);
-        display.setTextColor(SSD1306_WHITE);
-
         if (currentState == FOCUS) {
-            display.setCursor(45, 5);
-            display.print("专注中");
+            display.setCursor(2, 0);
+            display.print("Focus");
         } else if (currentState == BREAK) {
-            display.setCursor(45, 5);
-            display.print("休息中");
+            display.setCursor(2, 0);
+            display.print("Break");
         } else {
-            display.setCursor(45, 5);
-            display.print("已完成");
+            display.setCursor(2, 0);
+            display.print("Done!");
         }
 
-        int percent = 100 - (getTimeRemaining() * 100 / (currentState == FOCUS ? FOCUS_DURATION : BREAK_DURATION));
-        display.setCursor(55, 18);
+        int total = (currentState == FOCUS) ? FOCUS_DURATION : BREAK_DURATION;
+        unsigned long remain = getTimeRemaining();
+        int percent = 100 - (remain * 100 / total);
+        
+        display.setCursor(2, 20);
         display.print(percent);
         display.print("%");
 
-        display.setTextSize(3);
-        display.setCursor(10, 32);
+        display.setTextSize(2);
+        display.setCursor(2, 34);
         display.print(timeStr);
 
         int progressWidth = 100;
-        int progressHeight = 6;
+        int progressHeight = 4;
         int progressX = (128 - progressWidth) / 2;
-        int progressY = 58;
+        int progressY = 56;
 
         display.drawRect(progressX, progressY, progressWidth, progressHeight, SSD1306_WHITE);
-        int progress = (getTimeRemaining() * progressWidth) / (currentState == FOCUS ? FOCUS_DURATION : BREAK_DURATION);
-        display.fillRect(progressX, progressY, progressWidth - progress, progressHeight, SSD1306_WHITE);
+        int fillW = (remain * progressWidth) / total;
+        display.fillRect(progressX + fillW, progressY, progressWidth - fillW, progressHeight, SSD1306_WHITE);
     }
-
     display.display();
 }
 
@@ -225,35 +309,22 @@ unsigned long getTimeRemaining() {
 
 void updateBreathEffect() {
     if (currentState == IDLE || currentState == COMPLETED) {
+        pixels.clear();
+        pixels.show();
         return;
     }
 
-    pixels.clear();
-
-    uint32_t color;
     unsigned long currentTime = millis();
-
-    switch (currentState) {
-        case FOCUS: {
-            color = pixels.Color(0, 255, 0);
-            if (currentTime - lastBreathUpdate > 20) {
-                lastBreathUpdate = currentTime;
-                breathBrightness += breathDirection ? breathStep : -breathStep;
-                if (breathBrightness >= 255) { breathBrightness = 255; breathDirection = false; }
-                if (breathBrightness <= 50)  { breathBrightness = 50;  breathDirection = true; }
-            }
-            pixels.fill(color);
-            pixels.setBrightness(breathBrightness);
-            break;
-        }
-        case BREAK:
-            color = pixels.Color(255, 255, 0);
-            pixels.fill(color);
-            pixels.setBrightness(200);
-            break;
-        default:
-            return;
+    if (currentTime - lastBreathUpdate > 20) {
+        lastBreathUpdate = currentTime;
+        breathBrightness += breathDirection ? breathStep : -breathStep;
+        if (breathBrightness >= 255) { breathDirection = false; }
+        if (breathBrightness <= 50)  { breathDirection = true; }
     }
+
+    uint32_t color = (currentState == FOCUS) ? pixels.Color(0, 255, 0) : pixels.Color(255, 255, 0);
+    pixels.fill(color);
+    pixels.setBrightness(breathBrightness);
     pixels.show();
 }
 
@@ -277,23 +348,16 @@ void handleRoot() {
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             height: 100vh;
-            width: 100vw;
-            overflow: hidden;
-            position: relative;
             background-color: var(--idle-bg);
             color: var(--text-color);
             transition: background-color 1s;
-        }
-        .container {
-            position: absolute;
-            top: 50%; left: 50%;
-            transform: translate(-50%, -50%);
             text-align: center;
+            padding-top: 50px;
         }
         h1 { font-size: 4em; margin-bottom: 10px; }
-        .status { font-size: 1.8em; opacity: 0.8; margin-bottom: 30px; }
+        .status { font-size: 1.8em; margin-bottom: 30px; }
         .timer {
-            font-size: 7em;
+            font-size: 5em;
             font-weight: 900;
             font-family: 'Courier New', monospace;
             margin: 20px 0;
@@ -313,97 +377,55 @@ void handleRoot() {
             border-radius: 6px;
             transition: width 0.3s;
         }
-        .btn-group { display: flex; gap: 20px; justify-content: center; margin-top: 40px; }
         .btn {
-            padding: 18px 50px;
-            font-size: 1.3em;
+            padding: 15px 40px;
+            font-size: 1.2em;
             border: none;
             border-radius: 30px;
-            cursor: pointer;
-            transition: all 0.3s;
-        }
-        .btn-start {
-            background: linear-gradient(135deg, #00b894, #00cec9);
+            margin: 10px;
             color: white;
         }
-        .btn-start:hover { transform: scale(1.05); }
-        .btn-reset {
-            background: linear-gradient(135deg, #636e72, #b2bec3);
-            color: white;
-        }
-        .btn-reset:hover { transform: scale(1.05); }
-        .btn:active { transform: scale(0.95); }
-        @keyframes breathe {
-            0%, 100% { opacity: 0.4; }
-            50% { opacity: 1; }
-        }
-        .breathing { animation: breathe 3s ease-in-out infinite; }
+        .btn-start { background: #00b894; }
+        .btn-reset { background: #636e72; }
     </style>
 </head>
 <body>
-    <div id="bgOverlay" class="breathing"></div>
-    <div class="container">
-        <h1>🍅</h1>
-        <p class="status" id="statusText">等待开始</p>
-        <div class="timer" id="timerDisplay">25:00</div>
-        <div class="progress"><div class="progress-bar" id="progressBar" style="width: 0%"></div></div>
-        <div class="btn-group">
-            <button class="btn btn-start" id="startBtn">开始专注</button>
-            <button class="btn btn-reset" id="resetBtn">重置</button>
-        </div>
-    </div>
+    <h1>🍅</h1>
+    <p class="status" id="statusText">等待开始</p>
+    <div class="timer" id="timerDisplay">25:00</div>
+    <div class="progress"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+    <button class="btn btn-start" id="startBtn">开始专注</button>
+    <button class="btn btn-reset" id="resetBtn">重置</button>
+
     <script>
-        const STATE = { IDLE: 'idle', FOCUS: 'focus', BREAK: 'break', COMPLETED: 'completed' };
-        let currentState = STATE.IDLE;
-
-        function updateUI(state, time, brightness) {
-            const bg = document.getElementById('bgOverlay');
-            const status = document.getElementById('statusText');
-            const timer = document.getElementById('timerDisplay');
-            const progress = document.getElementById('progressBar');
-            const startBtn = document.getElementById('startBtn');
-
-            timer.textContent = time;
-
-            if (state === STATE.FOCUS) {
-                bg.style.background = `rgba(0, ${brightness}, ${Math.round(brightness * 0.5)}, 0.6)`;
-                status.textContent = '专注中...';
-                startBtn.disabled = true;
-                progress.style.width = (100 - Math.round(brightness * 100 / 255)) + '%';
-            } else if (state === STATE.BREAK) {
-                bg.style.background = '#fdcb6e';
-                bg.style.opacity = '0.8';
-                status.textContent = '休息中';
-                progress.style.width = '0%';
-            } else if (state === STATE.COMPLETED) {
-                bg.style.background = '#e17055';
-                bg.style.opacity = '1';
-                status.textContent = '🎉 完成！';
-                progress.style.width = '100%';
-                startBtn.disabled = false;
-            } else {
-                bg.style.background = '#2d3436';
-                bg.style.opacity = '1';
-                status.textContent = '等待开始';
-                progress.style.width = '0%';
-                startBtn.disabled = false;
-            }
-        }
-
-        function updateStatus() {
+        function update() {
             fetch('/status')
-            .then(r => r.json())
-            .then(data => {
-                currentState = data.state;
-                updateUI(data.state, data.time, data.brightness);
+            .then(r=>r.json())
+            .then(d=>{
+                document.getElementById('timerDisplay').innerText = d.time;
+                let s = d.state;
+                let p = 0;
+                if(s=="focus"){
+                    document.getElementById('statusText').innerText = "专注中...";
+                    document.body.style.background="#00b894";
+                    p = 100 - (d.brightness/255*100);
+                }else if(s=="break"){
+                    document.getElementById('statusText').innerText = "休息中";
+                    document.body.style.background="#fdcb6e";
+                }else if(s=="completed"){
+                    document.getElementById('statusText').innerText = "完成！";
+                    document.body.style.background="#e17055";
+                    p=100;
+                }else{
+                    document.getElementById('statusText').innerText = "等待开始";
+                    document.body.style.background="#2d3436";
+                }
+                document.getElementById('progressBar').style.width = p+"%";
             });
         }
-
-        document.getElementById('startBtn').addEventListener('click', () => fetch('/start'));
-        document.getElementById('resetBtn').addEventListener('click', () => fetch('/reset'));
-
-        setInterval(updateStatus, 500);
-        updateStatus();
+        setInterval(update,500);
+        document.getElementById('startBtn').onclick=()=>fetch('/start');
+        document.getElementById('resetBtn').onclick=()=>fetch('/reset');
     </script>
 </body>
 </html>
@@ -415,16 +437,13 @@ void handleStatus() {
     String json = "{";
     json += "\"time\":\"" + getTimeString() + "\",";
     json += "\"state\":\"" + getStateString() + "\",";
-    json += "\"locked\":" + String(timerLocked ? "true" : "false") + ",";
     json += "\"brightness\":" + String(breathBrightness);
     json += "}";
     server.send(200, "application/json", json);
 }
 
 void handleStart() {
-    if (!timerLocked) {
-        startTimer();
-    }
+    if (!timerLocked) startTimer();
     server.send(200, "text/plain", "OK");
 }
 
@@ -435,26 +454,39 @@ void handleReset() {
 
 void setup() {
     Serial.begin(115200);
-
     pinMode(BUTTON_PIN, INPUT_PULLUP);
+    
+    // 蜂鸣器初始化
     ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
     buzzerOff();
 
+    // RGB灯
     pixels.begin();
     pixels.clear();
     pixels.show();
 
+    // OLED 初始化（已修复）
     if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+        Serial.println("OLED init failed");
         while(1);
     }
+    display.setRotation(0);
     display.clearDisplay();
     display.display();
 
+    // 初始化屏幕保护动画
+    initScreenSaver();
+    lastScreenOnTime = millis();
+    screenOn = true;
+
+    // WiFi
     WiFi.begin(ssid, password);
     while (WiFi.status() != WL_CONNECTED) {
         delay(500);
+        Serial.print(".");
     }
-    Serial.println("WiFi connected");
+    Serial.println("\nWiFi OK");
+    Serial.println(WiFi.localIP());
 
     server.on("/", handleRoot);
     server.on("/status", handleStatus);
@@ -462,56 +494,76 @@ void setup() {
     server.on("/reset", handleReset);
     server.begin();
 
-    Serial.print("Server started. IP: ");
-    Serial.println(WiFi.localIP());
-
     updateDisplay();
 }
 
 void loop() {
     server.handleClient();
-
     unsigned long now = millis();
 
-    int buttonState = digitalRead(BUTTON_PIN);
-    if (buttonState == LOW && !buttonPressed && now - lastButtonTime > DEBOUNCE_DELAY) {
+    // 按键
+    int btn = digitalRead(BUTTON_PIN);
+    if (btn == LOW && !buttonPressed && now - lastButtonTime > DEBOUNCE_DELAY) {
         buttonPressed = true;
         lastButtonTime = now;
+        
         if (!timerLocked) {
             startTimer();
+            displayEnabled = true;
             updateDisplay();
+        } else if (currentState == FOCUS || currentState == BREAK) {
+            displayEnabled = !displayEnabled;
+            if (!displayEnabled) {
+                display.clearDisplay();
+                display.display();
+            }
         }
     }
-    if (buttonState == HIGH && buttonPressed) {
-        buttonPressed = false;
+    if (btn == HIGH) buttonPressed = false;
+
+    // 每秒刷新屏幕
+    static unsigned long lastRefresh = 0;
+    if (now - lastRefresh > 1000) {
+        lastRefresh = now;
+        updateDisplay();
     }
 
-    static unsigned long lastDisplayUpdate = 0;
-    if (now - lastDisplayUpdate > 1000) {
-        lastDisplayUpdate = now;
-        if (currentState == FOCUS || currentState == BREAK) {
-            updateDisplay();
-        }
+    // 状态机
+    if (currentState == FOCUS && now - startTime >= FOCUS_DURATION) {
+        currentState = BREAK;
+        startTime = now;
+        updateDisplay();
     }
 
-    if (currentState == FOCUS) {
-        if (now - startTime >= FOCUS_DURATION) {
-            currentState = BREAK;
-            startTime = now;
-            updateDisplay();
-        }
-    } else if (currentState == BREAK) {
-        if (now - startTime >= BREAK_DURATION) {
-            currentState = COMPLETED;
-            timerLocked = false;
-            playMarioVictory();
-            delay(500);
-            playMarioPipeSound();
-            pixels.clear();
-            pixels.show();
-            updateDisplay();
-        }
+    if (currentState == BREAK && now - startTime >= BREAK_DURATION) {
+        currentState = COMPLETED;
+        timerLocked = false;
+        playMarioVictory();
+        playMarioPipeSound();
+        pixels.clear();
+        pixels.show();
+        updateDisplay();
     }
 
     updateBreathEffect();
+
+    // 待机屏幕动画控制（10分钟显示30秒）
+    if (currentState == IDLE) {
+        if (!screenOn && now - lastScreenOnTime >= SCREEN_INTERVAL) {
+            screenOn = true;
+            lastScreenOnTime = now;
+            initScreenSaver();
+        }
+        if (screenOn) {
+            if (now - lastAnimUpdate > 50) {
+                lastAnimUpdate = now;
+                drawScreenSaver();
+            }
+            if (now - lastScreenOnTime >= SCREEN_DURATION) {
+                screenOn = false;
+                display.clearDisplay();
+                display.display();
+            }
+        }
+    }
 }
