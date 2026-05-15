@@ -3,22 +3,31 @@
 #include <Adafruit_NeoPixel.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
-#include "ConfigManager.h"
 
 #define BUTTON_PIN 9
+#define LED_PIN 18
 #define BUZZER_PIN 19
-#define BUZZER_CHANNEL 0
+#define NUM_LEDS 4
 
+#define BUZZER_CHANNEL 0
 #define BUZZER_RESOLUTION 8
 #define BUZZER_FREQ 5000
 
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
-#define RESET_WIFI_HOLD_TIME 5000
+#define OLED_SCK  4
+#define OLED_MOSI 5
+#define OLED_DC   7
+#define OLED_RST  6
 
-Adafruit_SSD1306 display;
-Adafruit_NeoPixel* pixels = nullptr;
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_SCK, OLED_DC, OLED_RST, -1);
+
+const char* ssid = "Hi_juice";
+const char* password = "aa555888";
+
+Adafruit_NeoPixel pixels(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
+WebServer server(80);
 
 enum TimerState {
     IDLE,
@@ -174,10 +183,8 @@ void resetTimer() {
     currentState = IDLE;
     timerLocked = false;
     breathBrightness = 0;
-        if (pixels) {
-        pixels->clear();
-        pixels->show();
-    }
+    pixels.clear();
+    pixels.show();
     buzzerOff();
     display.clearDisplay();
     display.display();
@@ -229,19 +236,17 @@ void playCoinSound() {
 }
 
 void coinLightEffect() {
-        if (pixels) {
-        pixels->clear();
-        for (int i = 0; i < Config::led.count; i++) {
-            pixels->setPixelColor(i, pixels->Color(255, 215, 0));
-            pixels->setBrightness(Config::buzzer.volume);
-            pixels->show();
-            delay(80);
-        }
-        for (int i = Config::led.count - 1; i >= 0; i--) {
-            pixels->setPixelColor(i, pixels->Color(0, 0, 0));
-            pixels->show();
-            delay(60);
-        }
+    pixels.clear();
+    for (int i = 0; i < NUM_LEDS; i++) {
+        pixels.setPixelColor(i, pixels.Color(255, 215, 0));
+        pixels.setBrightness(200);
+        pixels.show();
+        delay(80);
+    }
+    for (int i = NUM_LEDS - 1; i >= 0; i--) {
+        pixels.setPixelColor(i, pixels.Color(0, 0, 0));
+        pixels.show();
+        delay(60);
     }
 }
 
@@ -303,26 +308,24 @@ unsigned long getTimeRemaining() {
 }
 
 void updateBreathEffect() {
-    if (!pixels) return;
-
     if (currentState == IDLE || currentState == COMPLETED) {
-        pixels->clear();
-        pixels->show();
+        pixels.clear();
+        pixels.show();
         return;
     }
 
     unsigned long currentTime = millis();
-    if (currentTime - lastBreathUpdate > Config::led.breathSpeed) {
+    if (currentTime - lastBreathUpdate > 20) {
         lastBreathUpdate = currentTime;
         breathBrightness += breathDirection ? breathStep : -breathStep;
         if (breathBrightness >= 255) { breathDirection = false; }
-        if (breathBrightness <= Config::led.breathMin) { breathDirection = true; }
+        if (breathBrightness <= 50)  { breathDirection = true; }
     }
 
-    uint32_t color = (currentState == FOCUS) ? pixels->Color(0, 255, 0) : pixels->Color(255, 255, 0);
-    pixels->fill(color);
-    pixels->setBrightness(breathBrightness);
-    pixels->show();
+    uint32_t color = (currentState == FOCUS) ? pixels.Color(0, 255, 0) : pixels.Color(255, 255, 0);
+    pixels.fill(color);
+    pixels.setBrightness(breathBrightness);
+    pixels.show();
 }
 
 void handleRoot() {
@@ -451,131 +454,72 @@ void handleReset() {
 
 void setup() {
     Serial.begin(115200);
-    Serial.println("\n=== Pomodoro Light Starting ===");
-
-    Config::load();
-
     pinMode(BUTTON_PIN, INPUT_PULLUP);
     
     // 蜂鸣器初始化
     ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
     buzzerOff();
 
-    // LED初始化（根据配置）
-    if (Config::led.count > 0) {
-        pixels = new Adafruit_NeoPixel(Config::led.count, Config::led.pin, NEO_GRB + NEO_KHZ800);
-        pixels->begin();
-        pixels->clear();
-        pixels->show();
-    }
+    // RGB灯
+    pixels.begin();
+    pixels.clear();
+    pixels.show();
 
-    // OLED初始化（根据配置）
-    if (Config::display.type == 0) {
-        display = Adafruit_SSD1306(SCREEN_WIDTH, SCREEN_HEIGHT, 
-            Config::display.mosi, Config::display.sck, 
-            Config::display.dc, Config::display.rst, Config::display.cs);
-        if(!display.begin(SSD1306_SWITCHCAPVCC)) {
-            Serial.println("OLED init failed");
-        } else {
-            Serial.println("OLED init OK");
-            display.clearDisplay();
-            display.display();
-        }
+    // OLED 初始化（已修复）
+    if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+        Serial.println("OLED init failed");
+        while(1);
     }
+    display.setRotation(0);
+    display.clearDisplay();
+    display.display();
 
     // 初始化屏幕保护动画
     initScreenSaver();
     lastScreenOnTime = millis();
     screenOn = true;
 
-    // WiFi和配置服务器
-    WiFiManager::init();
-
-    if (WiFiManager::isConnected()) {
-        Serial.println("\nWiFi Connected!");
-        Serial.print("SSID: ");
-        Serial.println(WiFiManager::getSSID());
-        Serial.print("IP: ");
-        Serial.println(WiFiManager::getIP());
-
-        // 启动Web服务器
-        server.on("/", handleRoot);
-        server.on("/status", handleStatus);
-        server.on("/start", handleStart);
-        server.on("/reset", handleReset);
-        server.begin();
-        Serial.println("Web Server Started");
-    } else {
-        Serial.println("\nConfig Portal Active");
-        Serial.println("Connect to AP: PomodoroLight");
-        Serial.println("Password: 12345678");
-        Serial.println("Then open http://192.168.4.1");
+    // WiFi
+    WiFi.begin(ssid, password);
+    while (WiFi.status() != WL_CONNECTED) {
+        delay(500);
+        Serial.print(".");
     }
+    Serial.println("\nWiFi OK");
+    Serial.println(WiFi.localIP());
+
+    server.on("/", handleRoot);
+    server.on("/status", handleStatus);
+    server.on("/start", handleStart);
+    server.on("/reset", handleReset);
+    server.begin();
 
     updateDisplay();
-    Serial.println("=== Setup Complete ===");
 }
 
 void loop() {
-    WiFiManager::handleClient();
-    if (WiFiManager::isConnected()) {
-        server.handleClient();
-    }
+    server.handleClient();
     unsigned long now = millis();
 
-    // 按键处理
+    // 按键
     int btn = digitalRead(BUTTON_PIN);
-    
-    if (btn == LOW) {
-        if (!buttonPressed) {
-            // 首次按下
-            buttonPressed = true;
-            lastButtonTime = now;
-        } else if (now - lastButtonTime >= RESET_WIFI_HOLD_TIME) {
-            // 长按5秒 - 复位WiFi配置
-            Serial.println("\n!!! WiFi Reset Triggered !!!");
-            
-            buzzerTone(1000, 200);
-            delay(250);
-            buzzerTone(1500, 200);
-            delay(250);
-            buzzerTone(2000, 300);
-            
-            display.clearDisplay();
-            display.setTextSize(1);
-            display.setTextColor(SSD1306_WHITE);
-            display.setCursor(20, 20);
-            display.print("WiFi Reset!");
-            display.setCursor(10, 35);
-            display.print("Restarting...");
-            display.display();
-            
-            delay(1000);
-            
-            Config::reset();
-            WiFi.disconnect(true);
-            delay(100);
-            ESP.restart();
-        }
-    } else if (buttonPressed) {
-        // 按钮释放 - 执行短按功能
-        buttonPressed = false;
+    if (btn == LOW && !buttonPressed && now - lastButtonTime > DEBOUNCE_DELAY) {
+        buttonPressed = true;
+        lastButtonTime = now;
         
-        if (now - lastButtonTime < RESET_WIFI_HOLD_TIME) {
-            // 短按功能
-            if (!timerLocked) {
-                startTimer();
-                displayEnabled = true;
-                updateDisplay();
-            } else if (currentState == FOCUS || currentState == BREAK) {
-                displayEnabled = !displayEnabled;
-                if (!displayEnabled) {
-                    display.clearDisplay();
-                    display.display();
-                }
+        if (!timerLocked) {
+            startTimer();
+            displayEnabled = true;
+            updateDisplay();
+        } else if (currentState == FOCUS || currentState == BREAK) {
+            displayEnabled = !displayEnabled;
+            if (!displayEnabled) {
+                display.clearDisplay();
+                display.display();
             }
         }
     }
+    if (btn == HIGH) buttonPressed = false;
 
     // 每秒刷新屏幕
     static unsigned long lastRefresh = 0;
@@ -596,10 +540,8 @@ void loop() {
         timerLocked = false;
         playMarioVictory();
         playMarioPipeSound();
-        if (pixels) {
-            pixels->clear();
-            pixels->show();
-        }
+        pixels.clear();
+        pixels.show();
         updateDisplay();
     }
 

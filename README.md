@@ -3,7 +3,7 @@
 ## 项目简介 | Project Overview
 
 **English:**  
-This is the first practical implementation of the AICU-SS architecture: a physical guardian for deep work in open offices. A Pomodoro timer with immersive focus mode, breathing LED effects, and game-like sound feedback.
+This is the first practical implementation of the AICU-SS architecture: a physical guardian for deep work in open offices. A Tomato timer with immersive focus mode, breathing LED effects, and game-like sound feedback.
 
 **中文：**  
 这是 AICU-SS 架构的第一个实际实现：开放式办公室中深度工作的物理守护者。一个带有沉浸式专注模式、呼吸灯效果和游戏化音效反馈的番茄钟计时器。
@@ -12,6 +12,7 @@ This is the first practical implementation of the AICU-SS architecture: a physic
 
 ## 📋 日期日志 | Date Log
 
+- **2026/5/15** - ESP32-C6 V0.0.1 Configuration Update: 添加系统配置页面(/config)、AP热点功能、WiFi连接超时机制、长按重置WiFi功能、信息脱敏、Preferences持久化存储
 - **2026/5/13** - ESP32-C6 V0.0.1 Web Interface Sync: TomatoLight_GC7789固件的Web界面完全对齐HTML demo效果，实现沉浸式专注模式、呼吸灯效果、干扰检测、Apache License 2.0协议弹窗等完整功能
 - **2026/5/6** - V1.0.2 Update: Dynamic LED control (30→25→20→15→10), breathing frequency gradually slows, Web breathing synchronization, Apache License 2.0 modal, independent hardware LED module
 - **2026/5/5** - V1.0.2 Release: Enhanced API status endpoint, improved frontend synchronization, added state polling mechanism, fixed hardware state query functionality
@@ -35,10 +36,20 @@ To create a non-intrusive, privacy-respecting device that uses physical sensing 
 
 ### 硬件组件 | Hardware Components
 
+**GC7789 Version:**
 | Component | English Name | Chinese Name | Quantity |
 |-----------|-------------|-------------|----------|
 | MCU | ESP32-C6 | ESP32-C6 主控 | 1 |
 | Display | 1.54" GC9A01A 240x240 Round Screen | 1.54英寸 GC9A01A 240×240 圆形屏幕 | 1 |
+| LED | NeoPixel LED Strip (4 LEDs) | NeoPixel LED 灯带（4颗） | 1 |
+| Buzzer | Passive Buzzer | 无源蜂鸣器 | 1 |
+| Button | Tactile Push Button | 轻触按键 | 1 |
+
+**SSD1306 Version:**
+| Component | English Name | Chinese Name | Quantity |
+|-----------|-------------|-------------|----------|
+| MCU | ESP32-C6 | ESP32-C6 主控 | 1 |
+| Display | 0.96" SSD1306 128x64 OLED | 0.96英寸 SSD1306 128×64 OLED 屏幕 | 1 |
 | LED | NeoPixel LED Strip (4 LEDs) | NeoPixel LED 灯带（4颗） | 1 |
 | Buzzer | Passive Buzzer | 无源蜂鸣器 | 1 |
 | Button | Tactile Push Button | 轻触按键 | 1 |
@@ -110,11 +121,28 @@ Firmware/esp32c6/V0.0.1/TomatoLight_GC7789/
 
 ### WiFi 配置 | WiFi Configuration
 
-Modify in `TomatoLight_GC7789.ino`:
-```cpp
-const char* ssid = "Your_WiFi_Name";
-const char* password = "Your_WiFi_Password";
-```
+**首次配置 / WiFi重置:**
+1. 长按按键3秒，设备进入AP热点模式
+2. 手机/电脑连接热点 `TomatoLight-AP`，密码 `12345678`
+3. 访问 `192.168.4.1` 进入配置页面
+4. 设置WiFi名称和密码，保存后设备自动重启连接
+
+**AP热点信息:**
+| Item | Value |
+|------|-------|
+| SSID | `TomatoLight-AP` |
+| Password | `12345678` |
+| IP Address | `192.168.4.1` |
+
+**按键功能:**
+| Action | Description | Chinese |
+|--------|-------------|---------|
+| Short Press | Start timer / Toggle display | 启动计时器 / 切换显示开关 |
+| Long Press (3s+) | Reset WiFi configuration | 重置WiFi配置并重启 |
+
+**WiFi连接超时:**
+- WiFi连接超时时间: 15秒
+- 超时后自动进入AP热点模式
 
 ### Web 界面 | Web Interface
 
@@ -126,13 +154,29 @@ After connecting to WiFi, access the device at its IP address (shown in Serial M
 | `/status` | GET | Get timer state (JSON) |
 | `/start` | GET | Start focus timer |
 | `/reset` | GET | Reset timer to idle |
+| `/config` | GET | Configuration page |
+| `/api/info` | GET | System info (version, model, IP) |
+| `/api/config` | GET | Get current configuration |
+| `/api/config` | POST | Save configuration |
 
 ### Web 功能 | Web Features
 
 - 🎨 **Immersive Focus Mode | 沉浸式专注模式**: Fullscreen experience with breathing background
-- 🍅 **Pomodoro Timer | 番茄计时器**: 25-minute focus + 5-minute break
+- 🍅 **Tomato Timer | 番茄计时器**: 25-minute focus + 5-minute break
 - ⚠️ **Disturbance Detection | 干扰检测**: Touch detection with warning overlay
+- ⚠️ **System Configuration | 系统配置**: WiFi settings, LED color customization, buzzer control
 - 📜 **Apache License 2.0 Modal | 许可证弹窗**: License agreement display
+
+### 配置功能 | Configuration Features
+
+| Feature | English | Chinese |
+|---------|---------|---------|
+| WiFi Setup | Configure SSID and password | 配置WiFi名称和密码 |
+| LED Brightness | Adjust LED brightness (0-255) | 调节LED亮度 |
+| Focus Color | Customize focus mode color | 自定义专注模式颜色 |
+| Break Color | Customize break mode color | 自定义休息模式颜色 |
+| Buzzer Toggle | Enable/disable sound effects | 启用/禁用蜂鸣器 |
+| System Info | Display firmware version and hardware specs | 显示固件版本和硬件规格 |
 
 ---
 
@@ -160,7 +204,7 @@ The RGB LED implements a "traffic light" protocol for workplace etiquette:
 
 ---
 
-## 🎮 番茄钟流程 | Pomodoro Flow
+## 🎮 番茄钟流程 | Tomato Flow
 
 ### 完整流程 | Complete Flow
 
