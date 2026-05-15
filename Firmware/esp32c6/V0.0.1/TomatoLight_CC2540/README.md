@@ -137,7 +137,7 @@ GND     ──────────── Buzzer -
 
 ---
 
-## 番茄钟流程 | Pomodoro Flow
+## 番茄钟流程 | Tomato Flow
 
 ```
 ┌─────────────┐

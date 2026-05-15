@@ -146,7 +146,7 @@ esptool.py write_flash 0x10000 firmware.bin
 ### AP配网模式
 
 首次启动或重置后：
-- SSID: `PomodoroLight`
+- SSID: `TomatoLight`
 - 密码: `12345678`
 - 地址: `http://192.168.4.1`
 

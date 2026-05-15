@@ -1,7 +1,7 @@
 /*
  * TomatoLight_CC2540_SSD1306.c
  *
- * Pomodoro Timer for CC2540 with SSD1306 OLED and NeoPixel LEDs
+ * Tomato Timer for CC2540 with SSD1306 OLED and NeoPixel LEDs
  * 
  * Hardware: CC2540 + SSD1306 OLED (128x64 I2C) + 4x NeoPixel LED + Passive Buzzer
  * Development: IAR Embedded Workbench for 8051

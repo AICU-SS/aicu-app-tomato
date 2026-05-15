@@ -3,6 +3,7 @@
 #include <Adafruit_NeoPixel.h>
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
+//#include <driver/ledc.h>
 #include "ConfigManager.h"
 #include "Sensor.h"
 
@@ -18,8 +19,6 @@
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT);
 Adafruit_NeoPixel* pixels = nullptr;
 
-WebServer server(80);
-
 bool screenEnabled = true;
 bool displayOn = false;
 bool buttonPressed = false;
@@ -28,13 +27,13 @@ unsigned long lastScreenOnTime = 0;
 const unsigned long SCREEN_TIMEOUT = 60000;
 
 void buzzerTone(uint16_t freq, uint16_t duration) {
-    ledcWriteTone(BUZZER_CHANNEL, freq);
+    ledcWriteTone(0, freq);
     delay(duration);
-    ledcWriteTone(BUZZER_CHANNEL, 0);
+    ledcWriteTone(0, 0);
 }
 
 void buzzerOff() {
-    ledcWriteTone(BUZZER_CHANNEL, 0);
+    ledcWriteTone(0, 0);
 }
 
 void playHelloSound() {
@@ -90,8 +89,8 @@ void updateDisplay() {
 }
 
 void handleRoot() {
-    String html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Pomodoro</title></head><body>";
-    html += "<h1>🍅 Pomodoro Light v0.1.1</h1>";
+    String html = "<!DOCTYPE html><html><head><meta charset='utf-8'><title>Tomato Light</title></head><body>";
+    html += "<h1>🍅 Tomato Light v0.1.1</h1>";
     html += "<p>IP: " + WiFi.localIP().toString() + "</p>";
     html += "<p>Temperature: " + String(Sensor::getTemperature()) + "C</p>";
     html += "<p>Humidity: " + String(Sensor::getHumidity()) + "%</p>";
@@ -102,7 +101,7 @@ void handleRoot() {
 
 void setup() {
     Serial.begin(115200);
-    Serial.println("\n=== Pomodoro Light v0.1.1 ===");
+    Serial.println("\n=== Tomato Light v0.1.1 ===");
 
     Config::load();
     Sensor::init();
@@ -118,6 +117,7 @@ void setup() {
         pixels->show();
     }
 
+    // 先初始化硬件功能（独立于网络）
     if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
         Serial.println("OLED init failed");
     } else {
@@ -126,6 +126,12 @@ void setup() {
         display.display();
     }
 
+    playHelloSound();
+    delay(500);
+    Sensor::dht11Read();
+    updateDisplay();
+    
+    // 然后处理网络（非阻塞）
     WiFiManager::init();
     if(WiFiManager::isConnected()) {
         server.on("/", handleRoot);
@@ -133,11 +139,6 @@ void setup() {
         Serial.println("Web Server Started");
         Serial.println(WiFi.localIP());
     }
-
-    delay(1000);
-    playHelloSound();
-    Sensor::dht11Read();
-    updateDisplay();
     
     Serial.println("=== Setup Complete ===");
 }

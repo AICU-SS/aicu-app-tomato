@@ -8,7 +8,7 @@ WebServer server(80);
 DNSServer dnsServer;
 
 const byte DNS_PORT = 53;
-const char* AP_SSID = "PomodoroLight";
+const char* AP_SSID = "TomatoLight";
 const char* AP_PASSWORD = "12345678";
 
 namespace Config {
@@ -33,7 +33,7 @@ namespace Config {
     SystemConfig system;
 
     void load() {
-        preferences.begin("pomodoro", true);
+        preferences.begin("tomato", true);
         led.count = preferences.getInt("led_count", 4);
         led.brightness = preferences.getInt("led_bright", 128);
         buzzer.pin = preferences.getInt("bz_pin", 19);
@@ -44,7 +44,7 @@ namespace Config {
     }
 
     void save() {
-        preferences.begin("pomodoro", false);
+        preferences.begin("tomato", false);
         preferences.putInt("led_count", led.count);
         preferences.putInt("led_bright", led.brightness);
         preferences.putInt("bz_pin", buzzer.pin);
@@ -55,7 +55,7 @@ namespace Config {
     }
 
     void reset() {
-        preferences.begin("pomodoro", false);
+        preferences.begin("tomato", false);
         preferences.clear();
         preferences.end();
         load();
@@ -93,7 +93,7 @@ namespace WiFiManager {
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pomodoro Setup</title>
+    <title>Tomato Light Setup</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #fff; padding: 20px; }
@@ -112,7 +112,7 @@ namespace WiFiManager {
 </head>
 <body>
     <div class="container">
-        <h1>🍅 Pomodoro</h1>
+        <h1>🍅 Tomato Light</h1>
         <div class="nav">
             <a href="/" class="active">WiFi</a>
             <a href="/led">LED</a>
@@ -272,12 +272,13 @@ namespace WiFiManager {
     void init() {
         preferences.begin("wifi", true);
         String savedSSID = preferences.getString("ssid", "");
+        String savedPassword = preferences.getString("password", "");
         preferences.end();
 
         if (savedSSID.length() > 0) {
             Serial.print("Connecting to WiFi: ");
             Serial.println(savedSSID);
-            WiFi.begin(savedSSID.c_str(), "");
+            WiFi.begin(savedSSID.c_str(), savedPassword.c_str());
             for (int i = 0; i < 30; i++) {
                 if (WiFi.status() == WL_CONNECTED) {
                     Serial.println("\nWiFi Connected!");

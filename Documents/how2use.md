@@ -18,7 +18,7 @@
 
 FocusGuard 是一款将“番茄工作法”仪式化和实体化的智能硬件。它通过**不可中断的计时、环境监控和强视觉信号**，帮助用户建立专注纪律，并明确地向他人传达“请勿打扰”的状态。
 
-FocusGuard is a smart hardware that ritualizes and materializes the "Pomodoro Technique." It helps users establish focus discipline and clearly communicates a "Do Not Disturb" status to others through **non-interruptible timing, environmental monitoring, and strong visual signals.**
+FocusGuard is a smart hardware that ritualizes and materializes the "Tomato Technique." It helps users establish focus discipline and clearly communicates a "Do Not Disturb" status to others through **non-interruptible timing, environmental monitoring, and strong visual signals.**
 
 ### Core Philosophy 核心理念
 
