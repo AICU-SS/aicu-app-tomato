@@ -32,9 +32,10 @@ Preferences preferences;
 #define OLED_MOSI 22
 #define OLED_DC   20
 #define OLED_RST  21
+#define OLED_CS   -1  // 不使用片选
 
-Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_DC, OLED_RST, -1);
 
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, OLED_MOSI, OLED_CLK, OLED_DC, OLED_RST, OLED_CS);
 char wifiSSID[64] = "";
 char wifiPassword[64] = "";
 bool isAPMode = false;
@@ -959,11 +960,22 @@ void setup() {
     pixels.clear();
     pixels.show();
 
-    SPI.begin(OLED_CLK, -1, OLED_MOSI, -1);
-    
+    delay(100);
     if(!display.begin(SSD1306_SWITCHCAPVCC)) {
         Serial.println("OLED init failed");
-        while(1);
+        // 不要死循环，而是继续运行，只是显示功能不可用
+        displayEnabled = false;
+        Serial.println("Display disabled");
+    } else {
+        Serial.println("OLED OK");
+        display.clearDisplay();
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0,0);
+        display.println("TomatoLight");
+        display.println("Starting...");
+        display.display();
+        delay(2000);
+        displayEnabled = true;
     }
     display.setRotation(0);
     display.clearDisplay();
