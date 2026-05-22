@@ -52,12 +52,17 @@ const unsigned long BREAK_DURATION = 5 * 60 * 1000;
 const unsigned long WARNING_DURATION = 15 * 1000;
 const unsigned long FLASHING_DURATION = 10 * 1000;
 
+// ==============================================
+// 呼吸效果配置（0.3Hz 正弦波）
+// 公式: brightness(t) = (1 + cos(2πft)) × 127.5
+// 频率 f = 0.3Hz，周期 ≈ 3333ms
+// ==============================================
+#define BREATHE_FREQUENCY 0.3f    // 呼吸频率 0.3Hz（自然呼吸节奏）
+#define BREATHE_PERIOD    (1000.0f / BREATHE_FREQUENCY)  // 呼吸周期（毫秒）
+
 // ==================== 灯光 ====================
-unsigned long lastBreathUpdate = 0;
-int breathBrightness = 0;
-bool breathDirection = true;
-int breathStep = 5;                // 呼吸步长，控制呼吸频率
-unsigned long lastFrequencyUpdate = 0; // 上次更新呼吸频率的时间
+unsigned long breathStartTime = 0; // 呼吸效果开始时间
+bool breathActive = false;         // 呼吸效果是否激活
 const uint8_t MAX_BRIGHTNESS = 191;    // 最大亮度（降低25%，255*0.75≈191）
 
 // ==================== 展示流程 ====================
@@ -66,8 +71,8 @@ int demoStep = 0;                  // 展示步骤
 unsigned long demoStartTime = 0;   // 展示开始时间
 
 // ==================== 网络配置 ====================
-const char* ssid = "YOUR_WIFI_SSID";      // 修改为您的WiFi名称
-const char* password = "YOUR_WIFI_PASSWORD";  // 修改为您的WiFi密码
+const char* ssid = "Hi_juice";      // 修改为您的WiFi名称
+const char* password = "aa555888";  // 修改为您的WiFi密码
 WebServer server(80);
 
 // ==================== WiFi配网配置 ====================
@@ -194,18 +199,12 @@ void updateDemoMode() {
   }
 }
 
-// ==================== 更新呼吸频率（每5分钟变慢） ====================
+// ==================== 呼吸效果参数说明 ====================
+// 使用 0.3Hz 正弦波实现自然呼吸效果
+// 公式: brightness(t) = (1 + cos(2πft)) × 127.5
+// 频率固定为 0.3Hz，周期约 3333ms
 void updateBreathFrequency() {
-  unsigned long currentTime = millis();
-  unsigned long elapsed = currentTime - stateStartTime;
-  
-  if (currentTime - lastFrequencyUpdate > 5 * 60 * 1000) {
-    lastFrequencyUpdate = currentTime;
-    
-    int intervals = elapsed / (5 * 60 * 1000);
-    breathStep = max(1, 5 - intervals);
-    Serial.printf("呼吸频率更新: 步长 = %d\n", breathStep);
-  }
+  Serial.printf("呼吸频率: %.2f Hz, 周期: %.0f ms\n", BREATHE_FREQUENCY, BREATHE_PERIOD);
 }
 
 // ==================== 灯光 ====================
@@ -229,12 +228,20 @@ void updateLEDs() {
       updateBreathFrequency();
       
       color = strip.Color(0, 255, 0);
-      if (currentTime - lastBreathUpdate > 20) {
-        lastBreathUpdate = currentTime;
-        breathBrightness += breathDirection ? breathStep : -breathStep;
-        if (breathBrightness >= MAX_BRIGHTNESS) { breathBrightness = MAX_BRIGHTNESS; breathDirection = false; }
-        if (breathBrightness <= 50)  { breathBrightness = 50;  breathDirection = true; }
+      
+      // ==============================================
+      // 0.3Hz 正弦波呼吸效果
+      // 使用余弦函数实现平滑的亮度变化
+      // brightness(t) = (1 + cos(2πft)) × 127.5
+      // ==============================================
+      if (!breathActive) {
+        breathStartTime = currentTime;
+        breathActive = true;
       }
+      
+      unsigned long breathElapsed = currentTime - breathStartTime;
+      float phase = (breathElapsed / BREATHE_PERIOD) * 2 * PI;  // 计算相位
+      int breathBrightness = (int)((1.0f + cos(phase)) * 127.5f);  // 正弦波亮度计算
       brightness = breathBrightness;
       
       unsigned long elapsed = currentTime - stateStartTime;
@@ -1020,9 +1027,9 @@ void handleApiStatus() {
   doc["isBreakPhase"] = (currentState == STATE_YELLOW_BREAK || currentState == STATE_YELLOW_WARNING || currentState == STATE_YELLOW_FLASHING);
   doc["version"] = FIRMWARE_VERSION;
   
-  doc["breathSpeed"] = breathStep;
-  doc["breathBrightness"] = breathBrightness;
-  doc["breathDirection"] = breathDirection;
+  doc["breathFrequency"] = BREATHE_FREQUENCY;
+  doc["breathPeriod"] = BREATHE_PERIOD;
+  doc["breathActive"] = breathActive;
   
   doc["wifiConnected"] = wifiConnected;
   doc["apMode"] = apMode;

@@ -6,21 +6,64 @@
 #include <WiFiUdp.h>
 #include <NTPClient.h>
 
-#define BUTTON_PIN 9
-#define LED_PIN 18
+// ==============================================
+// 硬件引脚定义
+// ==============================================
+#define BUTTON_PIN 0
+#define LED_PIN 48
 #define BUZZER_PIN 19
-#define NUM_LEDS 4
+#define NUM_LEDS 30
 
-#define BUZZER_RESOLUTION 8
-#define BUZZER_FREQ 5000
-
-#define TFT_CS 15
+// TFT 引脚定义
+#define TFT_CS 35
 #define TFT_DC 20
 #define TFT_RST 21
-#define TFT_SCK 22
-#define TFT_MOSI 23
+#define TFT_SCK 37
+#define TFT_MOSI 36
+#define TFT_BL_PIN 47
+
+// ==============================================
+// PWM 配置
+// ==============================================
+#define BUZZER_RESOLUTION 8
+#define BUZZER_FREQ 5000
+#define BACKLIGHT_FREQ 3000UL   // 背光 PWM 频率 3000Hz
+#define BACKLIGHT_RESOLUTION 8  // 8位分辨率
+#define BACKLIGHT_DEFAULT 200   // 默认背光亮度
+
+// ==============================================
+// 超时配置
+// ==============================================
+#define INIT_TIMEOUT 3000       // 外设初始化超时（毫秒）
+#define WIFI_TIMEOUT 10000      // WiFi 连接超时（毫秒）
+
+// ==============================================
+// 外设状态标志
+// ==============================================
+bool tftAvailable = false;
+bool wifiAvailable = false;
+bool buzzerAvailable = false;
 
 Adafruit_ST7789 tft = Adafruit_ST7789(TFT_CS, TFT_DC, TFT_RST);
+
+// ==============================================
+// 背光 PWM 函数
+// ==============================================
+void setBacklight(uint8_t brightness) {
+    if (tftAvailable) {
+        ledcWrite(TFT_BL_PIN, brightness);
+    }
+}
+
+bool initBacklight() {
+    if (tftAvailable) {
+        ledcAttach(TFT_BL_PIN, BACKLIGHT_FREQ, BACKLIGHT_RESOLUTION);
+        setBacklight(BACKLIGHT_DEFAULT);
+        Serial.printf("背光初始化完成: PWM频率=%luHz\n", BACKLIGHT_FREQ);
+        return true;
+    }
+    return false;
+}
 
 const char* ssid = "Hi_juice";
 const char* password = "aa555888";
@@ -144,6 +187,10 @@ void buzzerOff() {
     ledcWriteTone(BUZZER_PIN, 0);
 }
 
+void playBeep() {
+    buzzerTone(800, 100);
+}
+
 void playMarioVictory() {
     const int mario_notes[] = {
         523, 659, 784, 1047, 1319, 1568, 1047, 784, 659, 523,
@@ -197,6 +244,20 @@ void coinLightEffect() {
 }
 
 void updateDisplay() {
+    // 无 TFT 模式：只通过串口输出状态
+    if (!tftAvailable) {
+        static TimerState lastState = IDLE;
+        if (currentState != lastState) {
+            lastState = currentState;
+            Serial.printf("[状态] %s\n", 
+                currentState == IDLE ? "待机" :
+                currentState == FOCUS ? "专注中" :
+                currentState == BREAK ? "休息中" : "完成");
+        }
+        return;
+    }
+    
+    // TFT 模式：完整显示
     unsigned long currentTime = millis();
     int breathPhase = (currentTime / BREATH_INTERVAL) % 100;
     int breathValue = breathPhase < 50 ? breathPhase * 5 : (100 - breathPhase) * 5;
@@ -1141,58 +1202,178 @@ void handleReset() {
     server.send(200, "text/plain", "OK");
 }
 
-void setup() {
-    Serial.begin(115200);
-
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
-
-    ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
-    buzzerOff();
-
-    pixels.begin();
-    pixels.clear();
-    pixels.show();
-
-    SPI.begin(TFT_SCK, -1, TFT_MOSI);
-    tft.init(240, 240);
-    tft.setRotation(2);
-    tft.fillScreen(RGB565_WHITE);
-
-    WiFi.begin(ssid, password);
-    while (WiFi.status() != WL_CONNECTED) {
-        delay(500);
+// ==============================================
+// 初始化函数（带超时保护）
+// ==============================================
+bool initBuzzer() {
+    if (buzzerAvailable) return true;
+    
+    unsigned long start = millis();
+    Serial.print("初始化蜂鸣器...");
+    while (millis() - start < INIT_TIMEOUT) {
+        ledcAttach(BUZZER_PIN, BUZZER_FREQ, BUZZER_RESOLUTION);
+        buzzerOff();
+        buzzerAvailable = true;
+        Serial.println("完成");
+        return true;
     }
-    Serial.println("WiFi connected");
-
-    timeClient.begin();
-
-    server.on("/", handleRoot);
-    server.on("/status", handleStatus);
-    server.on("/start", handleStart);
-    server.on("/reset", handleReset);
-    server.begin();
-
-    Serial.print("Server started. IP: ");
-    Serial.println(WiFi.localIP());
-
-    updateDisplay();
+    Serial.println("超时！跳过");
+    return false;
 }
 
+bool initLED() {
+    unsigned long start = millis();
+    Serial.print("初始化LED...");
+    while (millis() - start < INIT_TIMEOUT) {
+        pixels.begin();
+        pixels.clear();
+        pixels.show();
+        Serial.println("完成");
+        return true;
+    }
+    Serial.println("超时！跳过");
+    return false;
+}
+
+bool initTFT() {
+    if (tftAvailable) return true;
+    
+    unsigned long start = millis();
+    Serial.print("初始化TFT...");
+    while (millis() - start < INIT_TIMEOUT) {
+        SPI.begin(TFT_SCK, -1, TFT_MOSI);
+        tft.init(240, 240);
+        tft.setRotation(2);
+        tft.fillScreen(RGB565_BLACK);
+        tftAvailable = true;
+        initBacklight();
+        Serial.println("完成");
+        return true;
+    }
+    Serial.println("超时！跳过");
+    return false;
+}
+
+bool initWiFi() {
+    if (wifiAvailable) return true;
+    
+    unsigned long start = millis();
+    Serial.print("连接WiFi...");
+    WiFi.begin(ssid, password);
+    
+    while (millis() - start < WIFI_TIMEOUT) {
+        if (WiFi.status() == WL_CONNECTED) {
+            wifiAvailable = true;
+            Serial.print("完成! IP:");
+            Serial.println(WiFi.localIP());
+            
+            // 启动网络服务
+            timeClient.begin();
+            server.on("/", handleRoot);
+            server.on("/status", handleStatus);
+            server.on("/start", handleStart);
+            server.on("/reset", handleReset);
+            server.begin();
+            Serial.println("Web服务器启动");
+            
+            return true;
+        }
+        delay(100);
+    }
+    Serial.println("超时！跳过");
+    WiFi.disconnect(true);
+    return false;
+}
+
+void initAllPeripherals() {
+    Serial.println("\n=== 正在初始化所有外设 ===");
+    initTFT();
+    initBuzzer();
+    initWiFi();
+    
+    Serial.println("\n=== 外设初始化完成 ===");
+    Serial.println("功能状态:");
+    Serial.printf("%s TFT屏幕\n", tftAvailable ? "✓" : "✗");
+    Serial.printf("%s 蜂鸣器\n", buzzerAvailable ? "✓" : "✗");
+    Serial.printf("%s WiFi网络\n", wifiAvailable ? "✓" : "✗");
+}
+
+void setup() {
+    Serial.begin(115200);
+    delay(100);
+    Serial.println("\n=== TomatoLight 核心系统启动 ===");
+    
+    // 核心功能：必须初始化
+    pinMode(BUTTON_PIN, INPUT_PULLUP);
+    Serial.println("按钮初始化完成");
+    
+    // LED 初始化（核心功能）
+    initLED();
+    
+    // 蜂鸣器初始化（快速初始化）
+    initBuzzer();
+    
+    // TFT 和 WiFi 不在启动时初始化！
+    // 用户可以通过按键手动初始化
+    
+    Serial.println("\n=== 番茄钟核心系统就绪 ===");
+    Serial.println("核心功能:");
+    Serial.printf("✓ LED呼吸灯: 可用\n");
+    Serial.printf("✓ 按钮控制: 可用\n");
+    Serial.printf("✓ 25分钟倒计时: 可用\n");
+    Serial.println("\n可选功能:");
+    Serial.printf("%s 蜂鸣器提示音\n", buzzerAvailable ? "✓" : "✗");
+    Serial.printf("%s TFT屏幕显示（未初始化）\n", tftAvailable ? "✓" : "✗");
+    Serial.printf("%s WiFi网页控制（未初始化）\n", wifiAvailable ? "✓" : "✗");
+    Serial.println("\n快捷键操作:");
+    Serial.println("  - 短按: 开始/暂停计时");
+    Serial.println("  - 长按(2秒): 初始化所有外设");
+    Serial.println("  - 长按(5秒): 系统软复位\n");
+}
+
+#define LONG_PRESS_2S 2000    // 长按2秒触发外设初始化
+#define LONG_PRESS_5S 5000    // 长按5秒触发软复位
+
 void loop() {
-    server.handleClient();
+    // WiFi 可用时才处理网络请求
+    if (wifiAvailable) {
+        server.handleClient();
+    }
 
     unsigned long now = millis();
 
     int buttonState = digitalRead(BUTTON_PIN);
+    
+    // 检测按键按下
     if (buttonState == LOW && !buttonPressed && now - lastButtonTime > DEBOUNCE_DELAY) {
         buttonPressed = true;
         lastButtonTime = now;
-        if (!timerLocked) {
-            startTimer();
-            updateDisplay();
-        }
     }
+    
+    // 检测按键释放
     if (buttonState == HIGH && buttonPressed) {
+        unsigned long pressDuration = now - lastButtonTime;
+        
+        // 判断按键类型
+        if (pressDuration < LONG_PRESS_2S) {
+            // 短按：开始/暂停计时
+            if (!timerLocked) {
+                startTimer();
+                if (buzzerAvailable) {
+                    playBeep();
+                }
+                updateDisplay();
+            }
+        } else if (pressDuration >= LONG_PRESS_2S && pressDuration < LONG_PRESS_5S) {
+            // 长按2秒：初始化所有外设
+            Serial.println("\n检测到长按(2秒)，初始化外设...");
+            initAllPeripherals();
+        } else if (pressDuration >= LONG_PRESS_5S) {
+            // 长按5秒：系统软复位
+            Serial.println("\n检测到长按(5秒)，系统软复位...");
+            ESP.restart();
+        }
+        
         buttonPressed = false;
     }
 
@@ -1208,15 +1389,20 @@ void loop() {
         if (now - startTime >= FOCUS_DURATION) {
             currentState = BREAK;
             startTime = now;
+            if (buzzerAvailable) {
+                playBeep();
+            }
             updateDisplay();
         }
     } else if (currentState == BREAK) {
         if (now - startTime >= BREAK_DURATION) {
             currentState = COMPLETED;
             timerLocked = false;
-            playMarioVictory();
-            delay(500);
-            playMarioPipeSound();
+            if (buzzerAvailable) {
+                playMarioVictory();
+                delay(500);
+                playMarioPipeSound();
+            }
             pixels.clear();
             pixels.show();
             breathBrightness = 0;

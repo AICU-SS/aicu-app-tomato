@@ -39,6 +39,7 @@ unsigned long lastBreathUpdate = 0;
 bool buttonPressed = false;
 unsigned long lastButtonTime = 0;
 const unsigned long DEBOUNCE_DELAY = 200;
+const unsigned long SOFT_RESET_TIME = 5000;
 
 void loadWiFiConfig() {
     EEPROM.begin(EEPROM_SIZE);
@@ -398,17 +399,35 @@ void loop() {
     server.handleClient();
 
     unsigned long now = millis();
+    static bool isLongPressHandled = false;
 
     int buttonState = digitalRead(BUTTON_PIN);
-    if (buttonState == LOW && !buttonPressed && now - lastButtonTime > DEBOUNCE_DELAY) {
-        buttonPressed = true;
-        lastButtonTime = now;
-        if (!timerLocked) {
-            startTimer();
-            Serial.println("Timer started by button");
+    if (buttonState == LOW) {
+        if (!buttonPressed && now - lastButtonTime > DEBOUNCE_DELAY) {
+            buttonPressed = true;
+            lastButtonTime = now;
+            isLongPressHandled = false;
+        } else if (buttonPressed && !isLongPressHandled) {
+            unsigned long pressDuration = now - lastButtonTime;
+            // 长按5秒：软复位
+            if (pressDuration >= SOFT_RESET_TIME) {
+                isLongPressHandled = true;
+                Serial.println("Long press (5s) detected, soft reset...");
+                buzzerTone(800, 100);
+                delay(100);
+                buzzerTone(800, 100);
+                delay(100);
+                buzzerTone(800, 100);
+                ESP.restart();
+            }
         }
-    }
-    if (buttonState == HIGH && buttonPressed) {
+    } else if (buttonState == HIGH && buttonPressed) {
+        if (!isLongPressHandled && now - lastButtonTime < SOFT_RESET_TIME) {
+            if (!timerLocked) {
+                startTimer();
+                Serial.println("Timer started by button");
+            }
+        }
         buttonPressed = false;
     }
 

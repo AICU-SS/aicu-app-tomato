@@ -15,6 +15,7 @@
 #define SCREEN_HEIGHT 64
 
 #define RESET_WIFI_HOLD_TIME 5000
+#define SOFT_RESET_TIME 7000
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT);
 Adafruit_NeoPixel* pixels = nullptr;
@@ -47,6 +48,37 @@ void playHelloSound() {
 
 void playBeep() {
     buzzerTone(800, 100);
+}
+
+#define BREATHE_FREQUENCY 0.3  // 呼吸频率 0.3Hz
+#define BREATHE_PERIOD (1000.0 / BREATHE_FREQUENCY)
+
+void breatheLED() {
+    static unsigned long startTime = 0;
+    static bool breatheActive = false;
+    
+    if(Sensor::hasMotion()) {
+        if(!breatheActive) {
+            startTime = millis();
+            breatheActive = true;
+        }
+        
+        unsigned long elapsed = millis() - startTime;
+        float phase = (elapsed / BREATHE_PERIOD) * 2 * PI;
+        float brightness = (1.0 + cos(phase)) * 127.5;  // 0-255 范围
+        
+        if(pixels) {
+            pixels->fill(pixels->Color(0, (uint8_t)brightness, 0));
+            pixels->setBrightness(Config::led.brightness);
+            pixels->show();
+        }
+    } else {
+        breatheActive = false;
+        if(pixels) {
+            pixels->clear();
+            pixels->show();
+        }
+    }
 }
 
 void updateDisplay() {
@@ -152,28 +184,47 @@ void loop() {
     Sensor::update();
 
     int btn = digitalRead(BUTTON_PIN);
+    static bool isLongPressHandled = false;
+    
     if(btn == LOW) {
         if(!buttonPressed) {
             buttonPressed = true;
             lastButtonTime = millis();
-        } else if(millis() - lastButtonTime >= RESET_WIFI_HOLD_TIME) {
-            Serial.println("\n!!! WiFi Reset !!!");
-            buzzerTone(1000, 200);
-            delay(250);
-            buzzerTone(1500, 200);
-            delay(250);
-            buzzerTone(2000, 300);
-            
-            display.clearDisplay();
-            display.setTextSize(1);
-            display.setCursor(20, 25);
-            display.print("WiFi Reset!");
-            display.display();
-            
-            delay(1000);
-            Config::reset();
-            WiFi.disconnect(true);
-            ESP.restart();
+            isLongPressHandled = false;
+        } else if(!isLongPressHandled) {
+            unsigned long pressDuration = millis() - lastButtonTime;
+            // 长按5秒：重置WiFi
+            if(pressDuration >= RESET_WIFI_HOLD_TIME && pressDuration < SOFT_RESET_TIME) {
+                isLongPressHandled = true;
+                Serial.println("\n!!! WiFi Reset !!!");
+                buzzerTone(1000, 200);
+                delay(250);
+                buzzerTone(1500, 200);
+                delay(250);
+                buzzerTone(2000, 300);
+                
+                display.clearDisplay();
+                display.setTextSize(1);
+                display.setCursor(20, 25);
+                display.print("WiFi Reset!");
+                display.display();
+                
+                delay(1000);
+                Config::reset();
+                WiFi.disconnect(true);
+                ESP.restart();
+            }
+            // 长按7秒：软复位
+            else if(pressDuration >= SOFT_RESET_TIME) {
+                isLongPressHandled = true;
+                Serial.println("\n!!! Soft Reset !!!");
+                buzzerTone(800, 100);
+                delay(100);
+                buzzerTone(800, 100);
+                delay(100);
+                buzzerTone(800, 100);
+                ESP.restart();
+            }
         }
     } else if(buttonPressed) {
         buttonPressed = false;
@@ -194,16 +245,5 @@ void loop() {
         updateDisplay();
     }
 
-    if(Sensor::hasMotion()) {
-        if(pixels) {
-            pixels->fill(pixels->Color(0, 255, 0));
-            pixels->setBrightness(Config::led.brightness);
-            pixels->show();
-        }
-    } else {
-        if(pixels) {
-            pixels->clear();
-            pixels->show();
-        }
-    }
+    breatheLED();
 }

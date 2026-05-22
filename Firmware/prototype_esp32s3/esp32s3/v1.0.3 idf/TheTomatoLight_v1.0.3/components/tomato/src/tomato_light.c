@@ -11,11 +11,10 @@ static rmt_channel_handle_t rmt_tx_channel = NULL;
 static rmt_encoder_handle_t led_encoder = NULL;
 
 static uint8_t led_buffer[TOMATO_NUM_LEDS * 3] = {0};
-static unsigned long last_breath_update = 0;
-static int breath_brightness = 0;
-static bool breath_direction = true;
-static int breath_step = 5;
-static unsigned long last_frequency_update = 0;
+static unsigned long breath_start_time = 0;
+static bool breath_active = false;
+#define BREATHE_FREQUENCY 0.3f  // 呼吸频率 0.3Hz
+#define BREATHE_PERIOD (1000.0f / BREATHE_FREQUENCY)
 
 static bool demo_mode = false;
 static int demo_step = 0;
@@ -89,15 +88,7 @@ static void tomato_light_set_brightness(uint8_t brightness) {
 }
 
 static void tomato_light_update_breath_frequency(void) {
-    unsigned long current_time = (unsigned long)(esp_timer_get_time() / 1000);
-    unsigned long elapsed = current_time - ((unsigned long)(esp_timer_get_time() / 1000) - (TOMATO_FOCUS_DURATION - tomato_state_remaining()));
-    
-    if (current_time - last_frequency_update > 5 * 60 * 1000) {
-        last_frequency_update = current_time;
-        int intervals = elapsed / (5 * 60 * 1000);
-        breath_step = (intervals > 4) ? 1 : (5 - intervals);
-        ESP_LOGI(TAG, "呼吸频率更新: 步长 = %d", breath_step);
-    }
+    ESP_LOGI(TAG, "呼吸频率: %.2f Hz", BREATHE_FREQUENCY);
 }
 
 esp_err_t tomato_light_init(void) {
@@ -143,22 +134,16 @@ esp_err_t tomato_light_update(void) {
 
         case TOMATO_STATE_GREEN_FOCUS:
             tomato_light_update_breath_frequency();
-            if (current_time - last_breath_update > 20) {
-                last_breath_update = current_time;
-                if (breath_direction) {
-                    breath_brightness += breath_step;
-                    if (breath_brightness >= TOMATO_BRIGHTNESS_MAX) {
-                        breath_brightness = TOMATO_BRIGHTNESS_MAX;
-                        breath_direction = false;
-                    }
-                } else {
-                    breath_brightness -= breath_step;
-                    if (breath_brightness <= TOMATO_BRIGHTNESS_MIN) {
-                        breath_brightness = TOMATO_BRIGHTNESS_MIN;
-                        breath_direction = true;
-                    }
-                }
+            
+            if (!breath_active) {
+                breath_start_time = current_time;
+                breath_active = true;
             }
+            
+            unsigned long breath_elapsed = current_time - breath_start_time;
+            float phase = (breath_elapsed / BREATHE_PERIOD) * 2 * PI;
+            int breath_brightness = (int)((1.0f + cosf(phase)) * 127.5f);
+            
             tomato_light_fill(0, breath_brightness, 0);
             for (int i = TOMATO_ACTIVE_LEDS; i < TOMATO_NUM_LEDS; i++) {
                 tomato_light_set_pixel(i, 0, 0, 0);

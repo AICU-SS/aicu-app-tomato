@@ -1,5 +1,9 @@
 #include "tomato_hardware.h"
 
+// ==================== 呼吸效果参数 ====================
+#define BREATHE_FREQUENCY 0.3f  // 呼吸频率 0.3Hz
+#define BREATHE_PERIOD (1000.0f / BREATHE_FREQUENCY)
+
 // ==================== 内部变量 ====================
 static unsigned long lastGreenBlinkTime = 0;
 static unsigned long lastYellowBlinkTime = 0;
@@ -7,6 +11,12 @@ static unsigned long greenBlinkInterval = 0;
 static unsigned long yellowBlinkInterval = 0;
 static bool greenLedState = LOW;
 static bool yellowLedState = LOW;
+
+// 呼吸效果变量
+static unsigned long greenBreathStartTime = 0;
+static bool greenBreathActive = false;
+static unsigned long yellowBreathStartTime = 0;
+static bool yellowBreathActive = false;
 
 // ==================== 硬件初始化 ====================
 void tomato_hardware_init() {
@@ -44,6 +54,17 @@ void tomato_green_led_toggle() {
 void tomato_green_led_blink(unsigned long interval) {
   greenBlinkInterval = interval;
   lastGreenBlinkTime = millis();
+  greenBreathActive = false;
+}
+
+void tomato_green_led_breath() {
+  greenBreathActive = true;
+  greenBreathStartTime = millis();
+  greenBlinkInterval = 0;
+}
+
+void tomato_green_led_breath_stop() {
+  greenBreathActive = false;
 }
 
 // ==================== 黄灯控制 ====================
@@ -67,11 +88,36 @@ void tomato_yellow_led_toggle() {
 void tomato_yellow_led_blink(unsigned long interval) {
   yellowBlinkInterval = interval;
   lastYellowBlinkTime = millis();
+  yellowBreathActive = false;
+}
+
+void tomato_yellow_led_breath() {
+  yellowBreathActive = true;
+  yellowBreathStartTime = millis();
+  yellowBlinkInterval = 0;
+}
+
+void tomato_yellow_led_breath_stop() {
+  yellowBreathActive = false;
 }
 
 // ==================== 更新闪烁逻辑 ====================
 static void tomato_update_blinking() {
   unsigned long now = millis();
+  
+  // 绿灯呼吸效果
+  if (greenBreathActive) {
+    unsigned long elapsed = now - greenBreathStartTime;
+    float phase = (elapsed / BREATHE_PERIOD) * 2 * PI;
+    float brightness = (1.0f + cos(phase)) * 127.5f;
+    
+    if (brightness > 127) {
+      digitalWrite(GREEN_LED_PIN, HIGH);
+    } else {
+      digitalWrite(GREEN_LED_PIN, LOW);
+    }
+    return;
+  }
   
   // 绿灯闪烁
   if (greenBlinkInterval > 0) {
@@ -79,6 +125,20 @@ static void tomato_update_blinking() {
       lastGreenBlinkTime = now;
       tomato_green_led_toggle();
     }
+  }
+  
+  // 黄灯呼吸效果
+  if (yellowBreathActive) {
+    unsigned long elapsed = now - yellowBreathStartTime;
+    float phase = (elapsed / BREATHE_PERIOD) * 2 * PI;
+    float brightness = (1.0f + cos(phase)) * 127.5f;
+    
+    if (brightness > 127) {
+      digitalWrite(YELLOW_LED_PIN, HIGH);
+    } else {
+      digitalWrite(YELLOW_LED_PIN, LOW);
+    }
+    return;
   }
   
   // 黄灯闪烁

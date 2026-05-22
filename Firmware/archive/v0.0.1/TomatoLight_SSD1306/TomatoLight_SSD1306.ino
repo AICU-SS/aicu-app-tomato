@@ -18,7 +18,7 @@
 Preferences preferences;
 
 #define BUTTON_PIN 9
-#define LED_PIN 18
+#define LED_PIN 8
 #define BUZZER_PIN 19
 #define NUM_LEDS 4
 
@@ -67,11 +67,16 @@ const unsigned long FOCUS_DURATION = 25 * 60 * 1000;
 const unsigned long BREAK_DURATION = 5 * 60 * 1000;
 bool timerLocked = false;
 
-uint16_t breathPhase = 0;
-uint8_t breathBrightness = 0;
-bool breathDirection = true;
-int breathStep = 5;
-unsigned long lastBreathUpdate = 0;
+// ==============================================
+// 呼吸效果配置（0.3Hz 正弦波）
+// 公式: brightness(t) = (1 + cos(2πft)) × 127.5
+// 频率 f = 0.3Hz，周期 ≈ 3333ms
+// ==============================================
+#define BREATHE_FREQUENCY 0.3f    // 呼吸频率 0.3Hz（自然呼吸节奏）
+#define BREATHE_PERIOD    (1000.0f / BREATHE_FREQUENCY)  // 呼吸周期（毫秒）
+
+unsigned long breathStartTime = 0;  // 呼吸效果开始时间
+bool breathActive = false;          // 呼吸效果是否激活
 bool buttonPressed = false;
 unsigned long lastButtonTime = 0;
 const unsigned long DEBOUNCE_DELAY = 200;
@@ -401,6 +406,7 @@ void updateBreathEffect() {
     if (currentState == IDLE || currentState == COMPLETED) {
         pixels.clear();
         pixels.show();
+        breathActive = false;  // 停止呼吸效果
         return;
     }
 
@@ -411,12 +417,20 @@ void updateBreathEffect() {
     }
 
     unsigned long currentTime = millis();
-    if (currentTime - lastBreathUpdate > 20) {
-        lastBreathUpdate = currentTime;
-        breathBrightness += breathDirection ? breathStep : -breathStep;
-        if (breathBrightness >= 255) { breathDirection = false; }
-        if (breathBrightness <= 50)  { breathDirection = true; }
+    
+    // ==============================================
+    // 0.3Hz 正弦波呼吸效果
+    // 使用余弦函数实现平滑的亮度变化
+    // brightness(t) = (1 + cos(2πft)) × 127.5
+    // ==============================================
+    if (!breathActive) {
+        breathStartTime = currentTime;
+        breathActive = true;
     }
+    
+    unsigned long elapsed = currentTime - breathStartTime;
+    float phase = (elapsed / BREATHE_PERIOD) * 2 * PI;  // 计算相位
+    uint8_t breathBrightness = (uint8_t)((1.0f + cos(phase)) * 127.5f);  // 正弦波亮度计算
 
     uint32_t color = (currentState == FOCUS) ? 
         pixels.Color(focusLedR, focusLedG, focusLedB) : 

@@ -2,9 +2,9 @@
 #include <WebServer.h>
 #include <Adafruit_NeoPixel.h>
 
-#define BUTTON_PIN 7
-#define LED_PIN 4
-#define BUZZER_PIN 6
+#define BUTTON_PIN 9
+#define LED_PIN 8
+#define BUZZER_PIN 19
 #define NUM_LEDS 4
 
 #define BUZZER_RESOLUTION 8
@@ -29,11 +29,16 @@ const unsigned long FOCUS_DURATION = 25 * 60 * 1000;
 const unsigned long BREAK_DURATION = 5 * 60 * 1000;
 bool timerLocked = false;
 
-uint16_t breathPhase = 0;
-uint8_t breathBrightness = 0;
-bool breathDirection = true;  // 呼吸方向
-int breathStep = 5;          // 呼吸步长
-unsigned long lastBreathUpdate = 0;
+// ==============================================
+// 呼吸效果配置（0.3Hz 正弦波）
+// 公式: brightness(t) = (1 + cos(2πft)) × 127.5
+// 频率 f = 0.3Hz，周期 ≈ 3333ms
+// ==============================================
+#define BREATHE_FREQUENCY 0.3f    // 呼吸频率 0.3Hz（自然呼吸节奏）
+#define BREATHE_PERIOD    (1000.0f / BREATHE_FREQUENCY)  // 呼吸周期（毫秒）
+
+unsigned long breathStartTime = 0;  // 呼吸效果开始时间
+bool breathActive = false;          // 呼吸效果是否激活
 bool buttonPressed = false;
 unsigned long lastButtonTime = 0;
 const unsigned long DEBOUNCE_DELAY = 200;
@@ -167,13 +172,21 @@ void updateBreathEffect() {
     switch (currentState) {
         case FOCUS: {
             color = pixels.Color(0, 255, 0);
-            if (currentTime - lastBreathUpdate > 20) {
-                lastBreathUpdate = currentTime;
-                breathBrightness += breathDirection ? breathStep : -breathStep;
-                if (breathBrightness >= 255) { breathBrightness = 255; breathDirection = false; }
-                if (breathBrightness <= 50)  { breathBrightness = 50;  breathDirection = true; }
+            
+            // ==============================================
+            // 0.3Hz 正弦波呼吸效果
+            // 使用余弦函数实现平滑的亮度变化
+            // brightness(t) = (1 + cos(2πft)) × 127.5
+            // ==============================================
+            if (!breathActive) {
+                breathStartTime = currentTime;
+                breathActive = true;
             }
-            brightness = breathBrightness;
+            
+            unsigned long elapsed = currentTime - breathStartTime;
+            float phase = (elapsed / BREATHE_PERIOD) * 2 * PI;  // 计算相位
+            brightness = (uint8_t)((1.0f + cos(phase)) * 127.5f);  // 正弦波亮度计算
+            
             pixels.fill(color);
             break;
         }

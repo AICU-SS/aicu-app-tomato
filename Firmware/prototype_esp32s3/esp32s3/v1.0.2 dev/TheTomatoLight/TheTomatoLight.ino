@@ -11,6 +11,7 @@
 // ==================== 按键配置 ====================
 #define BUTTON_PIN  0
 #define DEBOUNCE_DELAY 50
+#define SOFT_RESET_TIME 5000
 
 Adafruit_NeoPixel strip(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 
@@ -353,6 +354,10 @@ void runMarqueeEffect(uint32_t color) {
 
 // ==================== 按键检测（只在待机有效） ====================
 void checkButton() {
+  static unsigned long buttonPressStart = 0;
+  static bool buttonPressed = false;
+  static bool isLongPressHandled = false;
+  
   currentButtonState = digitalRead(BUTTON_PIN);
   unsigned long currentTime = millis();
 
@@ -361,14 +366,32 @@ void checkButton() {
   }
 
   if ((currentTime - lastDebounceTime) > DEBOUNCE_DELAY) {
-    // 【运行中直接屏蔽按键】
-    if (currentButtonState == LOW && currentState == STATE_IDLE_OFF) {
-      Serial.println("物理按键：启动展示流程");
-      // 进入展示模式
-      isInDemoMode = true;
-      demoStep = 0;
-      demoStartTime = currentTime;
-      setState(STATE_DEMO_MODE);
+    if (currentButtonState == LOW) {
+      if (!buttonPressed) {
+        buttonPressed = true;
+        buttonPressStart = currentTime;
+        isLongPressHandled = false;
+      } else if (!isLongPressHandled) {
+        unsigned long pressDuration = currentTime - buttonPressStart;
+        // 长按5秒：软复位
+        if (pressDuration >= SOFT_RESET_TIME) {
+          isLongPressHandled = true;
+          Serial.println("物理按键：长按5秒，软复位");
+          ESP.restart();
+        }
+      }
+    } else if (buttonPressed) {
+      if (!isLongPressHandled && (currentTime - buttonPressStart) < SOFT_RESET_TIME) {
+        // 短按：启动展示流程（只在待机时有效）
+        if (currentState == STATE_IDLE_OFF) {
+          Serial.println("物理按键：启动展示流程");
+          isInDemoMode = true;
+          demoStep = 0;
+          demoStartTime = currentTime;
+          setState(STATE_DEMO_MODE);
+        }
+      }
+      buttonPressed = false;
     }
   }
   lastButtonState = currentButtonState;

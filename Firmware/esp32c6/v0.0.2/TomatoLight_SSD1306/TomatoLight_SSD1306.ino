@@ -6,6 +6,10 @@
 #include <Preferences.h>
 #include <SPI.h>
 
+// 传感器模块
+#include "DHT11.h"
+#include "PIR.h"
+
 #define FW_VERSION "V0.0.1"
 #define HW_MODEL "TomatoLight-ESP32C6"
 #define HW_SPEC "ESP32C6 | SSD1306 128x64 | 4xRGB | Buzzer"
@@ -14,6 +18,7 @@
 #define AP_PASSWORD "12345678"
 #define WIFI_CONNECT_TIMEOUT 15000
 #define LONG_PRESS_TIME 3000
+#define SOFT_RESET_TIME 5000
 
 Preferences preferences;
 
@@ -53,6 +58,10 @@ bool buzzerEnabled = true;
 
 Adafruit_NeoPixel pixels(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
 WebServer server(80);
+
+// 传感器对象
+DHT11 dht11(DHT11_DEFAULT_PIN);
+PIR pir(PIR_DEFAULT_PIN);
 
 enum TimerState {
     IDLE,
@@ -983,6 +992,11 @@ void setup() {
     
     Serial.println("OLED initialized successfully");
 
+    // 初始化传感器（带保护机制，不会卡死）
+    Serial.println("Initializing sensors...");
+    dht11.init();
+    pir.init();
+
     initScreenSaver();
     lastScreenOnTime = millis();
     screenOn = true;
@@ -1036,12 +1050,33 @@ void loop() {
             buttonPressed = true;
             buttonPressStart = now;
             isLongPressing = false;
-        } else if (!isLongPressing && (now - buttonPressStart > LONG_PRESS_TIME)) {
-            isLongPressing = true;
-            Serial.println("Long press detected, resetting WiFi...");
-            resetWifiConfig();
-            if (buzzerEnabled) buzzerTone(1000, 500);
-            ESP.restart();
+        } else if (!isLongPressing) {
+            unsigned long pressDuration = now - buttonPressStart;
+            // 长按3秒：重置WiFi
+            if (pressDuration >= LONG_PRESS_TIME && pressDuration < SOFT_RESET_TIME) {
+                isLongPressing = true;
+                Serial.println("Long press (3s) detected, resetting WiFi...");
+                resetWifiConfig();
+                if (buzzerEnabled) buzzerTone(1000, 200);
+                delay(250);
+                if (buzzerEnabled) buzzerTone(1500, 200);
+                delay(250);
+                if (buzzerEnabled) buzzerTone(2000, 300);
+                ESP.restart();
+            }
+            // 长按5秒：软复位
+            else if (pressDuration >= SOFT_RESET_TIME) {
+                isLongPressing = true;
+                Serial.println("Long press (5s) detected, soft reset...");
+                if (buzzerEnabled) {
+                    buzzerTone(800, 100);
+                    delay(100);
+                    buzzerTone(800, 100);
+                    delay(100);
+                    buzzerTone(800, 100);
+                }
+                ESP.restart();
+            }
         }
     } else if (btn == HIGH && buttonPressed) {
         if (!isLongPressing) {
@@ -1056,9 +1091,23 @@ void loop() {
                     display.clearDisplay();
                     display.display();
                 }
+            } else if (currentState == IDLE) {
+                // 空闲状态下短按按键触发 DHT11 立即读取
+                Serial.println("Short press detected, triggering DHT11 read...");
+                dht11.triggerRead();
+                if (buzzerEnabled) buzzerTone(800, 100);
             }
         }
         buttonPressed = false;
+    }
+    
+    // 更新传感器状态（非阻塞）
+    dht11.update();
+    pir.update();
+    
+    // 检查 PIR 状态（可选）
+    if (pir.hasMotion()) {
+        // 有人时的逻辑
     }
 
     static unsigned long lastRefresh = 0;
