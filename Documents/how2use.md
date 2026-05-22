@@ -10,9 +10,52 @@
 
 **Status 当前状态**: Prototyping Phase 原型开发阶段
 
-**Last Updated 上次更新**: 2026-4-27
+**Last Updated 上次更新**: 2026-5-22
+
+**Version 版本**: v0.0.1 (ESP32-C6) / v1.0.2 (ESP32-S3)
 
 ***
+
+## 📅 Changelog 更新日志
+
+### [v0.0.1] - 2026-05-22 (ESP32-C6)
+
+**New Features 新功能:**
+- ✅ 实现基础番茄工作法计时（25分钟专注 + 5分钟休息）
+- ✅ WS2812B LED 灯光控制（使用 Adafruit_NeoPixel 库）
+- ✅ 绿色呼吸灯效果（专注模式）
+- ✅ 黄色常亮（休息模式）
+- ✅ 物理按钮触发（GPIO4）
+- ✅ 蜂鸣器报警（GPIO6）- 周期结束时短鸣2次
+- ✅ Web 服务器状态显示
+- ✅ 状态锁定机制（启动后不可中断）
+
+**Hardware Configuration 硬件配置:**
+- **GPIO4**: 物理按钮输入（下拉）
+- **GPIO10**: WS2812B LED 数据引脚（4颗灯珠）
+- **GPIO6**: 蜂鸣器输出
+
+**Files Modified 修改文件:**
+- `Firmware/esp32c6/V0.0.1/TheTomotaLightTimer/TheTomotaLightTimer.ino` - 主程序
+- `Firmware/esp32c6/V0.0.1/TheTomotaLightTimer/platformio.ini` - PlatformIO 配置
+
+---
+
+### [v1.0.2] - 2026-04-27 (ESP32-S3)
+
+**New Features 新功能:**
+- ✅ 完整状态机实现（专注/休息/干扰/预告/结束）
+- ✅ 灯光协议完整实现
+- ✅ 跑马灯预告效果
+- ✅ 展示模式（启动时的灯光表演）
+- ✅ PIR和麦克风传感器框架（待集成）
+- ✅ 变频呼吸效果（随时间加快）
+- ✅ 干扰检测机制框架
+
+**Files Modified 修改文件:**
+- `Firmware/prototype_esp32s3/esp32s3/v1.0.2 dev/TheTomatoLight/TheTomatoLight.ino` - 主程序
+
+---
 
 ## 📄 Overview 项目概述
 
@@ -64,51 +107,154 @@ The device indicates status through a WS2812B LED strip (or individual LEDs in p
 
 ## 🚧 Development Progress 功能开发进度
 
-The current prototype is under active development on the **ESP32-S3**​ platform.
+### ESP32-C6 分支 (v0.0.1)
 
-当前原型正在 **ESP32-S3**​ 平台上积极开发。
-
-| Module 模块                     | Status 状态          | Details 详情                                                                                              | Next Step 下一步                                                                                                              |
-| :---------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
-| Core State Machine            | ✅ Implemented 已实现​ | Manages Focus/Break/Alert states and the non-interruptible 25/5 min timer. 管理专注/休息/干扰状态及不可中断的25/5分钟计时器。 | Integrate with physical button. 与物理按钮集成。                                                                                   |
+| Module 模块                     | Status 状态          | Details 详情                                                                                              | Next Step 下一步                                                                                                              |
+| :----------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
+| Core State Machine             | ✅ Implemented 已实现 | 25/5分钟不可中断计时器，支持专注/休息/完成状态切换。                                                               | 集成干扰检测状态。                                                                                                              |
 | 核心状态机​                        |                    |                                                                                                         |                                                                                                                            |
-| Light Driver (WS2812B)        | ✅ Implemented 已实现​ | Green breathing, yellow solid, and red flashing effects are functional. 绿色呼吸、黄色常亮、红色闪烁效果已实现。            | Implement frequency-variable breathing​ linked to remaining time. 实现与剩余时间联动的变频呼吸效果。                                        |
+| Light Driver (WS2812B)         | ✅ Implemented 已实现 | 使用 Adafruit_NeoPixel 库，支持绿色呼吸、黄色常亮效果。                                                          | 实现变频呼吸和红色干扰闪烁。                                                                                                        |
 | 灯光驱动​                         |                    |                                                                                                         |                                                                                                                            |
-| Web Server & API              | ⚠️ Partial 部分实现​   | A web page displays status. Buttons on the page are for TESTING ONLY. 网页可显示状态。页面上的按钮仅用于测试。              | Remove control buttons from the web UI. The only control is the physical button. 从网页界面移除控制按钮。唯一控制方式是物理按钮。                  |
+| Web Server & API               | ✅ Implemented 已实现 | 提供状态显示网页和 JSON API。                                                                                    | 移除控制按钮，保持只读状态显示。                                                                                                      |
 | 网络服务器与API​                    |                    |                                                                                                         |                                                                                                                            |
-| PIR Sensor (Seat Monitoring)  | 🔄 Pending 待实现​    | Hardware defined. Algorithm needs filtering to ignore small movements. 硬件已定义。算法需加入滤波以忽略小动作。             | Write filtering logic (e.g., trigger only if movement lasts >2 seconds). 编写滤波逻辑（例如，仅当动作持续>2秒时触发）。                          |
-| PIR传感器 (在座监控)​                |                    |                                                                                                         |                                                                                                                            |
-| Microphone (Noise Monitoring) | 🔄 Pending 待实现​    | Hardware defined. Needs baseline calibration and sustained noise detection. 硬件已定义。需基线校准和持续噪音检测逻辑。       | Implement code to calculate average volume and detect sustained spikes (>30 seconds). 实现计算平均音量并检测持续尖峰（>30秒）的代码。            |
-| 麦克风 (噪音监控)​                   |                    |                                                                                                         |                                                                                                                            |
-| Physical Button               | 🔄 Pending 待实现​    | Defined in requirements. Not yet integrated into code. 需求中已定义。尚未集成到代码中。                                 | Write debounce and press detection logic in the main loop. 在主循环中编写去抖和按下检测逻辑。                                               |
+| Physical Button                | ✅ Implemented 已实现 | GPIO4 物理按钮支持，含去抖逻辑。                                                                                 | 完善按钮长按功能。                                                                                                                |
 | 物理按钮​                         |                    |                                                                                                         |                                                                                                                            |
-| Production Hardware (CC2540)  | 📅 Future 未来计划​    | Target for low-power, battery-operated final product. 低功耗、电池供电的最终产品目标。                                  | Finalize ESP32 prototype first, then design CC2540 circuit and port firmware to pure C. 先完成ESP32原型，再设计CC2540电路并将固件移植为纯C语言。 |
-| 量产硬件​                         |                    |                                                                                                         |                                                                                                                            |
+| Buzzer Alarm                   | ✅ Implemented 已实现 | GPIO6 蜂鸣器，周期结束时短鸣2次。                                                                                | 增加更多报警模式。                                                                                                                |
+| 蜂鸣器报警​                        |                    |                                                                                                         |                                                                                                                            |
+| PIR Sensor (Seat Monitoring)   | 🔄 Pending 待实现​    | 硬件定义完成。                                                                                               | 编写滤波逻辑，仅当动作持续>2秒时触发。                                                                                                |
+| PIR传感器 (在座监控)​                |                    |                                                                                                         |                                                                                                                            |
+| Microphone (Noise Monitoring)  | 🔄 Pending 待实现​    | 硬件定义完成。                                                                                               | 实现音量基线校准和持续噪音检测。                                                                                                      |
+| 麦克风 (噪音监控)​                   |                    |                                                                                                         |                                                                                                                            |
+
+---
+
+### ESP32-S3 分支 (v1.0.2)
+
+| Module 模块                     | Status 状态          | Details 详情                                                                                              | Next Step 下一步                                                                                                              |
+| :----------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
+| Core State Machine             | ✅ Implemented 已实现 | 完整状态机，支持专注/休息/干扰/预告/结束状态。                                                                     | 优化状态切换逻辑。                                                                                                                |
+| 核心状态机​                        |                    |                                                                                                         |                                                                                                                            |
+| Light Driver (WS2812B)         | ✅ Implemented 已实现 | 完整灯光协议：绿色呼吸、黄色常亮、红色闪烁、跑马灯预告。                                                           | 优化变频呼吸算法。                                                                                                                |
+| 灯光驱动​                         |                    |                                                                                                         |                                                                                                                            |
+| Web Server & API               | ✅ Implemented 已实现 | 完整网页界面和 JSON API。                                                                                     | 移除控制按钮，保持只读状态显示。                                                                                                      |
+| 网络服务器与API​                    |                    |                                                                                                         |                                                                                                                            |
+| Demo Mode                      | ✅ Implemented 已实现 | 启动时的灯光展示流程。                                                                                          | 优化展示效果。                                                                                                                  |
+| 展示模式​                         |                    |                                                                                                         |                                                                                                                            |
+| PIR Sensor (Seat Monitoring)   | 🔄 Pending 待实现​    | 硬件定义完成。算法需加入滤波以忽略小动作。                                                                        | 编写滤波逻辑（例如，仅当动作持续>2秒时触发）。                                                                                          |
+| PIR传感器 (在座监控)​                |                    |                                                                                                         |                                                                                                                            |
+| Microphone (Noise Monitoring)  | 🔄 Pending 待实现​    | 硬件定义完成。需基线校准和持续噪音检测逻辑。                                                                        | 实现计算平均音量并检测持续尖峰（>30秒）的代码。                                                                                        |
+| 麦克风 (噪音监控)​                   |                    |                                                                                                         |                                                                                                                            |
+| Physical Button                | ✅ Implemented 已实现 | 物理按钮集成完成。                                                                                            | 完善长按功能。                                                                                                                  |
+| 物理按钮​                         |                    |                                                                                                         |                                                                                                                            |
+
+---
+
+### Production Hardware (CC2540)
+
+| Module 模块                     | Status 状态          | Details 详情                                                                                              | Next Step 下一步                                                                                                              |
+| :----------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------- |
+| 量产硬件​                         | 📅 Future 未来计划​    | Target for low-power, battery-operated final product. 低功耗、电池供电的最终产品目标。                                  | Finalize ESP32 prototype first, then design CC2540 circuit and port firmware to pure C. 先完成ESP32原型，再设计CC2540电路并将固件移植为纯C语言。 |
 
 ***
 
 ## 🛠️ For Developers 开发者说明
 
-**Current Codebase 当前代码库**:
+### 当前代码库结构
 
-- **Platform 平台**: Arduino Framework for ESP32-S3.
-- **Libraries 库**: Adafruit\_NeoPixel, ArduinoJson, WebServer (built-in).
-- **Project State 项目状态**: Core state and light logic are established. Sensor integration and physical button are the immediate next steps.
+```
+Firmware/
+├── esp32c6/
+│   ├── V0.0.1/TheTomotaLightTimer/      # ESP32-C6 基础版本
+│   ├── v0.1.1/TomatoLight_Sensor/       # 带传感器版本
+│   ├── v0.2.0/TomatoLight_Sensor/       # 最新传感器版本
+│   └── v0.0.2/TomatoLight_SSD1306/      # OLED显示版本
+├── prototype_esp32s3/
+│   └── esp32s3/v1.0.2 dev/TheTomatoLight/  # ESP32-S3 参考实现
+├── esp8266/
+│   └── TheTomatoTimer/                   # ESP8266 版本
+└── archive/                             # 历史版本归档
+```
 
-**Architecture 架构**:
+### Platform 平台
 
-The firmware is being developed in a modular way, separating:
+| 分支 | 目标芯片 | 框架 | 状态 |
+| :--- | :--- | :--- | :--- |
+| ESP32-C6 | ESP32-C6 | Arduino | Active Development |
+| ESP32-S3 | ESP32-S3 | Arduino | Reference Implementation |
+| ESP8266 | ESP8266 | Arduino | Legacy |
 
-- `State Machine`(Business Logic)
-- `Light Driver`(WS2812B Control)
-- `Sensor Manager`(PIR & Microphone)
-- `Web Interface`(Status Display)
+### Libraries 库
+
+- **Adafruit_NeoPixel**: WS2812B LED 控制
+- **ArduinoJson**: JSON 数据处理
+- **WebServer**: 内置 HTTP 服务器
+
+### Architecture 架构
 
 固件采用模块化开发，分离为：
 
-- `状态机`(业务逻辑)
-- `灯光驱动`(WS2812B控制)
-- `传感器管理器`(PIR与麦克风)
-- `网络接口`(状态显示)
+- `State Machine`(业务逻辑)
+- `Light Driver`(WS2812B控制)
+- `Sensor Manager`(PIR与麦克风)
+- `Web Interface`(状态显示)
 
 **The physical button is the single source of truth for initiating a focus session.**​ 物理按钮是发起专注会话的唯一信源。
+
+### Building 构建说明
+
+**PlatformIO CLI 命令**:
+
+```bash
+# 编译
+platformio run
+
+# 上传
+platformio run --target upload
+
+# 串口监视
+platformio run --target monitor
+```
+
+**配置文件**: `platformio.ini`
+
+```ini
+[env:esp32-c3-devkitm-1]
+platform = espressif32
+board = esp32-c3-devkitm-1
+framework = arduino
+monitor_speed = 115200
+lib_deps =
+    adafruit/Adafruit NeoPixel@^1.12.0
+upload_speed = 921600
+```
+
+### Debug Tips 调试建议
+
+1. **串口日志**: 默认使用 Serial (USB CDC)，波特率 115200
+2. **LED 状态指示**: 不同颜色代表不同状态，可直接观察
+3. **Web 界面**: 连接设备 WiFi 后访问设备 IP 查看状态
+
+***
+
+## 📁 Project Structure 项目结构
+
+```
+FocusGuard-Tomato-Light/
+├── Firmware/                 # 固件代码
+│   ├── esp32c6/             # ESP32-C6 分支
+│   ├── esp32s3/             # ESP32-S3 分支
+│   ├── esp8266/             # ESP8266 分支
+│   └── archive/             # 历史版本
+├── Hardware/                # 硬件设计文件
+├── Documents/               # 文档
+│   └── how2use.md          # 本文件
+├── Tests/                   # 测试文件
+│   └── html-demo/           # Web 界面演示
+└── README.md                # 项目说明
+```
+
+---
+
+**© 2026 悦和美物（YinHarmonoy, chider）**
+
+Licensed under the Apache License, Version 2.0

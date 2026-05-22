@@ -12,10 +12,14 @@ This is the first practical implementation of the AICU-SS architecture: a physic
 
 ## 📋 日期日志 | Date Log
 
-- **2026/5/15** - ESP32-C6 V0.0.1 Configuration Update: 添加系统配置页面(/config)、AP热点功能、WiFi连接超时机制、长按重置WiFi功能、信息脱敏、Preferences持久化存储
-- **2026/5/13** - ESP32-C6 V0.0.1 Web Interface Sync: TomatoLight_GC7789固件的Web界面完全对齐HTML demo效果，实现沉浸式专注模式、呼吸灯效果、干扰检测、Apache License 2.0协议弹窗等完整功能
-- **2026/5/6** - V1.0.2 Update: Dynamic LED control (30→25→20→15→10), breathing frequency gradually slows, Web breathing synchronization, Apache License 2.0 modal, independent hardware LED module
-- **2026/5/5** - V1.0.2 Release: Enhanced API status endpoint, improved frontend synchronization, added state polling mechanism, fixed hardware state query functionality
+- **2026/5/22** - ESP32-C6 V0.0.1 Soft Reset: 实现软复位功能，修复计时器状态管理问题
+- **2026/5/15** - ESP32-C6 V0.0.1 Hardware Update: 改用板载 RGB LED（GPIO8）替代外接灯带，简化硬件设计；准备传感器版本 v0.0.2 开发
+- **2026/5/15** - System Configuration: 添加系统配置页面(/config)、AP热点功能、WiFi连接超时机制(15秒)、长按重置WiFi功能、信息脱敏、Preferences持久化存储
+- **2026/5/14** - Archive & Cleanup: 将 MVP 版本归档至 archive/v0.0.0-mvp，清理敏感凭证信息；发布 V0.1.0-esp32c6+SSD1306
+- **2026/5/13** - ESP32-C6 V0.0.1 Web Interface Sync: TomatoLight_GC7789固件的Web界面完全对齐HTML demo效果，实现沉浸式专注模式、呼吸灯效果、干扰检测、Apache License 2.0协议弹窗等完整功能；加入蜂鸣器和显示屏硬件支持
+- **2026/5/11** - Hardware Decision: 暂停 STC8G1K08A 开发，因其开发环境不友好、调试困难，继续使用 ESP32 系列作为主控芯片
+- **2026/5/6** - V1.0.2 Update: Dynamic LED control (30→25→20→15→10颗灯珠递减)、呼吸频率随时间逐渐变慢、Web呼吸效果同步、Apache License 2.0协议弹窗、独立硬件LED模块(GPIO15绿灯/GPIO16黄灯)
+- **2026/5/5** - V1.0.2 Release: API状态端点增强、前端同步改进、添加状态轮询机制、修复硬件状态查询功能；背景呼吸效果与HTML demo同步
 - **2026/4/27** - The HTML demo is ready.push to show.
 - **2026/4/26** - Hardware Migration Decision: Switched primary development platform from CC2540 to ESP32-S3 for better LED strip control and development convenience. CC2540 remains the target for future mass production due to its ultra-low power and cost.
 - **2026/4/20** - Project Start (Day 1)
@@ -56,6 +60,24 @@ To create a non-intrusive, privacy-respecting device that uses physical sensing 
 
 ### GPIO 引脚分配 | GPIO Pin Mapping
 
+#### ESP32-C6 V0.0.1 (TheTomotaLightTimer)
+| ESP32-C6 GPIO | Function | English Description | Chinese Description |
+|---------------|----------|--------------------|-------------------|
+| GPIO4 | BUTTON_PIN | Tactile Button (INPUT_PULLUP) | 按键开关（内部上拉） |
+| GPIO6 | BUZZER_PIN | Passive Buzzer (PWM) | 无源蜂鸣器（PWM 控制） |
+| GPIO8 | LED_PIN | On-board RGB LED (WS2812B) | 板载 RGB LED（WS2812B） |
+| GPIO9 | BUTTON_PIN | Tactile Button (Alternative) | 按键开关（备选） |
+
+#### ESP32-C6 V0.0.2 (TomatoLight_Sensor)
+| ESP32-C6 GPIO | Function | English Description | Chinese Description |
+|---------------|----------|--------------------|-------------------|
+| GPIO4 | BUTTON_PIN | Tactile Button (INPUT_PULLUP) | 按键开关（内部上拉） |
+| GPIO6 | BUZZER_PIN | Passive Buzzer (PWM) | 无源蜂鸣器（PWM 控制） |
+| GPIO8 | LED_PIN | On-board RGB LED (WS2812B) | 板载 RGB LED（WS2812B） |
+| GPIOXX | PIR_SENSOR | PIR Motion Sensor | 人体红外传感器 |
+| GPIOXX | MIC_SENSOR | Electret Microphone | 驻极体麦克风 |
+
+#### ESP32-C6 GC7789/SSD1306 版本
 | ESP32-C6 GPIO | Function | English Description | Chinese Description |
 |---------------|----------|--------------------|-------------------|
 | GPIO9 | BUTTON_PIN | Tactile Button (INPUT_PULLUP) | 按键开关（内部上拉） |
@@ -66,6 +88,14 @@ To create a non-intrusive, privacy-respecting device that uses physical sensing 
 | GPIO21 | TFT_RES | TFT Reset | 屏幕复位 |
 | GPIO22 | TFT_SCK | SPI Clock | SPI 时钟 |
 | GPIO23 | TFT_SDA | SPI Data (MOSI) | SPI 数据 |
+
+#### ESP32-S3 V1.0.2/1.0.3 版本
+| ESP32-S3 GPIO | Function | English Description | Chinese Description |
+|---------------|----------|--------------------|-------------------|
+| GPIO0 | BUTTON_PIN | Tactile Button (INPUT_PULLUP) | 按键开关（内部上拉） |
+| GPIO14 | LED_PIN | NeoPixel LED Strip Data | WS2812B 灯带数据 |
+| GPIO15 | GREEN_LED_PIN | Independent Green LED | 独立绿色 LED |
+| GPIO16 | YELLOW_LED_PIN | Independent Yellow LED | 独立黄色 LED |
 
 ### 硬件连接图 | Wiring Diagram
 
@@ -246,13 +276,16 @@ Each AICU channel is mapped to a specific physical sensor:
 
 ## 📦 版本信息 | Version Information
 
-| Version | Branch | Description |
-|---------|--------|-------------|
-| **V0.0.1 GC7789** | ESP32-C6 | GC7789 display version with complete Web interface |
-| **v1.0.2 dev** | Arduino | Current main development version, full features |
-| **v1.0.3 idf** | ESP-IDF | ESP-IDF native version for learning and sensor expansion |
-| **v1.0.1 study** | Arduino | Modular learning version |
-| **v1.0.0 mvp** | Arduino | Minimum viable product |
+| Version | Branch | Platform | Description | Status |
+|---------|--------|----------|-------------|--------|
+| **V0.0.1** | ESP32-C6 | TheTomotaLightTimer | 基础番茄计时器，板载RGB，Web界面，蜂鸣器报警 | ✅ Active |
+| **V0.0.2** | ESP32-C6 | TomatoLight_Sensor | 传感器集成版本（PIR+麦克风） | 🔄 In Development |
+| **V0.1.0** | ESP32-C6 | GC7789/SSD1306 | 显示屏版本，支持番茄计时显示 | ✅ Stable |
+| **v1.0.2** | Arduino | ESP32-S3 | 完整功能版，独立LED控制，跑马灯效果 | ✅ Stable |
+| **v1.0.3** | ESP-IDF | ESP32-S3 | ESP-IDF原生版本，模块化架构 | 📚 Reference |
+| **v1.0.1** | Arduino | ESP32-S3 | 模块化学习版本 | 📚 Archived |
+| **v1.0.0** | Arduino | ESP32-S3 | MVP最小可行版本 | 📚 Archived |
+| **V0.0.0** | Arduino | ESP8266 | 初始版本 | 📚 Archived |
 
 ---
 
