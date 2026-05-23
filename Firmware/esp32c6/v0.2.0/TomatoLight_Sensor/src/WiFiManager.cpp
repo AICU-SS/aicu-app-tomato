@@ -38,7 +38,21 @@ namespace WiFiManager {
     }
 
     void handleAPIStatus() {
-        String json = "{\"ip\":\"" + WiFi.localIP().toString() + "\",\"temp\":" + String(SensorManager::getTemperature()) + ",\"humid\":" + String(SensorManager::getHumidity()) + ",\"motion\":" + String(SensorManager::hasMotion() ? "true" : "false") + ",\"sensor\":" + String(Config::sensor.enabled ? "true" : "false") + ",\"led\":" + String(Config::led.enabled ? "true" : "false") + ",\"buzzer\":" + String(Config::buzzer.enabled ? "true" : "false") + "}";
+        unsigned long uptimeSec = millis() / 1000;
+        int hours = uptimeSec / 3600;
+        int minutes = (uptimeSec % 3600) / 60;
+        int seconds = uptimeSec % 60;
+        char uptimeStr[32];
+        snprintf(uptimeStr, sizeof(uptimeStr), "%02d:%02d:%02d", hours, minutes, seconds);
+        String json = "{\"ip\":\"" + WiFi.localIP().toString() + "\",";
+        json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
+        json += "\"uptime\":\"" + String(uptimeStr) + "\",";
+        json += "\"temperature\":" + String(SensorManager::getTemperature()) + ",";
+        json += "\"humidity\":" + String(SensorManager::getHumidity()) + ",";
+        json += "\"motion\":" + String(SensorManager::hasMotion() ? "true" : "false") + ",";
+        json += "\"sensor\":" + String(Config::sensor.enabled ? "true" : "false") + ",";
+        json += "\"led\":" + String(Config::led.enabled ? "true" : "false") + ",";
+        json += "\"buzzer\":" + String(Config::buzzer.enabled ? "true" : "false") + "}";
         server.send(200, "application/json", json);
     }
 
@@ -87,6 +101,15 @@ namespace WiFiManager {
         ESP.restart();
     }
 
+    void handleWiFiReset() {
+        preferences.begin("wifi", false);
+        preferences.clear();
+        preferences.end();
+        server.send(200, "text/html", "<html><body style='text-align:center;padding:50px;font-family:sans-serif;'><h1>Reset...</h1></body></html>");
+        delay(500);
+        ESP.restart();
+    }
+
     bool init() {
         if (autoConnect()) {
             apMode = false;
@@ -95,6 +118,9 @@ namespace WiFiManager {
             server.on("/save", HTTP_POST, handleSave);
             server.on("/reset", HTTP_POST, handleReset);
             server.on("/api/status", HTTP_GET, handleAPIStatus);
+            server.on("/wifi/config", HTTP_GET, handleWiFiConfig);
+            server.on("/wifi/save", HTTP_POST, handleWiFiSave);
+            server.on("/wifi/reset", HTTP_POST, handleWiFiReset);
             server.begin();
             return true;
         } else {
