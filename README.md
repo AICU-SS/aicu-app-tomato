@@ -12,6 +12,7 @@ This is the first practical implementation of the AICU-SS architecture: a physic
 
 ## 📋 日期日志 | Date Log
 
+- **2026/5/23** - ESP32 v1.0.1 Release: 模块化架构完成，新增 SSD1306 软件 SPI 驱动、屏保动画（流星雨+下雨特效）、DHT11/PIR 传感器支持、音效系统、Web 配置 API；支持 ESP32-S3 和 ESP32-C6 双平台
 - **2026/5/22** - ESP32-C6 V0.0.1 Soft Reset: 实现软复位功能，修复计时器状态管理问题
 - **2026/5/15** - ESP32-C6 V0.0.1 Hardware Update: 改用板载 RGB LED（GPIO8）替代外接灯带，简化硬件设计；准备传感器版本 v0.0.2 开发
 - **2026/5/15** - System Configuration: 添加系统配置页面(/config)、AP热点功能、WiFi连接超时机制(15秒)、长按重置WiFi功能、信息脱敏、Preferences持久化存储
