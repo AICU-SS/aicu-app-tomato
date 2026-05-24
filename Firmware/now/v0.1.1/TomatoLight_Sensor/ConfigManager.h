@@ -63,37 +63,16 @@ namespace Config {
 }
 
 namespace WiFiManager {
-    bool autoConnect() {
-        WiFi.mode(WIFI_STA);
-        WiFi.begin();
-        for (int i = 0; i < 20; i++) {
-            if (WiFi.status() == WL_CONNECTED) {
-                return true;
-            }
-            delay(500);
-        }
-        return false;
-    }
-
-    void startConfigPortal() {
-        WiFi.mode(WIFI_AP);
-        WiFi.softAP(AP_SSID, AP_PASSWORD);
-        delay(500);
-
-        IPAddress apIP(192, 168, 4, 1);
-        IPAddress subnet(255, 255, 255, 0);
-        WiFi.softAPConfig(apIP, apIP, subnet);
-        dnsServer.start(DNS_PORT, "*", apIP);
-    }
-
-    void handleRoot() {
+    String renderPage(String title, String icon, String activePage, String content) {
         String html = R"rawliteral(
 <!DOCTYPE html>
 <html>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tomato Light Setup</title>
+    <title>)rawliteral";
+        html += title;
+        html += R"rawliteral(</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #fff; padding: 20px; }
@@ -112,131 +91,88 @@ namespace WiFiManager {
 </head>
 <body>
     <div class="container">
-        <h1>🍅 Tomato Light</h1>
+        <h1>)rawliteral";
+        html += icon;
+        html += " ";
+        html += title;
+        html += R"rawliteral(</h1>
         <div class="nav">
-            <a href="/" class="active">WiFi</a>
-            <a href="/led">LED</a>
-            <a href="/buzzer">Sound</a>
+            <a href="/" )rawliteral";
+        html += (activePage == "root" ? "class=\"active\"" : "");
+        html += R"rawliteral(>WiFi</a>
+            <a href="/led" )rawliteral";
+        html += (activePage == "led" ? "class=\"active\"" : "");
+        html += R"rawliteral(>LED</a>
+            <a href="/buzzer" )rawliteral";
+        html += (activePage == "buzzer" ? "class=\"active\"" : "");
+        html += R"rawliteral(>Sound</a>
         </div>
-        <form method="POST" action="/save">
-            <div class="card">
-                <label>WiFi SSID</label>
-                <input type="text" name="ssid" placeholder="WiFi Name" required>
-                <label>Password</label>
-                <input type="password" name="password" placeholder="WiFi Password">
-                <button type="submit" class="btn btn-primary">Save & Connect</button>
-            </div>
-        </form>
+        )rawliteral";
+        html += content;
+        html += R"rawliteral(
     </div>
 </body>
 </html>
 )rawliteral";
+        return html;
+    }
+
+    void handleRoot() {
+        String content = R"rawliteral(
+<form method="POST" action="/save">
+    <div class="card">
+        <label>WiFi SSID</label>
+        <input type="text" name="ssid" placeholder="WiFi Name" required>
+        <label>Password</label>
+        <input type="password" name="password" placeholder="WiFi Password">
+        <button type="submit" class="btn btn-primary">Save & Connect</button>
+    </div>
+</form>
+)rawliteral";
+        String html = renderPage("Tomato Light Setup", "🍅", "root", content);
         server.send(200, "text/html", html);
     }
 
     void handleLED() {
-        String html = R"rawliteral(
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LED Settings</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #fff; padding: 20px; }
-        .container { max-width: 400px; margin: 0 auto; }
-        h1 { text-align: center; margin-bottom: 30px; color: #e94560; }
-        .card { background: #16213e; border-radius: 15px; padding: 20px; margin-bottom: 20px; }
-        label { display: block; margin-bottom: 8px; color: #ccc; }
-        input, select { width: 100%; padding: 10px; border-radius: 8px; border: none; background: #0f3460; color: #fff; margin-bottom: 15px; }
-        .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 1.1em; cursor: pointer; margin-top: 10px; }
-        .btn-primary { background: #e94560; color: #fff; }
-        .nav { display: flex; gap: 10px; margin-bottom: 20px; }
-        .nav a { flex: 1; text-align: center; padding: 10px; background: #0f3460; color: #fff; text-decoration: none; border-radius: 8px; }
-        .nav a.active { background: #e94560; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>💡 LED Settings</h1>
-        <div class="nav">
-            <a href="/">WiFi</a>
-            <a href="/led" class="active">LED</a>
-            <a href="/buzzer">Sound</a>
-        </div>
-        <form method="POST" action="/save">
-            <input type="hidden" name="page" value="led">
-            <div class="card">
-                <label>LED Count (1-12)</label>
-                <input type="number" name="led_count" value=")rawliteral";
-        html += String(Config::led.count);
-        html += R"rawliteral(" min="1" max="12">
-                <label>Brightness (0-255)</label>
-                <input type="range" name="led_bright" min="0" max="255" value=")rawliteral";
-        html += String(Config::led.brightness);
-        html += R"rawliteral(">
-                <button type="submit" class="btn btn-primary">Save</button>
-            </div>
-        </form>
+        String content = R"rawliteral(
+<form method="POST" action="/save">
+    <input type="hidden" name="page" value="led">
+    <div class="card">
+        <label>LED Count (1-12)</label>
+        <input type="number" name="led_count" value=")rawliteral";
+        content += String(Config::led.count);
+        content += R"rawliteral(" min="1" max="12">
+        <label>Brightness (0-255)</label>
+        <input type="range" name="led_bright" min="0" max="255" value=")rawliteral";
+        content += String(Config::led.brightness);
+        content += R"rawliteral(">
+        <button type="submit" class="btn btn-primary">Save</button>
     </div>
-</body>
-</html>
+</form>
 )rawliteral";
+        String html = renderPage("LED Settings", "💡", "led", content);
         server.send(200, "text/html", html);
     }
 
     void handleBuzzer() {
-        String html = R"rawliteral(
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sound Settings</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: -apple-system, sans-serif; background: #1a1a2e; color: #fff; padding: 20px; }
-        .container { max-width: 400px; margin: 0 auto; }
-        h1 { text-align: center; margin-bottom: 30px; color: #e94560; }
-        .card { background: #16213e; border-radius: 15px; padding: 20px; margin-bottom: 20px; }
-        label { display: block; margin-bottom: 8px; color: #ccc; }
-        input, select { width: 100%; padding: 10px; border-radius: 8px; border: none; background: #0f3460; color: #fff; margin-bottom: 15px; }
-        .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 1.1em; cursor: pointer; margin-top: 10px; }
-        .btn-primary { background: #e94560; color: #fff; }
-        .btn-secondary { background: #0f3460; color: #fff; }
-        .nav { display: flex; gap: 10px; margin-bottom: 20px; }
-        .nav a { flex: 1; text-align: center; padding: 10px; background: #0f3460; color: #fff; text-decoration: none; border-radius: 8px; }
-        .nav a.active { background: #e94560; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>🔊 Sound Settings</h1>
-        <div class="nav">
-            <a href="/">WiFi</a>
-            <a href="/led">LED</a>
-            <a href="/buzzer" class="active">Sound</a>
-        </div>
-        <form method="POST" action="/save">
-            <input type="hidden" name="page" value="buzzer">
-            <div class="card">
-                <label>Volume (0-255)</label>
-                <input type="range" name="bz_vol" min="0" max="255" value=")rawliteral";
-        html += String(Config::buzzer.volume);
-        html += R"rawliteral(">
-                <button type="submit" class="btn btn-primary">Save</button>
-            </div>
-        </form>
-        <form method="POST" action="/test">
-            <div class="card">
-                <button type="submit" class="btn btn-secondary">Test Sound</button>
-            </div>
-        </form>
+        String content = R"rawliteral(
+<form method="POST" action="/save">
+    <input type="hidden" name="page" value="buzzer">
+    <div class="card">
+        <label>Volume (0-255)</label>
+        <input type="range" name="bz_vol" min="0" max="255" value=")rawliteral";
+        content += String(Config::buzzer.volume);
+        content += R"rawliteral(">
+        <button type="submit" class="btn btn-primary">Save</button>
     </div>
-</body>
-</html>
+</form>
+<form method="POST" action="/test">
+    <div class="card">
+        <button type="submit" class="btn btn-secondary">Test Sound</button>
+    </div>
+</form>
 )rawliteral";
+        String html = renderPage("Sound Settings", "🔊", "buzzer", content);
         server.send(200, "text/html", html);
     }
 
@@ -307,4 +243,6 @@ namespace WiFiManager {
     bool isConnected() {
         return WiFi.status() == WL_CONNECTED;
     }
+
+    void startConfigPortal();
 }
