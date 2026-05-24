@@ -15,6 +15,8 @@ uint8_t LEDManager::breakR = DEFAULT_BREAK_COLOR_R;
 uint8_t LEDManager::breakG = DEFAULT_BREAK_COLOR_G;
 uint8_t LEDManager::breakB = DEFAULT_BREAK_COLOR_B;
 uint8_t LEDManager::brightness = MAX_BRIGHTNESS;
+bool LEDManager::alarmActive = false;
+unsigned long LEDManager::alarmStartTime = 0;
 
 void LEDManager::init(int pin, int leds) {
     if (strip) {
@@ -26,10 +28,16 @@ void LEDManager::init(int pin, int leds) {
     strip->clear();
     strip->show();
     breathActive = false;
+    alarmActive = false;
     initialized = true;
 }
 
 void LEDManager::update() {
+    if (alarmActive) {
+        updateAlarm();
+        return;
+    }
+
     if (StateManager::currentState == STATE_DEMO_MODE) {
         runDemo();
         return;
@@ -158,6 +166,35 @@ uint32_t LEDManager::getBreakColor() {
     return strip ? strip->Color(breakR, breakG, breakB) : 0;
 }
 
+void LEDManager::startAlarm() {
+    alarmActive = true;
+    alarmStartTime = millis();
+}
+
+void LEDManager::stopAlarm() {
+    alarmActive = false;
+}
+
+void LEDManager::updateAlarm() {
+    if (!strip) return;
+
+    unsigned long currentTime = millis();
+    unsigned long elapsed = currentTime - alarmStartTime;
+    
+    // 红蓝交替闪烁
+    bool isRed = ((elapsed / 300) % 2) == 0;
+    strip->clear();
+    
+    if (isRed) {
+        strip->fill(strip->Color(255, 0, 0));
+    } else {
+        strip->fill(strip->Color(0, 0, 255));
+    }
+    
+    strip->setBrightness(MAX_BRIGHTNESS);
+    strip->show();
+}
+
 void LEDManager::runDemo() {
     if (!strip) return;
 
@@ -237,4 +274,24 @@ void LEDManager::runMarquee(uint32_t color) {
     strip->show();
     pos++;
     if (pos >= numLeds) pos = 0;
+}
+
+void LEDManager::setWarningColor(uint32_t color) {
+    if (strip) {
+        strip->fill(color);
+        strip->setBrightness(MAX_BRIGHTNESS);
+        strip->show();
+    }
+}
+
+void LEDManager::setBreathingColor(uint32_t color) {
+    if (strip) {
+        unsigned long currentTime = millis();
+        float phase = (currentTime / BREATHE_PERIOD) * 2 * PI;
+        uint8_t breathBrightness = (uint8_t)((1.0f + cos(phase)) * 127.5f);
+        
+        strip->fill(color);
+        strip->setBrightness(breathBrightness);
+        strip->show();
+    }
 }

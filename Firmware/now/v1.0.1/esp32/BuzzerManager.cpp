@@ -1,34 +1,29 @@
 #include "BuzzerManager.h"
 
-#define BUZZER_CHANNEL 0
-
 int buzzerPin = 19;
-int buzzerFreq = 5000;
-
 bool BuzzerManager::enabled = true;
 
 void BuzzerManager::init(int pin) {
     buzzerPin = pin;
-    ledcAttach(buzzerPin, buzzerFreq, 8);
+    pinMode(buzzerPin, OUTPUT);
     off();
 }
 
 void BuzzerManager::tone(uint16_t freq, uint16_t duration) {
     if (!enabled) return;
-    ledcWriteTone(BUZZER_CHANNEL, freq);
-    delay(duration);
-    ledcWriteTone(BUZZER_CHANNEL, 0);
+    ::tone(buzzerPin, freq, duration);
 }
 
 void BuzzerManager::off() {
-    ledcWriteTone(BUZZER_CHANNEL, 0);
+    noTone(buzzerPin);
 }
 
 void BuzzerManager::playCoinSound() {
     if (!enabled) return;
-    tone(800, 100);
-    delay(50);
-    tone(1000, 150);
+    ::tone(buzzerPin, 800, 100);
+    delay(150);
+    ::tone(buzzerPin, 1000, 150);
+    delay(150);
     off();
 }
 
@@ -47,8 +42,8 @@ void BuzzerManager::playMarioVictory() {
     };
 
     for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); i++) {
-        tone(notes[i], durations[i]);
-        delay(30);
+        ::tone(buzzerPin, notes[i], durations[i]);
+        delay(durations[i] + 30);
     }
     off();
 }
@@ -57,16 +52,47 @@ void BuzzerManager::playMarioPipeSound() {
     if (!enabled) return;
 
     for (int i = 0; i < 5; i++) {
-        tone(800 - i * 100, 100);
-        delay(50);
+        ::tone(buzzerPin, 800 - i * 100, 100);
+        delay(150);
     }
-    tone(1200, 50);
-    tone(1000, 50);
-    tone(800, 100);
+    ::tone(buzzerPin, 1200, 50);
+    delay(100);
+    ::tone(buzzerPin, 1000, 50);
+    delay(100);
+    ::tone(buzzerPin, 800, 100);
+    delay(150);
     off();
 }
 
-void BuzzerManager::playBeep() {
+void BuzzerManager::playBeep(uint16_t freq, uint16_t duration) {
     if (!enabled) return;
-    tone(800, 100);
+    ::tone(buzzerPin, freq, duration);
+}
+
+void BuzzerManager::playAlarmSound() {
+    if (!enabled) return;
+    // 急促的报警音
+    for (int i = 0; i < 3; i++) {
+        ::tone(buzzerPin, 1000, 100);
+        delay(200);
+    }
+    off();
+}
+
+void BuzzerManager::playWarningSound() {
+    if (!enabled) return;
+    // 单次长鸣警告
+    ::tone(buzzerPin, 800, 500);
+    delay(500);
+    off();
+}
+
+void BuzzerManager::playNotificationSound() {
+    if (!enabled) return;
+    // 轻快短促的通知音
+    ::tone(buzzerPin, 1000, 100);
+    delay(150);
+    ::tone(buzzerPin, 1500, 150);
+    delay(200);
+    off();
 }

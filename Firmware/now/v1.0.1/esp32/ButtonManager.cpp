@@ -4,7 +4,12 @@
 #include "StateManager.h"
 #include "DemoManager.h"
 #include "BuzzerManager.h"
+#include "SensorManager.h"
 #include "config.h"
+
+#ifdef SSD1306_ENABLE
+#include "DisplayManager.h"
+#endif
 
 #define DEBOUNCE_DELAY 50
 
@@ -80,11 +85,33 @@ void ButtonManager::update() {
             buttonPressed = false;
             unsigned long pressDuration = currentTime - buttonPressStartTime;
 
-            // 短按：启动展示模式
-            if (pressDuration < RESET_WIFI_HOLD_TIME && StateManager::currentState == STATE_IDLE_OFF) {
-                Serial.println("Start Demo Mode");
-                BuzzerManager::playCoinSound();
-                DemoManager::start();
+            if (pressDuration < RESET_WIFI_HOLD_TIME) {
+                // 短按处理
+                if (StateManager::currentState == STATE_IDLE_OFF) {
+                    // 待机状态：开始专注模式，播放金币灯光和投币声音
+                    Serial.println("Start Focus Mode");
+                    BuzzerManager::playCoinSound();
+                    LEDManager::coinLightEffect();
+                    StateManager::setState(STATE_GREEN_FOCUS);
+#ifdef SSD1306_ENABLE
+                    DisplayManager::resetActivity();
+                    DisplayManager::setMode(DisplayManager::MODE_NORMAL);
+#endif
+                } else if (StateManager::currentState == STATE_GREEN_FOCUS || 
+                           StateManager::currentState == STATE_YELLOW_BREAK ||
+                           StateManager::currentState == STATE_GREEN_WARNING ||
+                           StateManager::currentState == STATE_YELLOW_WARNING) {
+                    // 专注/休息中：切换显示模式（正常->温度->关闭->正常）
+                    Serial.println("Button pressed during focus/break");
+                    BuzzerManager::playBeep();
+                    
+#ifdef SSD1306_ENABLE
+                    DisplayManager::toggleMode();
+#endif
+                    
+                    // 触发立即读取传感器
+                    SensorManager::triggerDHT11Read();
+                }
             }
 
             // 重置触发标志

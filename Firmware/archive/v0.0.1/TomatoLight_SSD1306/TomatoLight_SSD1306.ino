@@ -28,10 +28,10 @@ Preferences preferences;
 #define SCREEN_WIDTH 128
 #define SCREEN_HEIGHT 64
 
-#define OLED_CLK  23
-#define OLED_MOSI 22
-#define OLED_DC   20
-#define OLED_RST  21
+#define OLED_CLK  2
+#define OLED_MOSI 3
+#define OLED_DC   4
+#define OLED_RST  5
 #define OLED_CS   -1  // 不使用片选
 
 
@@ -74,6 +74,8 @@ bool timerLocked = false;
 // ==============================================
 #define BREATHE_FREQUENCY 0.3f    // 呼吸频率 0.3Hz（自然呼吸节奏）
 #define BREATHE_PERIOD    (1000.0f / BREATHE_FREQUENCY)  // 呼吸周期（毫秒）
+uint8_t breathPhase = 0;
+uint8_t breathBrightness = 0;
 
 unsigned long breathStartTime = 0;  // 呼吸效果开始时间
 bool breathActive = false;          // 呼吸效果是否激活

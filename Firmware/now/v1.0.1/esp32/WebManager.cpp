@@ -150,6 +150,7 @@ void handleApiConfigGet() {
     doc["breakR"] = pref.getInt("breakR", 255);
     doc["breakG"] = pref.getInt("breakG", 255);
     doc["breakB"] = pref.getInt("breakB", 0);
+    doc["pirDebounce"] = pref.getInt("pirDebounce", PIR_DEBOUNCE_MS);
 
     pref.end();
 
@@ -245,6 +246,12 @@ void handleApiConfigPost() {
         pref.putInt("breakR", doc["breakR"].as<int>());
         pref.putInt("breakG", doc["breakG"].as<int>());
         pref.putInt("breakB", doc["breakB"].as<int>());
+    }
+
+    // Sensitivity
+    if (doc.containsKey("pirDebounce")) {
+        SensorManager::setPirDebounce(doc["pirDebounce"].as<int>());
+        pref.putInt("pirDebounce", doc["pirDebounce"].as<int>());
     }
 
     pref.end();

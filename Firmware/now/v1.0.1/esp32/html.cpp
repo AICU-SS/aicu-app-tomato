@@ -113,6 +113,23 @@ namespace WebContent {
         .btn.primary:active {
             transform: translateY(-2px);
         }
+        .btn.config {
+            background: linear-gradient(135deg, #0984e3, #74b9ff);
+            color: white;
+            padding: 15px 30px;
+            font-size: 1em;
+            min-width: 150px;
+        }
+        .sensor-info {
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(0, 184, 148, 0.1);
+            border-radius: 10px;
+            font-size: 1.1em;
+        }
+        .sensor-info span {
+            margin: 0 15px;
+        }
         #focusContainer {
             position: absolute;
             top: 0;
@@ -257,6 +274,11 @@ namespace WebContent {
             max-width: 600px;
             line-height: 1.5;
         }
+        .break-sensor {
+            margin-top: 30px;
+            font-size: 1.2em;
+            color: rgba(0, 0, 0, 0.6);
+        }
         .info-panel {
             position: fixed;
             bottom: 30px;
@@ -271,6 +293,34 @@ namespace WebContent {
         .info-panel p {
             margin: 5px 0;
         }
+        .sensor-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-size: 0.85em;
+            color: #a0aec0;
+            z-index: 10;
+            min-width: 180px;
+        }
+        .motion-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+            background: #718096;
+        }
+        .motion-indicator.active {
+            background: #e17055;
+            animation: pulse 0.5s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
         @media (max-width: 768px) {
             h1 { font-size: 2.5em; }
             .btn { padding: 20px 40px; font-size: 1.3em; min-width: 250px; }
@@ -279,6 +329,8 @@ namespace WebContent {
             .break-timer { font-size: 4em; }
             .break-message { font-size: 1.5em; }
             .info-panel { display: none; }
+            .status-panel { display: none; }
+            .sensor-panel { display: none; }
         }
         @media (max-width: 480px) {
             h1 { font-size: 2em; }
@@ -298,13 +350,20 @@ namespace WebContent {
         <div class="init-content">
             <h1>🍅 沉浸式番茄专注</h1>
             <div class="subtitle">全屏沉浸式工作体验，屏蔽一切干扰，专注25分钟</div>
+            <div class="sensor-info">
+                <span>🌡️ <span id="initTemp">--</span>°C</span>
+                <span>💧 <span id="initHum">--</span>%</span>
+            </div>
             <div class="feature-list">
                 <div class="feature-item">25分钟专注 + 5分钟休息</div>
                 <div class="feature-item">实时灯光同步效果</div>
                 <div class="feature-item">倒计时结束提醒</div>
                 <div class="feature-item">专注次数记录</div>
+                <div class="feature-item">温湿度 & 人体感应监测</div>
             </div>
             <button class="btn primary" onclick="startFocus()">开始专注</button>
+            <br>
+            <a href="/config"><button class="btn config">⚙️ 系统设置</button></a>
         </div>
     </div>
 )rawliteral";
@@ -326,9 +385,22 @@ namespace WebContent {
                 <span class="status-label">WiFi信号</span>
                 <span class="status-value" id="wifiSignal">-</span>
             </div>
+        </div>
+        <div class="sensor-panel" id="sensorStatus">
             <div class="status-item">
                 <span class="status-label">温度</span>
-                <span class="status-value" id="tempStatus">-</span>
+                <span class="status-value" id="tempStatus">-°C</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">湿度</span>
+                <span class="status-value" id="humidityStatus">-%</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">人体</span>
+                <span id="motionStatus">
+                    <span class="motion-indicator" id="motionIndicator"></span>
+                    <span class="status-value" id="motionText">无</span>
+                </span>
             </div>
         </div>
         <div class="timer-overlay">
@@ -346,20 +418,25 @@ namespace WebContent {
             <h1 style="color: rgba(0,0,0,0.8);">🍅 休息时间</h1>
             <div class="break-timer" id="breakTimer">05:00</div>
             <div class="break-message">休息一下，喝点水，看看窗外，让眼睛放松一下。</div>
+            <div class="break-sensor">
+                🌡️ <span id="breakTemp">--</span>°C | 💧 <span id="breakHum">--</span>%
+            </div>
         </div>
     </div>
 )rawliteral";
 
     const char* htmlFooter = R"rawliteral(
     <div class="info-panel">
-        <p>🍅 Tomato Light v1.0.0</p>
+        <p>🍅 Tomato Light v1.0.1</p>
         <p>状态: <span id="connectionStatus">已连接</span></p>
-        <p><a href="/config" style="color: var(--focus-color); text-decoration: none;">⚙️ WiFi配置</a></p>
+        <p><a href="/config" style="color: var(--focus-color); text-decoration: none;">⚙️ 系统设置</a></p>
     </div>
     <script>
         var focusCount = 0;
         var isFocusing = false;
         var pollTimer = null;
+        var sensorData = {temp: 0, humidity: 0, motion: false};
+        
         function startFocus() {
             document.getElementById('initContainer').style.display = 'none';
             document.getElementById('focusContainer').style.display = 'block';
@@ -367,6 +444,7 @@ namespace WebContent {
             sendCommand('start');
             startPolling();
         }
+        
         function sendCommand(cmd) {
             var xhr = new XMLHttpRequest();
             xhr.open('GET', '/api/command?cmd=' + cmd, true);
@@ -377,50 +455,83 @@ namespace WebContent {
             };
             xhr.send();
         }
+        
         function startPolling() {
             if (pollTimer) clearInterval(pollTimer);
             pollTimer = setInterval(requestStatus, 1000);
         }
+        
         function stopPolling() {
             if (pollTimer) {
                 clearInterval(pollTimer);
                 pollTimer = null;
             }
         }
+        
         function updateTimer(time) {
             document.getElementById('timer').textContent = time;
         }
+        
         function updateBreakTimer(time) {
             document.getElementById('breakTimer').textContent = time;
         }
+        
         function showBreak() {
             document.getElementById('focusContainer').style.display = 'none';
             document.getElementById('breakContainer').style.display = 'flex';
             isFocusing = false;
             stopPolling();
         }
+        
         function showInit() {
             document.getElementById('breakContainer').style.display = 'none';
             document.getElementById('focusContainer').style.display = 'none';
             document.getElementById('initContainer').style.display = 'flex';
             stopPolling();
         }
+        
         function updateFocusCount(count) {
             focusCount = count;
             document.getElementById('disturbCount').textContent = '专注次数: ' + count;
         }
+        
+        function updateSensorData(data) {
+            if (data.temperature !== undefined) {
+                document.getElementById('tempStatus').textContent = data.temperature.toFixed(1) + '°C';
+                document.getElementById('initTemp').textContent = data.temperature.toFixed(1);
+                document.getElementById('breakTemp').textContent = data.temperature.toFixed(1);
+            }
+            if (data.humidity !== undefined) {
+                document.getElementById('humidityStatus').textContent = data.humidity.toFixed(1) + '%';
+                document.getElementById('initHum').textContent = data.humidity.toFixed(1);
+                document.getElementById('breakHum').textContent = data.humidity.toFixed(1);
+            }
+            if (data.motion !== undefined) {
+                var indicator = document.getElementById('motionIndicator');
+                var text = document.getElementById('motionText');
+                if (data.motion) {
+                    indicator.classList.add('active');
+                    text.textContent = '检测到';
+                } else {
+                    indicator.classList.remove('active');
+                    text.textContent = '无';
+                }
+            }
+        }
+        
         function triggerAlert() {
             var overlay = document.getElementById('alertOverlay');
             overlay.classList.add('active');
             setTimeout(function() { overlay.classList.remove('active'); }, 500);
         }
+        
         var hardwareState = {};
+        
         function updateHardwareStatus(state) {
             hardwareState = state;
             var ledEl = document.getElementById('ledStatus');
             var sysEl = document.getElementById('systemStatus');
             var wifiEl = document.getElementById('wifiSignal');
-            var tempEl = document.getElementById('tempStatus');
             
             if (state.ledState !== undefined) {
                 ledEl.textContent = state.ledState ? '工作中' : '关闭';
@@ -436,13 +547,8 @@ namespace WebContent {
                 wifiEl.textContent = quality + ' (' + rssi + 'dBm)';
                 wifiEl.className = 'status-value' + (rssi > -70 ? '' : ' warning');
             }
-            if (state.temperature !== undefined) {
-                tempEl.textContent = state.temperature.toFixed(1) + '°C';
-                if (state.temperature > 50) tempEl.className = 'status-value error';
-                else if (state.temperature > 40) tempEl.className = 'status-value warning';
-                else tempEl.className = 'status-value';
-            }
         }
+        
         function requestStatus() {
             var xhr = new XMLHttpRequest();
             xhr.open('GET', '/api/status', true);
@@ -450,21 +556,17 @@ namespace WebContent {
                 if (xhr.status === 200) {
                     try {
                         var data = JSON.parse(xhr.responseText);
-                        // Update timer display
                         var mins = Math.floor(data.remaining / 60000);
                         var secs = Math.floor((data.remaining % 60000) / 1000);
                         updateTimer(String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0'));
-                        // Update status text
                         document.getElementById('status').textContent = data.stateText;
-                        // Sync UI with hardware state (only on first load)
                         if (!pollTimer) {
                             syncUIWithState(data.state, data.isBreakPhase);
                         }
-                        // Check for state transitions
                         if (data.isBreakPhase && isFocusing) {
                             showBreak();
                         }
-                        // Update focus count display
+                        updateSensorData(data);
                         updateFocusCount(data.focusCount || 0);
                     } catch(e) {
                         console.error('Parse error:', e);
@@ -473,7 +575,6 @@ namespace WebContent {
             };
             xhr.send();
             
-            // Also request hardware status via command endpoint
             var cmdXhr = new XMLHttpRequest();
             cmdXhr.open('GET', '/api/command?cmd=status', true);
             cmdXhr.onload = function() {
@@ -487,24 +588,26 @@ namespace WebContent {
             };
             cmdXhr.send();
         }
+        
         function initApp() {
             document.getElementById('connectionStatus').textContent = '已连接';
             document.getElementById('connectionStatus').style.color = '#00b894';
             requestStatus();
+            setInterval(requestStatus, 2000);
         }
-        // State: IDLE=0, DEMO=1, FOCUS=2, WARN=3, BREAK=4, BRK_WARN=5, FLASH=6
+        
         function syncUIWithState(state, isBreakPhase) {
-            if (state === 0 || state === 1) {  // IDLE or DEMO
+            if (state === 0 || state === 1) {
                 document.getElementById('initContainer').style.display = 'flex';
                 document.getElementById('focusContainer').style.display = 'none';
                 document.getElementById('breakContainer').style.display = 'none';
                 stopPolling();
-            } else if (isBreakPhase) {  // BREAK, BREAK_WARN, FLASH
+            } else if (isBreakPhase) {
                 document.getElementById('initContainer').style.display = 'none';
                 document.getElementById('focusContainer').style.display = 'none';
                 document.getElementById('breakContainer').style.display = 'flex';
                 isFocusing = false;
-            } else {  // FOCUS, WARN
+            } else {
                 document.getElementById('initContainer').style.display = 'none';
                 document.getElementById('focusContainer').style.display = 'block';
                 document.getElementById('breakContainer').style.display = 'none';
@@ -512,6 +615,7 @@ namespace WebContent {
                 startPolling();
             }
         }
+        
         window.onload = function() { initApp(); };
     </script>
 </body>
@@ -612,11 +716,24 @@ namespace WebContent {
         }
         .gpio-table th { color: #74b9ff; font-size: 0.9em; }
         .gpio-table td { color: #ccc; font-size: 0.85em; font-family: monospace; }
+        .sensor-status {
+            background: linear-gradient(135deg, #16213e, #1a1a2e);
+            border-radius: 12px;
+            padding: 15px 20px;
+            margin-bottom: 18px;
+            text-align: center;
+        }
+        .sensor-status span { margin: 0 20px; font-size: 1.1em; }
     </style>
 </head>
 <body>
     <h1>⚙️ 系统设置</h1>
     <div class="toast" id="toast"></div>
+
+    <div class="sensor-status">
+        <span>🌡️ <span id="configTemp">--</span>°C</span>
+        <span>💧 <span id="configHum">--</span>%</span>
+    </div>
 
     <div class="card">
         <h2>📶 WiFi 设置</h2>
@@ -687,6 +804,11 @@ namespace WebContent {
             <label>PIR 人体感应引脚 (GPIO)</label>
             <input type="number" id="pirPin" min="0" max="48" value="11">
         </div>
+        <div class="form-group">
+            <label>PIR 防抖时间 (毫秒) - 值越大越不灵敏</label>
+            <input type="number" id="pirDebounce" min="100" max="5000" value="500">
+            <div class="info">建议: 100-1000ms, 默认500ms</div>
+        </div>
     </div>
 
     <div class="card">
@@ -694,7 +816,7 @@ namespace WebContent {
         <div class="form-group">
             <label>按键引脚 (GPIO)</label>
             <input type="number" id="buttonPin" min="0" max="48" value="9">
-            <div class="info">长按3秒重置WiFi配置</div>
+            <div class="info">长按3秒重置WiFi配置，长按7秒软复位</div>
         </div>
     </div>
 
@@ -747,18 +869,25 @@ namespace WebContent {
                 document.getElementById('dht11Pin').value = d.dht11Pin || 10;
                 document.getElementById('pirPin').value = d.pirPin || 11;
                 document.getElementById('buttonPin').value = d.buttonPin || 9;
+                document.getElementById('pirDebounce').value = d.pirDebounce || 500;
                 if (d.focusR !== undefined && d.focusG !== undefined && d.focusB !== undefined) {
                     document.getElementById('focusColor').value = rgbToHex(d.focusR, d.focusG, d.focusB);
                 }
                 if (d.breakR !== undefined && d.breakG !== undefined && d.breakB !== undefined) {
                     document.getElementById('breakColor').value = rgbToHex(d.breakR, d.breakG, d.breakB);
                 }
-                // Update current GPIO display
                 document.getElementById('curLedPin').textContent = d.ledPin || 8;
                 document.getElementById('curButtonPin').textContent = d.buttonPin || 9;
                 document.getElementById('curDht11Pin').textContent = d.dht11Pin || 10;
                 document.getElementById('curPirPin').textContent = d.pirPin || 11;
                 document.getElementById('curBuzzerPin').textContent = d.buzzerPin || 19;
+            });
+            
+            fetch('/api/status')
+            .then(r => r.json())
+            .then(d => {
+                document.getElementById('configTemp').textContent = d.temperature.toFixed(1);
+                document.getElementById('configHum').textContent = d.humidity.toFixed(1);
             });
         }
         function saveConfig() {
@@ -775,6 +904,7 @@ namespace WebContent {
                 dht11Pin: parseInt(document.getElementById('dht11Pin').value) || 10,
                 pirPin: parseInt(document.getElementById('pirPin').value) || 11,
                 buttonPin: parseInt(document.getElementById('buttonPin').value) || 9,
+                pirDebounce: parseInt(document.getElementById('pirDebounce').value) || 500,
                 focusR: focusRgb.r,
                 focusG: focusRgb.g,
                 focusB: focusRgb.b,
@@ -811,6 +941,14 @@ namespace WebContent {
             }
         }
         loadConfig();
+        setInterval(function() {
+            fetch('/api/status')
+            .then(r => r.json())
+            .then(d => {
+                document.getElementById('configTemp').textContent = d.temperature.toFixed(1);
+                document.getElementById('configHum').textContent = d.humidity.toFixed(1);
+            });
+        }, 5000);
     </script>
 </body>
 </html>
