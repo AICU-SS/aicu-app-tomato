@@ -1,5 +1,25 @@
 # FocusGuard: The Tomato Light | 番茄专注灯
 
+## 🧊 固件是什么（一页说明，开发者必读）
+
+**它是什么**：通用物理事件服务器。只认总线协议，不认业务。
+
+**它不做什么**：不实现"番茄钟""会议勿扰"等业务判断，不做云端对账，不依赖 HTML 在线。
+
+**它对外只暴露什么**：
+- 下行指令（HTML → 固件）：`SET_MODE` / `SET_THRESHOLD` / `ARM` / `DISARM` / `PING`
+- 上行事件（固件 → HTML）：`DISTURBANCE` / `STATE_CHANGE` / `HEARTBEAT` / `SENSOR_READING`
+- 只读对账接口：`GET /api/aicu/events?since=<device_ts>`
+
+**怎么烧录**：bin 文件 → 指向 `aicu-ss/specs/aicu_bus_protocol.h`。
+
+**固件不实现业务逻辑。业务判断在 HTML 侧。换 HTML 页面，不换固件。**
+
+> 协议完整定义见主仓 `aicu-ss/specs/aicu_bus_protocol.h` + `doc/bus-protocol.md`。
+> 无硬件调试 → `aicu-app-tomato/html`，`node web/serve.js`，选 mock 通道。
+
+---
+
 > **本仓三层截断定位**：
 > | 层级 | 本仓位置 | 说明 |
 > |---|---|---|
