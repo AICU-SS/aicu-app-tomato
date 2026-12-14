@@ -21,9 +21,14 @@
 
 #pragma once
 
-#include <Arduino.h>
+// 🚫 禁止 include <Arduino.h> 或 c6/config.h！
+// EventSeal 是跨平台核心层，只依赖标准库 + specs/ 协议。
+// 调试打印用 printf，常量直接在本头文件定义。
+
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
 #include "IEventStorage.h"
-#include "../c6/config.h"
 
 namespace AICU {
 

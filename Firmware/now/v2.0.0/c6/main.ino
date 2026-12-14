@@ -1,4 +1,4 @@
-// main.ino — AICU-SS v2.0.0 通用物理事件服务器
+﻿// main.ino — AICU-SS v2.0.0 通用物理事件服务器
 // 硬件：ESP32-C6 单核（Level 1）
 // 架构：FreeRTOS 双任务（快系统 HIGH / 慢系统 LOW），时间片 + 优先级隔离
 //
@@ -31,9 +31,11 @@
 
 #include "config.h"
 #include "../../../shared/ConfigManager.h"
+#include "NVSConfigStorage.h"
 #include "../../../shared/EventSeal.h"
-#include "../../../shared/NVSStorage.h"
+#include "NVSStorage.h"
 #include "../../../shared/DeviceClock.h"
+#include "ArduinoTimeProvider.h"
 #include "../../../shared/RCIntegrator.h"
 #include "../../../shared/HttpEventsApi.h"
 #include "../../../shared/PirSensor.h"
@@ -46,16 +48,20 @@ using namespace AICU;
 // ==================== 全局模块 ====================
 //
 // 🔑 公版 vs 专属：
-//   shared/ 层（ISensor 基类 / EventSeal / RCIntegrator）= 公版契约
-//   c6/ 层（PirSensor.cpp / WS2812LED.cpp）= 专属实现（可以蜕皮）
+//   shared/ 层（IConfigStorage / ITimeProvider / ISensor / EventSeal / RCIntegrator）= 公版契约
+//   c6/ 层（NVSConfigStorage / ArduinoTimeProvider / PirSensor.cpp / NVSStorage）= 专属实现
 
-// 核心逻辑（公版契约，跨平台共用）
-static ConfigManager   gConfig;
-static NVSStorage       gNvsStorage;   // ESP32 专属存储后端（专属层）
-static EventSeal       gSeal(&gNvsStorage);
-static DeviceClock     gClock;
-static RCIntegrator    gIntegrator;
-static HttpEventsApi   gHttp(gSeal, gConfig);
+// 平台专属后端实现（c6/ 层）
+static NVSConfigStorage     gCfgStorage;    // IConfigStorage 的 C6 实现
+static ArduinoTimeProvider gTime(2);      // ITimeProvider 的 C6 实现（degradation=2ms）
+static NVSStorage           gNvsStorage;    // IEventStorage 的 C6 实现
+
+// 核心逻辑（公版契约，跨平台共用——构造时注入平台后端）
+static ConfigManager       gConfig(&gCfgStorage);   // 🔑 依赖注入
+static EventSeal           gSeal(&gNvsStorage);     // 🔑 依赖注入
+static DeviceClock         gClock(&gTime);         // 🔑 依赖注入
+static RCIntegrator        gIntegrator;
+static WebServer           gHttpServer(HTTP_PORT);
 
 // 传感器数组（公版接口 ISensor*，专属实现是 C6 的 .cpp）
 static PirSensor       gPir(PIR_PIN);        // S-PIR-D-01
@@ -134,11 +140,11 @@ static void slowTask(void* param) {
                 Serial.printf("[SlowTask] AP mode: SSID='%s' IP=%s\n",
                               AP_SSID, WiFi.softAPIP().toString().c_str());
             }
-            gHttp.begin();
+            gHttpServer.begin();
         }
 
-        // 2. HTTP 请求处理
-        gHttp.loop();
+        // 2. HTTP 请求处理（WebServer 是平台专属，路由在 setup() 里注册）
+        gHttpServer.loop();
 
         // 3. HEARTBEAT（每秒 1 次）
         if (device_ts - lastHeartbeatMs > 1000) {
@@ -240,6 +246,33 @@ void setup() {
                       i, s->getMeta().display_name,
                       s->getMeta().generic_id, s->sourceId());
     }
+
+    // 3.5 HTTP 路由注册（平台专属——WebServer 是 ESP32 Arduino 库）
+    // 🔑 HttpEventsApi 现在只输出纯 handler 函数（公版），路由注册留在 c6/
+    gHttpServer.on("/api/aicu/events", HTTP_GET, [](){
+        char buf[4096];
+        uint32_t since = 0;
+        if (gHttpServer.hasArg("since")) since = gHttpServer.arg("since").toInt();
+        int len = HttpEventsApi::handleGetEvents(&gSeal, &gConfig, since, buf, sizeof(buf));
+        gHttpServer.send(200, "application/json", buf, len);
+    });
+    gHttpServer.on("/api/aicu/cmd", HTTP_POST, [](){
+        char buf[1024];
+        int len = HttpEventsApi::handlePostCmd(&gSeal, &gConfig,
+            gHttpServer.arg("plain").c_str(), gHttpServer.arg("plain").length(),
+            buf, sizeof(buf));
+        gHttpServer.send(200, "application/json", buf, len);
+    });
+    gHttpServer.on("/ping", HTTP_GET, [](){
+        char buf[256];
+        int len = HttpEventsApi::handlePing(&gSeal, &gConfig, buf, sizeof(buf));
+        gHttpServer.send(200, "application/json", buf, len);
+    });
+    gHttpServer.onNotFound([](){
+        char buf[512];
+        int len = HttpEventsApi::handleNotFound(buf, sizeof(buf));
+        gHttpServer.send(404, "text/plain", buf, len);
+    });
 
     // 4. 创建 FreeRTOS 任务（C6 单核，时间片 + 优先级隔离 = Level 1）
     xTaskCreatePinnedToCore(

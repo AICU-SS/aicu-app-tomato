@@ -1,4 +1,4 @@
-// NVSStorage.h — ESP32 C6/S3 的 IEventStorage 实现
+﻿// NVSStorage.h — ESP32 C6/S3 的 IEventStorage 实现
 // 定位：PlatformIO/Arduino 框架下，用 Preferences（NVS API）实现批量读写
 // 存储格式：
 //   元数据 → NVS key "meta"（totalSealed, latestTs, writeIdx, lastHash[32]）
@@ -9,10 +9,10 @@
 
 #pragma once
 
-#include "IEventStorage.h"
+#include ../../shared/IEventStorage.h
 #include <Arduino.h>
 #include <Preferences.h>
-#include "../c6/config.h"
+#include "config.h"
 
 namespace AICU {
 

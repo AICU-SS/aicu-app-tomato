@@ -1,4 +1,4 @@
-// NVSStorage.cpp — ESP32 C6/S3 的 IEventStorage 实现
+﻿// NVSStorage.cpp — ESP32 C6/S3 的 IEventStorage 实现
 
 #include "NVSStorage.h"
 

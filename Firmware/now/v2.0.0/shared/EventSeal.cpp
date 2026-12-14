@@ -1,10 +1,11 @@
-// EventSeal.cpp — RAM fast path（跨平台）+ 可替换存储后端
+﻿// EventSeal.cpp — RAM fast path（跨平台）+ 可替换存储后端
 //
 // 快系统 sealEvent()：SHA-256 + memcpy → ~25µs（三个平台都一样）
 // 慢系统 flushToStorage()：_storage->writeBatch() → 后端实现因平台而异
 
 #include "EventSeal.h"
 #include <mbedtls/sha256.h>
+#include <cstdio>
 
 namespace AICU {
 
@@ -22,7 +23,7 @@ EventSeal::EventSeal(IEventStorage* storage)
 
 void EventSeal::begin() {
     if (!_storage) {
-        Serial.println("[EventSeal] ❌ no storage backend!");
+        printf("[EventSeal] ❌ no storage backend!\n");
         return;
     }
 
@@ -36,7 +37,7 @@ void EventSeal::begin() {
 
     _storage->getLastHash(_lastHash);
 
-    Serial.printf("[EventSeal] RAM+Storage dual layer: total=%lu ring=%u flush_every %u ms or %u entries\n",
+    printf("[EventSeal] RAM+Storage dual layer: total=%lu ring=%u flush_every %u ms or %u entries\n",
                   (unsigned long)_totalSealed, SEAL_RING_SIZE, FLUSH_INTERVAL_MS, FLUSH_BATCH_SIZE);
 }
 
@@ -70,7 +71,7 @@ bool EventSeal::sealEvent(const aicu_evt_record_t& evt) {
     _latestTs = record.device_ts;
 
     if (_totalSealed % 1000 == 0) {
-        Serial.printf("[EventSeal-RAM] total=%lu pending=%u\n",
+        printf("[EventSeal-RAM] total=%lu pending=%u\n",
                       (unsigned long)_totalSealed, _pendingCount);
     }
     return true;
@@ -106,12 +107,8 @@ bool EventSeal::sealHeartbeat(uint32_t device_ts) {
 uint16_t EventSeal::flushToStorage() {
     if (_pendingCount == 0) return 0;
 
-    uint32_t now = millis();
-    if (_pendingCount < FLUSH_BATCH_SIZE && (now - _lastFlushMs) < FLUSH_INTERVAL_MS) {
-        return 0;
-    }
-
-    uint16_t flushed = 0;
+    // 简化：只依赖 FLUSH_BATCH_SIZE 触发。
+    // 调用者（main.ino 慢系统）已有固定周期调 flushToStorage，时间间隔检查是重复机制。
     uint16_t this_batch = (_pendingCount < FLUSH_BATCH_SIZE) ? _pendingCount : FLUSH_BATCH_SIZE;
 
     // 计算环形缓冲位置
@@ -121,16 +118,14 @@ uint16_t EventSeal::flushToStorage() {
 
     _flushIdx = (_flushIdx + this_batch) % SEAL_RING_SIZE;
     _pendingCount -= this_batch;
-    flushed = this_batch;
 
     // 持久化元数据
     _storage->saveMeta(_totalSealed, _latestTs, _flushIdx, _lastHash);
 
-    _lastFlushMs = now;
-    if (flushed > 0) {
-        Serial.printf("[EventSeal-Storage] flushed %u entries, pending=%u\n", flushed, _pendingCount);
+    if (_pendingCount == 0) {
+        printf("[EventSeal-Storage] flushed all %u entries\n", _pendingCount + this_batch);
     }
-    return flushed;
+    return this_batch;
 }
 
 void EventSeal::flushAll() {

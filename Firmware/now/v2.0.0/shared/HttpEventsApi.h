@@ -1,13 +1,22 @@
-// HttpEventsApi.h — AICU-SS v2.0.0 HTTP 对账接口
-// 定位：提供 GET /api/aicu/events?since=<device_ts> 的只读接口
-// 设计：Arduino WebServer 路由，把 EventSeal.reconcile() 的结果序列化成 JSON
-// 硬约束：HTTP 是慢系统，不阻塞快系统
+// HttpEventsApi.h — HTTP 对账接口（重构版，纯 handler 逻辑）
+//
+// 🔑 公版 vs 专属：HttpEventsApi 只负责"业务逻辑 + JSON 序列化"，
+//    不负责 HTTP 服务器注册（WebServer / Linux socket / mock 在 c6/main.ino）
+//
+//   shared/HttpEventsApi — 纯 handler 函数 + JSON 序列化（公版，跨平台）
+//   c6/main.ino          — WebServer 路由注册（平台专属）
+//
+// 用法（在 WebServer 回调里）：
+//   WebServer.on("/api/aicu/events", HTTP_GET, [](){
+//       char buf[4096];
+//       int len = HttpEventsApi::handleGetEvents(&seal, &config, buf, sizeof(buf));
+//       WebServer.send(200, "application/json", buf, len);
+//   });
 
 #pragma once
 
-#include <Arduino.h>
-#include <WebServer.h>
-#include "../c6/config.h"
+#include <stdint.h>
+#include <stddef.h>
 #include "../../../aicu-ss/specs/aicu_bus_protocol.h"
 #include "EventSeal.h"
 #include "ConfigManager.h"
@@ -16,30 +25,31 @@ namespace AICU {
 
 class HttpEventsApi {
 public:
-    HttpEventsApi(EventSeal& seal, ConfigManager& config);
+    // ========== 纯 handler 函数（不依赖任何 HTTP 库）==========
+    // 返回写入 buffer 的字节数，buffer 必须足够大（建议 4KB）
+    static int handleGetEvents(EventSeal* seal, ConfigManager* config,
+                               uint32_t since_ts, char* buf, size_t buf_size);
 
-    // 初始化 WebServer + 路由注册
-    void begin();
+    // POST /api/aicu/cmd — body_len 为 0 表示空 body
+    static int handlePostCmd(EventSeal* seal, ConfigManager* config,
+                             const char* body, size_t body_len,
+                             char* buf, size_t buf_size);
 
-    // 慢系统 loop() 里调用
-    void loop();
+    // GET /ping — 返回 {"device_ts":...}
+    static int handlePing(EventSeal* seal, ConfigManager* config,
+                          char* buf, size_t buf_size);
+
+    // 404 提示
+    static int handleNotFound(char* buf, size_t buf_size);
 
 private:
-    WebServer   _server;
-    EventSeal&  _seal;
-    ConfigManager& _config;
+    static constexpr uint16_t RECONCILE_BUF_SIZE = 64;
 
-    // 路由处理
-    void _handleGetEvents();   // GET /api/aicu/events?since=<ts>
-    void _handlePostCmd();     // POST /api/aicu/cmd  {cmd, payload}
-    void _handlePing();        // GET /ping
-    void _handleNotFound();
+    // aicu_evt_record_t → JSON 对象字符串（写入 out，返回写入字节数）
+    static int _serializeEvent(const aicu_evt_record_t& evt, char* out, size_t out_size);
 
-    // JSON 序列化（aicu_evt_record_t → JSON 对象字符串）
-    static void _serializeEvent(const aicu_evt_record_t& evt, String& out);
-
-    // JSON payload 解析（下行指令）
-    bool _parseCmd(const String& body, aicu_cmd_t& cmd, String& err);
+    // body → aicu_cmd_t
+    static bool _parseCmd(const char* body, size_t body_len, aicu_cmd_t& cmd);
 };
 
 } // namespace AICU

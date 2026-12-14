@@ -1,136 +1,198 @@
-# 引脚功能表
+# 硬件引脚分配与分级编号查表
 
-本文档汇总项目中所有硬件接口的引脚分配信息。
-
----
-
-## 📡 USB-C 接口
-
-| 引脚 | 名称   | 当前功能       | 后续规划           | 备注               |
-|------|--------|----------------|--------------------|--------------------|
-| A4   | VBUS   | 5V 供电输入    | 保持供电           | 串 10kΩ 下拉到 GND |
-| A5   | CC     | 受电端标识     | PD 协议升级（预留）| 下拉 5.1kΩ 到 GND  |
-| A6   | D+     | 悬空           | 通信功能（补全）   | 预留到 CC2540 USB+ |
-| A7   | D-     | 悬空           | 通信功能（补全）   | 预留到 CC2540 USB- |
-| B5   | VCONN  | 悬空           | E-Marker 供电      | 带 E-Marker 线时用 |
-| 外壳 | SHIELD | 接地           | 保持接地           | 防静电             |
+> **固件版本**：v2.0.0 · **硬件等级**：Level 1 (ESP32-C6 单核) · **文档版本**：v2.0.0  
+> **最后更新**：2026-12-14 · **对应代码**：`Firmware/now/v2.0.0/c6/config.h`  
+> **约束来源**：`CONSTRAINTS.md §三` · 分级编号：`shared/ISensor.h` · 公版 vs 专属：`tomato-fw/README · 🧬`
 
 ---
 
-## 🧠 ESP32-S3 开发板
+## ⚠️ 版本管理纪律
 
-### 主控制器引脚
+每次**硬件改版**或**换开发板**，必须做三件事：
 
-| 引脚 | 名称 | 功能 | 说明 | 参考文件 |
-|------|------|------|------|----------|
-| GPIO4 | BUTTON_PIN | 物理按钮输入 | 带内部上拉，按下接地 | [tomato_config.h](file:///C:/code/focus-guard_-tomato_-light/Firmware/prototype_esp32s3/esp32s3/v1.0.3%20idf/TheTomatoLight_v1.0.3/components/tomato/include/tomato_config.h) |
-| GPIO14 | TOMATO_LED_PIN | WS2812B 数据引脚 | RGB LED 灯带控制 | [tomato_config.h](file:///C:/code/focus-guard_-tomato_-light/Firmware/prototype_esp32s3/esp32s3/v1.0.3%20idf/TheTomatoLight_v1.0.3/components/tomato/include/tomato_config.h) |
-| GPIO15 | GREEN_LED_PIN | 独立绿灯输出 | 指示专注状态启动 | [tomato_hardware.h](file:///C:/code/focus-guard_-tomato_-light/Firmware/prototype_esp32s3/esp32s3/v1.0.2%20dev/TheTomatoLight/tomato_hardware.h) |
-| GPIO16 | YELLOW_LED_PIN | 独立黄灯输出 | 指示休息状态启动 | [tomato_hardware.h](file:///C:/code/focus-guard_-tomato_-light/Firmware/prototype_esp32s3/esp32s3/v1.0.2%20dev/TheTomatoLight/tomato_hardware.h) |
+1. **config.h 加版本号**：`#define HARDWARE_VERSION "ESP32-C6 rev A"`
+2. **本文档加新节**：`## ESP32-C6 rev A (v2.0.0)` — 新引脚分配表 + 变更 diff
+3. **旧版本保留不删**：版本历史永远保留（`## v1.0.1 → v2.0.0 diff`）
 
-### 传感器预留引脚
-
-| 引脚 | 规划功能 | 当前状态 | 备注 |
-|------|----------|----------|------|
-| GPIOXX | PIR 传感器输入 | 待实现 | 人体红外检测 |
-| GPIOXX | 麦克风输入 | 待实现 | 噪音监测 |
+**不要**覆盖旧版本引脚表。改了什么就记什么。
 
 ---
 
-## 🧠 ESP32-C6 开发板
+## 🧠 ESP32-C6 (Level 1, rev A, v2.0.0)
 
-### 主控制器引脚 (v0.0.1)
+### 引脚分配总览
 
-| 引脚 | 名称 | 功能 | 说明 | 参考文件 |
-|------|------|------|------|----------|
-| GPIO4 | BUTTON_PIN | 物理按钮输入 | 带内部上拉 | [TheTomotaLightTimer.ino](file:///C:/code/focus-guard_-tomato_-light/Firmware/esp32c6/V0.0.1/TheTomotaLightTimer/TheTomotaLightTimer.ino) |
-| GPIO10 | LED_PIN | WS2812B 数据引脚 | 4颗灯珠控制 | [TheTomotaLightTimer.ino](file:///C:/code/focus-guard_-tomato_-light/Firmware/esp32c6/V0.0.1/TheTomotaLightTimer/TheTomotaLightTimer.ino) |
-| GPIO6 | BUZZER_PIN | 蜂鸣器输出 | 周期结束报警 | [TheTomotaLightTimer.ino](file:///C:/code/focus-guard_-tomato_-light/Firmware/esp32c6/V0.0.1/TheTomotaLightTimer/TheTomotaLightTimer.ino) |
+| GPIO | 硬件功能 | 分级编号 | 协议 source | 材质/接口 | 功耗 | 方向 |
+|---|---|---|---|---|---|---|
+| 7 | DHT11 温湿度 | S-DHT-D-01 | GPIO_N=0x10 | 单总线 | LOW | IN |
+| 8 | WS2812B LED 灯带（4颗）| A-LED-W-01 | — | 数字串行 800kHz | MEDIUM | OUT |
+| 9 | 按键（INPUT_PULLUP）| S-BTN-D-01 | BUTTON=0x04 | 数字 GPIO | NANOWATT | IN |
+| 11 | PIR 人体红外 | S-PIR-D-01 | PIR=0x03 | 数字 GPIO | LOW | IN |
+| 13 | 电源按键 / 硬件复位 | —（预留）| — | 数字 GPIO | NANOWATT | IN |
+| 19 | PWM 无源蜂鸣器 | A-BZR-D-01 | — | PWM 5kHz | LOW | OUT |
+| — | 预留 ADC 通道 | S-MIC-A-01 / S-ADC-A-01 | MIC=0x02 / GPIO_N=0x10 | 模拟 ADC | MEDIUM | IN |
+| — | 预留 I²C（SDA/SCL）| D-OLED-I-01 | — | I²C | LOW | IN/OUT |
+| — | 预留 SPI（MOSI/SCK/CS）| D-EPD-S-01 | — | SPI | LOW | IN/OUT |
 
-### 主控制器引脚 (v0.2.0)
+### 与 v1.0.1 的 diff
 
-| 引脚 | 名称 | 功能 | 说明 |
-|------|------|------|------|
-| GPIO8 | LED_PIN | 板载 RGB 控制 | 使用板载LED替代外接 |
+| 变更 | v1.0.1 | v2.0.0 | 原因 |
+|---|---|---|---|
+| FIRMWARE_LEVEL | 无 | 新增 `#define FIRMWARE_LEVEL 1` | 硬件等级标记 |
+| DHT11_ENABLE | `#define DHT11_SAMPLE_INTERVAL 300000UL`（启用）| 相同 | — |
+| SSD1306 显示屏 | **有**（软件 SPI，GPIO 2/3/4/5）| **已删除** | v2.0.0 剥离显示到 HTML |
+| 番茄钟业务常量 | **有**（FOCUS_DURATION/BREAK_DURATION/...）| **已删除** | 固件不实现业务逻辑 |
+| 默认 AP SSID | `"TomatoLight"` | `"AICU-Server"` | 通用物理事件服务器，不绑定番茄钟 |
 
----
+### 硬件物理参数
 
-## 🧠 ESP8266 开发板
+| 参数 | 值 | 备注 |
+|---|---|---|
+| MCU | ESP32-C6 | Xtensa LX7 单核，160MHz |
+| Flash | 4MB | QSPI NOR，分区表 default.csv |
+| NVS 分区 | 24KB（0x6000 hex）| 事件封印区 `NVS_EVENTS_NS = "aicuevt"` |
+| FreeRTOS 优先级 | 快系统 HIGH / 慢系统 LOW | 单核时间片隔离，钉核留给 S3 |
+| 快系统周期 | 1ms（FAST_TASK_PERIOD_MS）| RCIntegrator.tick() |
+| 降级阈值 | 实际 tick > 2ms | 触发 STATE_CHANGE 上报 |
 
-### 主控制器引脚
+### 引脚参考图
 
-| ESP8266 GPIO | 功能 | 说明 | 参考文件 |
-|--------------|------|------|----------|
-| GPIO0 | 按键开关 | 内部上拉 | [README.md](file:///C:/code/focus-guard_-tomato_-light/Firmware/esp8266/TheTomatoTimer/README.md) |
-| GPIO2 | LED 指示灯 | 板载 LED | [README.md](file:///C:/code/focus-guard_-tomato_-light/Firmware/esp8266/TheTomatoTimer/README.md) |
-| GPIO4 | 无源蜂鸣器 | PWM 控制 | [README.md](file:///C:/code/focus-guard_-tomato_-light/Firmware/esp8266/TheTomatoTimer/README.md) |
+> ⚠️ 这里应该放**本地图片文件**（`_assets/pinout-c6-revA.png`），但需要实物绘制后补上。
+> ESP32-C6 DevKitC 官方引脚图 → 参考 Espressif 官方文档链接（待补）。
 
----
-
-## 🖥️ 显示模块
-
-### SSD1306 OLED (128x64)
-
-| 引脚 | 名称 | 功能 | 连接方式 |
-|------|------|------|----------|
-| VCC | 电源 | 3.3V 输入 | - |
-| GND | 接地 | 电源地 | - |
-| SDA | I2C 数据线 | 连接 MCU SDA | I2C 通信 |
-| SCL | I2C 时钟线 | 连接 MCU SCL | I2C 通信 |
-
-### GC7789 TFT 屏幕
-
-| 引脚 | 名称 | 功能 | 连接方式 |
-|------|------|------|----------|
-| CS | 片选 | 低电平有效 | 连接 MCU GPIO |
-| DC | 数据/命令选择 | 高=数据，低=命令 | 连接 MCU GPIO |
-| SDA | SPI 数据线 | MOSI | 连接 MCU MOSI |
-| SCL | SPI 时钟线 | SCK | 连接 MCU SCK |
-| RST | 复位 | 低电平复位 | 连接 MCU GPIO |
-| BL | 背光控制 | PWM 调光 | 连接 MCU PWM |
+**建议格式**：一张图片，每个 GPIO 标注"分级编号 / 功能 / 连接模块"。
 
 ---
 
-## 🔊 蜂鸣器模块
+## 🧠 ESP32-S3 (Level 2, 预留)
 
-| 引脚 | 名称 | 功能 | 说明 |
-|------|------|------|------|
-| VCC | 电源 | 3.3V / 5V | 根据模块类型 |
-| GND | 接地 | 电源地 | - |
-| I/O | 控制输入 | 高电平触发 | 连接 MCU GPIO |
+### 与 C6 rev A 的差异（钉核隔离）
 
----
+| 维度 | C6 (Level 1) | S3 (Level 2) |
+|---|---|---|
+| 架构 | Xtensa LX7 单核 160MHz | Xtensa LX7 双核 240MHz |
+| 快系统隔离 | 时间片 + 优先级 | **钉核 Core 1 独占** |
+| NVS 写入 | 慢系统批量 flush，WiFi 重传时可能延迟 | 钉核隔离后 flush 稳定 |
+| 降级检测 | 需要（单核抖动）| 可选（钉核后 1µs 稳定）|
+| 引脚分配 | config.h (C6) | config.h (S3 rev B) — **新文件** |
 
-## ⚡ 电源管理
-
-### AMS1117-3.3V 稳压器
-
-| 引脚 | 名称 | 功能 | 说明 |
-|------|------|------|------|
-| IN | 输入 | 5V 输入 | 来自 USB VBUS |
-| GND | 接地 | 电源地 | - |
-| OUT | 输出 | 3.3V 输出 | 给 MCU 和传感器供电 |
-
-**推荐滤波电容:**
-- 输入电容: 10μF 电解电容
-- 输出电容: 10μF 电解电容 + 0.1μF 陶瓷电容
+S3 固件不直接用 C6 的 config.h——**每个硬件等级有自己的 config.h**。
 
 ---
 
-## 📋 引脚分配总览
+## 🖥️ 全志 V853 (Level 3, 预留)
 
-| 功能 | ESP32-S3 | ESP32-C6 (v0.0.1) | ESP32-C6 (v0.2.0) | ESP8266 |
-|------|----------|-------------------|-------------------|---------|
-| 物理按钮 | GPIO4 | GPIO4 | GPIO4 | GPIO0 |
-| WS2812B LED | GPIO14 | GPIO10 | GPIO8 (板载) | - |
-| 独立绿灯 | GPIO15 | - | - | - |
-| 独立黄灯 | GPIO16 | - | - | - |
-| 蜂鸣器 | - | GPIO6 | GPIO6 | GPIO4 |
-| OLED SDA | - | GPIOXX | GPIOXX | - |
-| OLED SCL | - | GPIOXX | GPIOXX | - |
+| 维度 | C6/S3 (FreeRTOS) | V853 (Tina Linux 5.0) |
+|---|---|---|
+| 操作系统 | FreeRTOS（裸机）| Linux 5.4 |
+| 存储 | NVS（键值对）| ext4（标准文件系统）|
+| 时间接口 | `esp_timer_get_time()` | `clock_gettime(CLOCK_MONOTONIC)` |
+| GPIO 接口 | Arduino `digitalRead()` | `/dev/gpiochip0` sysfs |
+| 进程隔离 | FreeRTOS 任务 | **进程**（aicud-fast / aicud-slow）|
+| NVS_EVENTS_NS | `"aicuevt"` | `/var/lib/aicu/events.bin`（FileStorage 后端）|
+
+全志 Linux 固件**不能 include `<Preferences.h>` 或 `<Arduino.h>`**——EventSeal 核心代码（shared/ 层）直接搬过去，只写一个 `FileStorage` 后端 + 平台专属驱动。
 
 ---
 
-**文档版本**: v1.0  
-**最后更新**: 2026-05-22  
-**作者**: 悦和美物 (YinHarmonoy, chider)
+## 🔗 分级编号索引（完整）
+
+| 编号 | 名称 | 材质/接口 | 功耗 | 协议 source | 位置 |
+|---|---|---|---|---|---|
+| S-PIR-D-01 | 人体红外 | DIGITAL_GPIO | LOW | PIR=0x03 | ✅ c6/PirSensor.cpp |
+| S-BTN-D-01 | 按键 | DIGITAL_GPIO | NANOWATT | BUTTON=0x04 | ✅ c6/ButtonSensor.cpp |
+| S-TOUCH-C-01 | 电容触摸 | CAPACITIVE | LOW | TOUCH=0x01 | 预留 ISensor.h |
+| S-MIC-A-01 | 模拟麦克风 | ANALOG_ADC | MEDIUM | MIC=0x02 | 预留 ISensor.h |
+| S-DHT-D-01 | 温湿度 | ONE_WIRE | LOW | GPIO_N=0x10 | 预留 ISensor.h |
+| S-ADC-A-01 | 通用模拟输入 | ANALOG_ADC | MEDIUM | GPIO_N=0x10 | 预留 ISensor.h |
+| A-LED-W-01 | WS2812B RGB | WS2812 串行 | MEDIUM | — | ✅ c6/WS2812LED.cpp |
+| A-BZR-D-01 | PWM 蜂鸣器 | PWM | LOW | — | ✅ c6/Buzzer.cpp |
+| A-REL-D-01 | 继电器 | DIGITAL_OUT | HIGH | — | 预留 ISensor.h |
+| D-OLED-I-01 | OLED 显示屏 | I²C | LOW | — | 预留 ISensor.h |
+| D-EPD-S-01 | 电子墨水屏 | SPI | LOW | — | 预留 ISensor.h |
+| D-TFT-S-01 | TFT 液晶 | SPI | MEDIUM | — | 预留 ISensor.h |
+
+🔗 完整索引表（代码常量）：`shared/ISensor.h` → `kSourceTable[]`
+
+---
+
+## 🧩 可组合 IO 参考
+
+以下是**同一块开发板上多个模块共存**的 IO 分配参考。每一行是一套"番茄灯 + 扩展"的组合：
+
+### 组合 A：基础番茄灯（C6 rev A 默认）
+
+| 模块 | 编号 | GPIO | 材质/接口 |
+|---|---|---|---|
+| 按键 | S-BTN-D-01 | 9 | DIGITAL_GPIO |
+| PIR 人体 | S-PIR-D-01 | 11 | DIGITAL_GPIO |
+| WS2812B (4颗) | A-LED-W-01 | 8 | WS2812 |
+| PWM 蜂鸣器 | A-BZR-D-01 | 19 | PWM |
+| DHT11 温湿度 | S-DHT-D-01 | 7 | ONE_WIRE |
+
+### 组合 B：基础 + OLED 显示屏
+
+在组合 A 基础上添加：
+
+| 模块 | 编号 | GPIO | 材质/接口 | 占用 |
+|---|---|---|---|---|
+| SSD1306 OLED (128×64) | D-OLED-I-01 | SDA=?, SCL=? | I²C | 2 根 GPIO（找 C6 rev A 空闲 GPIO）|
+
+### 组合 C：基础 + 毫米波雷达 + 麦克风
+
+| 模块 | 编号 | GPIO | 材质/接口 | 功耗 |
+|---|---|---|---|---|
+| 组合 A 不变 | | | | |
+| LD2410 雷达 | —（新编号 S-RAD-U-01）| UART TX/RX | UART | MEDIUM |
+| INMP441 麦克风 | S-MIC-A-01 | I²S DIN/DOUT | I²S | MEDIUM |
+
+### 组合 D：Level 3 全志 Linux（需要外部 ADC 扩展）
+
+全志 V853 跑 Linux，没有 ESP32 的 ADC 多路复用——模拟输入需要外部 ADS1115（I²C）或 PCF8591：
+
+| 模块 | 编号 | 接口 | 材质 | 说明 |
+|---|---|---|---|---|
+| PIR | S-PIR-D-01 | /dev/gpiochip0 | DIGITAL | poll() 轮询 |
+| WS2812B | A-LED-W-01 | SPI MOSI | WS2812 | LPD8806 兼容位序 |
+| 麦克风 | S-MIC-A-01 | PCF8591 AIN | ANALOG (I²C) | Linux iio-sysfs |
+| OLED | D-OLED-I-01 | /dev/i2c-0 | I²C | 标准 Linux I²C 驱动 |
+
+---
+
+## 📊 功耗等级定义（通用化，跨平台一致）
+
+| 等级 | 静态电流 | 设计约束 | 典型模块 |
+|---|---|---|---|
+| NANOWATT | < 1µA | 可以永远开 | INPUT_PULLUP 按键 |
+| LOW | < 100µA | 可以常亮 | PIR / 电容触摸 / 无源蜂鸣器 |
+| MEDIUM | 1-50mA | 要控制占空比 | WS2812B / 麦克风 / OLED |
+| HIGH | > 50mA | 需外部电源或继电器 | 继电器 / 马达 / 大 LED 阵列 |
+
+---
+
+## 🔍 自检清单
+
+写完固件后**必须跑这 3 条命令**确保抽象纪律没被破坏：
+
+```bash
+# 1. shared/ 里有没有平台专属 include？（零匹配才对）
+grep -rn "Preferences\|Arduino\|WebServer\|esp32\|SdFat\|Wire.h\|SPI.h" Firmware/now/v2.0.0/shared/
+
+# 2. 所有硬件模块有没有登记分级编号？
+# 对比 c6/ 里 .cpp 文件 vs ISensor.h 的 kSourceTable[] 是否都有
+
+# 3. RCIntegrator 有没有 include c6/config.h？
+grep -rn "config.h" Firmware/now/v2.0.0/shared/
+```
+
+> 完整自检说明 → `docs/00-自检清单.md`（编号 00 = 入口文件）
+
+---
+
+**文档版本**：v2.0.0  
+**对应固件版本**：Firmware/now/v2.0.0  
+**对应硬件**：ESP32-C6 (Level 1, rev A)  
+**分级编号**：shared/ISensor.h · kSourceTable[]  
+**固件目录模板**：tomato-fw/README · 📂  
+**公版 vs 专属**：tomato-fw/README · 🧬  
+**硬约束**：CONSTRAINTS.md §三

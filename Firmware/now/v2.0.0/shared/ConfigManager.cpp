@@ -1,81 +1,79 @@
-// ConfigManager.cpp — AICU-SS v2.0.0 通用配置存储实现
+// ConfigManager.cpp — 跨平台配置管理实现
+// 纯内存 + IConfigStorage* 持久化，零平台专属依赖
 
 #include "ConfigManager.h"
 
 namespace AICU {
 
-ConfigManager::ConfigManager() {
+ConfigManager::ConfigManager(IConfigStorage* storage)
+    : _storage(storage) {
     // 默认值（ARM=false → 快系统不反射；mode=0 → 未设置）
-    _cfg = {
-        /* mode */             0,
-        /* duration_sec */     0,
-        /* threshold_default */ 0.8f,
-        /* armed */            false,
-        /* threshold_per_source */ {0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f, 0.8f},
-        /* session_start_ms */ 0,
-        /* device_ts_anchor */ 0
-    };
+    _cfg.mode = 0;
+    _cfg.duration_sec = 0;
+    _cfg.threshold_default = 0.8f;
+    _cfg.armed = false;
+    _cfg.session_start_ms = 0;
+    _cfg.device_ts_anchor = 0;
+    for (int i = 1; i <= 7; i++) _cfg.threshold_per_source[i] = 0.8f;
 }
 
 void ConfigManager::begin() {
-    _load();
-    Serial.printf("[ConfigManager] loaded: mode=%u dur=%lus thresh=%.2f armed=%d\n",
-                  _cfg.mode, _cfg.duration_sec, _cfg.threshold_default, _cfg.armed);
+    if (_storage) _load();
+    printf("[ConfigManager] loaded: mode=%u dur=%lu thresh=%.2f armed=%d\n",
+           _cfg.mode, (unsigned long)_cfg.duration_sec,
+           _cfg.threshold_default, _cfg.armed);
 }
 
 void ConfigManager::_load() {
-    _prefs.begin(NVS_CONFIG_NS, true);  // 只读打开
-    _cfg.mode             = _prefs.getUChar("mode",             _cfg.mode);
-    _cfg.duration_sec     = _prefs.getUInt("duration_sec",      _cfg.duration_sec);
-    _cfg.threshold_default= _prefs.getFloat("thresh_default",   _cfg.threshold_default);
-    _cfg.armed            = _prefs.getBool("armed",             _cfg.armed);
-    _cfg.session_start_ms = _prefs.getUInt("session_start_ms",  _cfg.session_start_ms);
-    _cfg.device_ts_anchor = _prefs.getUInt("device_ts",        _cfg.device_ts_anchor);
+    _storage->begin();
+    _cfg.mode              = _storage->getUChar(K_MODE, _cfg.mode);
+    _cfg.duration_sec      = _storage->getUInt (K_DUR,   _cfg.duration_sec);
+    _cfg.threshold_default = _storage->getFloat(K_THR_D, _cfg.threshold_default);
+    _cfg.armed             = _storage->getBool (K_ARM,   _cfg.armed);
+    _cfg.session_start_ms  = _storage->getUInt (K_SESS,  _cfg.session_start_ms);
+    _cfg.device_ts_anchor  = _storage->getUInt (K_DTS,   _cfg.device_ts_anchor);
 
-    // 各 source 单独阈值
-    for (int i = 1; i <= 4; i++) {
-        char key[16]; snprintf(key, sizeof(key), "thresh_src%d", i);
-        _cfg.threshold_per_source[i] = _prefs.getFloat(key, _cfg.threshold_default);
+    char key[16];
+    for (int i = 1; i <= 7; i++) {
+        snprintf(key, sizeof(key), "%s%d", K_THR_SRC_PREFIX, i);
+        _cfg.threshold_per_source[i] = _storage->getFloat(key, _cfg.threshold_default);
     }
-    _prefs.end();
 }
 
 void ConfigManager::_save() {
-    _prefs.begin(NVS_CONFIG_NS, false);  // 读写打开
-    _prefs.putUChar("mode",             _cfg.mode);
-    _prefs.putUInt ("duration_sec",     _cfg.duration_sec);
-    _prefs.putFloat("thresh_default",   _cfg.threshold_default);
-    _prefs.putBool ("armed",            _cfg.armed);
-    _prefs.putUInt ("session_start_ms",  _cfg.session_start_ms);
-    _prefs.putUInt ("device_ts",        _cfg.device_ts_anchor);
-    for (int i = 1; i <= 4; i++) {
-        char key[16]; snprintf(key, sizeof(key), "thresh_src%d", i);
-        _prefs.putFloat(key, _cfg.threshold_per_source[i]);
+    _storage->putUChar(K_MODE, _cfg.mode);
+    _storage->putUInt (K_DUR,  _cfg.duration_sec);
+    _storage->putFloat(K_THR_D, _cfg.threshold_default);
+    _storage->putBool (K_ARM,  _cfg.armed);
+    _storage->putUInt (K_SESS, _cfg.session_start_ms);
+    _storage->putUInt (K_DTS,  _cfg.device_ts_anchor);
+    char key[16];
+    for (int i = 1; i <= 7; i++) {
+        snprintf(key, sizeof(key), "%s%d", K_THR_SRC_PREFIX, i);
+        _storage->putFloat(key, _cfg.threshold_per_source[i]);
     }
-    _prefs.end();
 }
 
 void ConfigManager::setMode(uint8_t mode, uint32_t duration_sec, float threshold) {
     _cfg.mode = mode;
     _cfg.duration_sec = duration_sec;
     _cfg.threshold_default = threshold;
-    _cfg.session_start_ms = 0;  // session 开始时由快系统写入实际 device_ts
-    // 覆盖 per_source 默认值
-    for (int i = 1; i <= 4; i++) _cfg.threshold_per_source[i] = threshold;
+    _cfg.session_start_ms = 0;
+    for (int i = 1; i <= 7; i++) _cfg.threshold_per_source[i] = threshold;
     _save();
-    Serial.printf("[ConfigManager] SET_MODE: mode=%u dur=%lus thresh=%.2f\n",
-                  mode, duration_sec, threshold);
+    printf("[ConfigManager] SET_MODE: mode=%u dur=%lu thresh=%.2f\n",
+           mode, (unsigned long)duration_sec, threshold);
 }
 
 void ConfigManager::setThreshold(aicu_source_t source_id, float threshold) {
     int idx = static_cast<int>(source_id);
-    if (idx < 1 || idx > 7) return;  // 范围保护
+    if (idx < 1 || idx > 7) return;
     _cfg.threshold_per_source[idx] = threshold;
     _save();
-    Serial.printf("[ConfigManager] SET_THRESHOLD: src=%d thresh=%.2f\n", idx, threshold);
+    printf("[ConfigManager] SET_THRESHOLD: src=%d thresh=%.2f\n", idx, threshold);
 }
 
-float ConfigManager::thresholdFor(aicu_source_t source_id) const {
+float ConfigManager::getThreshold(aicu_source_t source_id) const {
     int idx = static_cast<int>(source_id);
     if (idx < 1 || idx > 7) return _cfg.threshold_default;
     return _cfg.threshold_per_source[idx];
@@ -83,20 +81,15 @@ float ConfigManager::thresholdFor(aicu_source_t source_id) const {
 
 void ConfigManager::saveDeviceTs(uint32_t ts) {
     _cfg.device_ts_anchor = ts;
-    _prefs.begin(NVS_CONFIG_NS, false);
-    _prefs.putUInt("device_ts", ts);
-    _prefs.end();
+    _storage->putUInt(K_DTS, ts);
 }
 
 void ConfigManager::reset() {
-    _prefs.begin(NVS_CONFIG_NS, false);
-    _prefs.clear();
-    _prefs.end();
-    ConfigManager();  // 临时：重新初始化默认值（实际会被 begin() 覆盖）
+    if (_storage) _storage->reset();
     _cfg.mode = 0; _cfg.duration_sec = 0; _cfg.threshold_default = 0.8f;
     _cfg.armed = false; _cfg.session_start_ms = 0; _cfg.device_ts_anchor = 0;
     for (auto& t : _cfg.threshold_per_source) t = 0.8f;
-    Serial.println("[ConfigManager] FACTORY RESET done");
+    printf("[ConfigManager] FACTORY RESET done\n");
 }
 
 } // namespace AICU

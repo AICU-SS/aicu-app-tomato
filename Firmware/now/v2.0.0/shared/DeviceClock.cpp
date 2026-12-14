@@ -1,29 +1,35 @@
-// DeviceClock.cpp — 固件独立时钟实现
+// DeviceClock.cpp — 跨平台独立时钟实现
 
 #include "DeviceClock.h"
-#include "../c6/config.h"
+#include <cstdio>
 
 namespace AICU {
 
-DeviceClock::DeviceClock()
-    : _deviceTs(0)
+DeviceClock::DeviceClock(ITimeProvider* time_provider)
+    : _time(time_provider)
+    , _deviceTs(0)
     , _lastTickMicros(0)
     , _actualIntervalUs(0) {}
 
 void DeviceClock::begin(uint32_t saved_nvs_anchor) {
-    _deviceTs = saved_nvs_anchor;  // 从 NVS 恢复
-    _lastTickMicros = micros();
-    Serial.printf("[DeviceClock] started at device_ts=%lu (saved anchor)\n",
-                  (unsigned long)_deviceTs);
+    _deviceTs = saved_nvs_anchor;
+    if (_time) _lastTickMicros = _time->nowMicros();
+    printf("[DeviceClock] started at device_ts=%lu\n", (unsigned long)_deviceTs);
 }
 
 uint32_t DeviceClock::tickMs() {
-    uint32_t now_us = micros();
+    if (!_time) return _deviceTs++;
+    uint32_t now_us = _time->nowMicros();
     uint32_t diff = now_us - _lastTickMicros;
     _actualIntervalUs = diff;
     _lastTickMicros = now_us;
-    _deviceTs++;  // 每 tick 固定 +1ms（即使实际有抖动）
+    _deviceTs++;
     return _deviceTs;
+}
+
+bool DeviceClock::isDegraded() const {
+    if (!_time) return false;
+    return _actualIntervalUs > (_time->degradationThresholdMs() * 1000);
 }
 
 } // namespace AICU
