@@ -1,5 +1,11 @@
 # FocusGuard: The Tomato Light | 番茄专注灯
 
+> **想接入 AICU-SS？**
+> 1. 读协议：`aicu-ss/doc/bus-protocol.md`（三张表）
+> 2. 无硬件调试：`aicu-app-tomato/html`，`node web/serve.js`，选 mock 通道
+> 3. 有硬件烧录：`aicu-app-tomato/fw`，bin 文件 + 三张表
+> 4. 做新业务：写 `core/business-你的业务.js`，固件不改
+
 ## 🧊 固件是什么（一页说明，开发者必读）
 
 **它是什么**：通用物理事件服务器。只认总线协议，不认业务。
