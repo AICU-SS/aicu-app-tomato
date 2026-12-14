@@ -28,13 +28,16 @@ void RCIntegrator::begin(ConfigManager& config, EventSeal& seal) {
 }
 
 float RCIntegrator::_dtFactor(float tau_ms, float dt_ms) const {
-    // RC 公式：v(t+dt) = v(t) * exp(-dt/RC) + input * (1 - exp(-dt/RC))
+    // RC 低通滤波公式（一阶）：
+    //   v(t+dt) = v(t) * exp(-dt/τ) + input * (1 - exp(-dt/τ))
+    //
+    // 直觉：τ=100ms, dt=1ms → decay=0.99, gain=0.01
+    //   - 如果 input 持续 HIGH: v 每次 +1%，约 1s 到 0.63（时间常数特性）
+    //   - 如果 input 恢复 0:   v 每次衰减到 99%，约 1s 基本归零
+    //   - 10ms 短脉冲:          v 涨 10 次 → ~10% → 掉 9 次 → 几乎归零（滤波效果）
     float rc_s = tau_ms / 1000.0f;
     float dt_s = dt_ms / 1000.0f;
-    float decay = expf(-dt_s / rc_s);         // 0.99 左右（dt=1ms, tau=100ms）
-    float gain  = 1.0f - decay;                // 0.01 左右
-    (void)gain;  // 使用 inline 公式避免额外变量
-    return decay;
+    return expf(-dt_s / rc_s);
 }
 
 float RCIntegrator::integrate(aicu_source_t source, float raw_input, uint32_t dt_ms) {
