@@ -2,17 +2,26 @@
 // 硬件：ESP32-C6 单核（Level 1）
 // 架构：FreeRTOS 双任务（快系统 HIGH / 慢系统 LOW），时间片 + 优先级隔离
 //
-// 📦 模块依赖：
+// 📦 模块依赖（跨平台抽象 → C6 专属实现）：
 //   shared/ConfigManager.h    — NVS 配置（SET_MODE/SET_THRESHOLD/ARM）
 //   shared/EventSeal.h        — 事件封印（hash 链式 + NVS）
 //   shared/DeviceClock.h      — 固件独立时钟
-//   shared/RCIntegrator.h     — RC 膜电位积分 + 阈值检测
+//   shared/RCIntegrator.h     — RC 膜电位积分（读 ISensor*[] 数组）
+//   shared/ISensor.h          — 传感器抽象基类 + 分级索引表
+//   shared/PirSensor.h        — S-PIR-D-01 人体红外（数字 GPIO）
+//   shared/ButtonSensor.h     — S-BTN-D-01 按键（数字 GPIO）
+//   shared/WS2812LED.h        — A-LED-W-01 WS2812B RGB（数字串行）
+//   shared/Buzzer.h           — A-BZR-D-01 PWM 无源蜂鸣器
 //   shared/HttpEventsApi.h    — HTTP 对账接口
-//   c6/ButtonManager.*        — 通用按键（已剥离业务交互）
-//   c6/BuzzerManager.*        — 蜂鸣器
-//   c6/SensorManager.*        — 传感器（暂用占位 mock）
+//   c6/NVSStorage.*            — IEventStorage 的 C6 实现
+//   c6/PirSensor.cpp          — PirSensor 的 C6 实现
+//   c6/ButtonSensor.cpp       — ButtonSensor 的 C6 实现
+//   c6/WS2812LED.cpp          — WS2812LED 的 C6 实现
+//   c6/Buzzer.cpp             — Buzzer 的 C6 实现
 //
 // 🔗 协议：aicu-ss/specs/aicu_bus_protocol.h
+// 🔗 分级编号：shared/ISensor.h 的 kSourceTable[]
+// 🔗 公版 vs 专属：tomato-fw README · 🧬 蜕皮模型
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -23,32 +32,40 @@
 #include "config.h"
 #include "../../../shared/ConfigManager.h"
 #include "../../../shared/EventSeal.h"
-#include "../../../shared/NVSStorage.h"  // ESP32 C6/S3 的存储后端
+#include "../../../shared/NVSStorage.h"
 #include "../../../shared/DeviceClock.h"
 #include "../../../shared/RCIntegrator.h"
 #include "../../../shared/HttpEventsApi.h"
-#include "ButtonManager.h"
-#include "BuzzerManager.h"
-// SensorManager: v2.0.0 先做占位，后续接真实传感器
+#include "../../../shared/PirSensor.h"
+#include "../../../shared/ButtonSensor.h"
+#include "../../../shared/WS2812LED.h"
+#include "../../../shared/Buzzer.h"
 
 using namespace AICU;
 
 // ==================== 全局模块 ====================
-// ⚠️ EventSeal 构造函数需要 IEventStorage* 后端！
-//   ESP32 C6/S3 → new NVSStorage()
-//   全志 V853   → new FileStorage()（未来 Level 3 实现）
-// 三个平台 RAM fast path 完全共用，只有存储后端不同。
+//
+// 🔑 公版 vs 专属：
+//   shared/ 层（ISensor 基类 / EventSeal / RCIntegrator）= 公版契约
+//   c6/ 层（PirSensor.cpp / WS2812LED.cpp）= 专属实现（可以蜕皮）
+
+// 核心逻辑（公版契约，跨平台共用）
 static ConfigManager   gConfig;
-static NVSStorage       gNvsStorage;   // ESP32 专属存储后端
+static NVSStorage       gNvsStorage;   // ESP32 专属存储后端（专属层）
 static EventSeal       gSeal(&gNvsStorage);
 static DeviceClock     gClock;
 static RCIntegrator    gIntegrator;
 static HttpEventsApi   gHttp(gSeal, gConfig);
-static ButtonManager   gButton;
 
-// 传感器原始读数（归一化 0.0-1.0），长度 8，下标 = source_id
-// 真实硬件：由 SensorManager 填充；当前是占位（固定值）
-static float gRawReadings[8] = {0};
+// 传感器数组（公版接口 ISensor*，专属实现是 C6 的 .cpp）
+static PirSensor       gPir(PIR_PIN);        // S-PIR-D-01
+static ButtonSensor    gButton(BUTTON_PIN);   // S-BTN-D-01
+static ISensor*        gSensors[] = { &gPir, &gButton };
+static constexpr uint16_t gSensorCount = sizeof(gSensors) / sizeof(gSensors[0]);
+
+// 执行器（公版接口 IActuator*）
+static WS2812LED       gLed(LED_PIN, NUM_LEDS, 200.0f);  // A-LED-W-01
+static Buzzer          gBuzzer(BUZZER_PIN, BUZZER_FREQ);   // A-BZR-D-01
 
 // ==================== 任务句柄 ====================
 static TaskHandle_t gFastTaskHandle = nullptr;
@@ -67,8 +84,8 @@ static void fastTask(void* param) {
         // 1. 时钟 tick
         uint32_t ts = gClock.tickMs();
 
-        // 2. RC 积分 + 阈值检测
-        gIntegrator.tick(gRawReadings, ts);
+        // 2. RC 积分 + 阈值检测（自动遍历 gSensors[] → sensor->read()）
+        gIntegrator.tick(ts);
 
         // 3. 降级检测：快系统实际周期 > 2ms → STATE_CHANGE
         if (gClock.isDegraded()) {
@@ -136,19 +153,39 @@ static void slowTask(void* param) {
         //    未来全志 Linux：同样是 flushToStorage()——后端换成 FileStorage
         gSeal.flushToStorage();
 
-        // 4. 按键更新
-        gButton.update();
+        // 4. 执行器状态更新（慢系统低频率，不影响快系统）
+        //    传感器自动读：RCIntegrator.tick() 会遍历 gSensors[] → sensor->read()
+        //    ISensor 实现里的消抖/硬件 IRQ 都在各自 begin() 里配置好了
 
-        // 5. 传感器 mock（占位：模拟 PIR 间歇性触发）
-        // TODO: 替换为真实 SensorManager
-        static uint32_t lastPirTs = 0;
-        if (device_ts - lastPirTs > 8000) {  // 每 8s 模拟一次 PIR 有值
-            gRawReadings[SRC_PIR] = 0.95f;   // 归一化读数（超过默认 0.8 阈值）
-            lastPirTs = device_ts;
-            Serial.println("[SlowTask] mock PIR=0.95 → RCIntegrator should fire DISTURBANCE");
-        } else {
-            gRawReadings[SRC_PIR] = 0.0f;
+        // 5. 按键 ARM/DISARM（slowTask 跟踪按下→松开）
+        //    ButtonSensor.read() 是硬件级消抖后的稳定值，slowTask 10ms 周期足够
+        static float lastButtonState = 0.0f;
+        static uint32_t pressStartMs = 0;
+        float buttonState = gButton.read();
+        if (buttonState > 0.5f && lastButtonState <= 0.5f) {
+            // 按下
+            pressStartMs = device_ts;
+        } else if (buttonState <= 0.5f && lastButtonState > 0.5f) {
+            // 松开
+            uint32_t hold_ms = device_ts - pressStartMs;
+            if (hold_ms >= 3000) {
+                // 长按 3s → 硬件级复位 WiFi（config.h 定义 RESET_WIFI_HOLD_TIME）
+                Serial.printf("[Button] Long press %lums → reset WiFi\n", (unsigned long)hold_ms);
+                WiFi.disconnect(true, true);
+            } else if (hold_ms < 500 && hold_ms > 20) {
+                // 短按 → ARM/DISARM 切换（固件只触发指令，业务层自己处理）
+                if (gConfig.get().armed) {
+                    gConfig.disarm();
+                    Serial.printf("[Button] Short press (%lums) → DISARM\n", (unsigned long)hold_ms);
+                    gSeal.sealStateChange(1, 0, device_ts);
+                } else {
+                    gConfig.arm();
+                    Serial.printf("[Button] Short press (%lums) → ARM\n", (unsigned long)hold_ms);
+                    gSeal.sealStateChange(0, 1, device_ts);
+                }
+            }
         }
+        lastButtonState = buttonState;
 
         // 6. 保存 device_ts 锚点（每 10s）
         static uint32_t lastSaveTs = 0;
@@ -173,31 +210,36 @@ void setup() {
     Serial.println(" 通用物理事件服务器 · 硬件不实现业务逻辑");
     Serial.println("========================================");
 
-    // 1. 基础硬件初始化
-    pinMode(BUZZER_PIN, OUTPUT);
-    pinMode(BUTTON_PIN, INPUT_PULLUP);
-    Serial.println("[setup] GPIO initialized");
+    // 1. 传感器 begin()（各传感器自己配置 GPIO / ADC / I²C）
+    gPir.begin();         // S-PIR-D-01 人体红外：数字 GPIO + IRQ
+    gButton.begin();      // S-BTN-D-01 按键：INPUT_PULLUP + 消抖
+    Serial.println("[setup] Sensors begun");
 
-    // 2. 模块初始化（配置 → 封印 → 时钟 → 积分器 → HTTP）
+    // 2. 执行器 begin()（各执行器自己配置 PWM / RMT / 串行）
+    gLed.begin();         // A-LED-W-01 WS2812B
+    gBuzzer.begin();      // A-BZR-D-01 无源蜂鸣器
+    Serial.println("[setup] Actuators begun");
+
+    // 3. 模块初始化（配置 → 封印 → 时钟 → 积分器 → HTTP）
     gConfig.begin();
     gSeal.begin();
     gClock.begin(gConfig.get().device_ts_anchor);
-    gIntegrator.begin(gConfig, gSeal);
-    gButton.init(BUTTON_PIN);
 
-    // 3. 按键回调
-    gButton.setOnShortPress([]() {
-        // 短按 → 切换 ARM/DISARM（固件只触发指令，业务层自己处理）
-        if (gConfig.get().armed) {
-            gConfig.disarm();
-            Serial.println("[ButtonManager] Short press → DISARM");
-            gSeal.sealStateChange(1, 0, gClock.nowMs());
-        } else {
-            gConfig.arm();
-            Serial.println("[ButtonManager] Short press → ARM");
-            gSeal.sealStateChange(0, 1, gClock.nowMs());
-        }
-    });
+    // RCIntegrator：先注册传感器数组，再 bind ConfigManager + EventSeal
+    // 🔑 公版契约：RCIntegrator 只依赖 ISensor*[] 抽象，不直接读 GPIO
+    gIntegrator.registerSensors(gSensors, gSensorCount);
+    gIntegrator.begin(gConfig, gSeal);
+
+    // 4. 按键 ARM/DISARM（移到 slowTask 里——ButtonSensor 只有 read()，没有回调）
+    //    slowTask 里读 gButton.read() 跟踪按下→松开→短按/长按
+
+    // 5. 打印分级编号（调试用）
+    for (uint16_t i = 0; i < gSensorCount; i++) {
+        auto* s = gSensors[i];
+        Serial.printf("[setup] sensor[%u] = %s (%s) source=%u\n",
+                      i, s->getMeta().display_name,
+                      s->getMeta().generic_id, s->sourceId());
+    }
 
     // 4. 创建 FreeRTOS 任务（C6 单核，时间片 + 优先级隔离 = Level 1）
     xTaskCreatePinnedToCore(

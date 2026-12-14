@@ -1,107 +1,94 @@
-// RCIntegrator.cpp — RC 膜电位积分实现
+// RCIntegrator.cpp — 跨平台 RC 积分器（读 ISensor*[] 数组）
 
 #include "RCIntegrator.h"
-#include <cmath>
 
 namespace AICU {
 
-RCIntegrator::RCIntegrator() {
-    for (auto& s : _states) {
-        s.v = 0.0f;
-        s.rc_tau_ms = DEFAULT_RC_TAU_MS;
-        s.lastFired = false;
-        s.lastFireTs = 0;
-        s.enabled = false;  // 默认关闭——ARM 后才开启
+RCIntegrator::RCIntegrator()
+    : _count(0), _config(nullptr), _seal(nullptr) {
+    memset(_states, 0, sizeof(_states));
+    memset(_sensors, 0, sizeof(_sensors));
+}
+
+void RCIntegrator::registerSensors(ISensor** sensors, uint16_t count) {
+    uint16_t n = (count > 8) ? 8 : count;
+    for (uint16_t i = 0; i < n; i++) {
+        _sensors[i] = sensors[i];
+        _states[i].v = 0.0f;
+        _states[i].rc_tau_ms = RC_DEFAULT_TAU_MS;
+        _states[i].enabled = true;
     }
+    _count = n;
 }
 
 void RCIntegrator::begin(ConfigManager& config, EventSeal& seal) {
     _config = &config;
     _seal = &seal;
+    // 默认全部启用——ARM/DISARM 由 ConfigManager.setArmed() 控制
+    for (uint16_t i = 0; i < _count; i++) _states[i].enabled = true;
+}
 
-    // 默认启用 PIR / MIC / TOUCH 三个 source
-    _states[SRC_TOUCH].enabled = true;
-    _states[SRC_MIC].enabled   = true;
-    _states[SRC_PIR].enabled   = true;
+// ========== 核心：快系统 tick ==========
+// 遍历已注册传感器 → read() → RC 积分 → 阈值检测 → sealDisturbance
+// 耗时：4 个 sensor × (read() 2µs + expf 5µs) ≈ 28µs + seal 25µs = 53µs << 1ms
 
-    Serial.println("[RCIntegrator] begin: TOUCH/MIC/PIR enabled, RC_tau=100ms");
+void RCIntegrator::tick(uint32_t device_ts) {
+    if (!_config || !_seal) return;
+    bool armed = _config->isArmed();
+    if (!armed) return;  // DISARM → 整个积分器暂停（省电）
+
+    // RC 公式参数（dt = 1ms，默认 tau = 100ms）
+    // 直觉：decay=0.99 → 每秒衰减到 37% → 持续 HIGH 约 1s 到 0.63
+    const float decay = _dtFactor(RC_DEFAULT_TAU_MS, 1.0f);  // 1ms tick
+    const float gain  = 1.0f - decay;
+
+    for (uint16_t i = 0; i < _count; i++) {
+        if (!_states[i].enabled || !_sensors[i]) continue;
+
+        // 1. 读传感器（快系统调用，必须 < 10µs）
+        float raw = _sensors[i]->read();
+
+        // 2. RC 积分（v = v*decay + raw*gain）
+        _states[i].v = _states[i].v * decay + raw * gain;
+
+        // 3. 阈值检测（从 ConfigManager 读动态阈值）
+        float threshold = _config->getThreshold(_sensors[i]->sourceId());
+        if (_states[i].v > threshold) {
+            // 4. 冷却时间检查（防止同 source 连续触发）
+            if ((device_ts - _states[i].lastFireTs) >= RC_FIRE_COOLDOWN_MS) {
+                // 5. intensity 分级（越界相对幅度 0-1）
+                float intensity = (_states[i].v - threshold) / (1.0f - threshold);
+                if (intensity > 1.0f) intensity = 1.0f;
+
+                // 6. 封印 DISTURBANCE（EventSeal.sealDisturbance → RAM fast path ~25µs）
+                _seal->sealDisturbance(_sensors[i]->sourceId(), intensity, device_ts);
+
+                _states[i].lastFireTs = device_ts;
+                _states[i].lastFired = true;
+            }
+        } else {
+            _states[i].lastFired = false;
+        }
+    }
+}
+
+float RCIntegrator::getV(uint16_t sensor_index) const {
+    if (sensor_index >= _count) return 0.0f;
+    return _states[sensor_index].v;
+}
+
+void RCIntegrator::enable(uint16_t sensor_index, bool on) {
+    if (sensor_index >= _count) return;
+    _states[sensor_index].enabled = on;
+    if (!on) _states[sensor_index].v = 0.0f;  // 停用时膜电位归零
 }
 
 float RCIntegrator::_dtFactor(float tau_ms, float dt_ms) const {
-    // RC 低通滤波公式（一阶）：
-    //   v(t+dt) = v(t) * exp(-dt/τ) + input * (1 - exp(-dt/τ))
-    //
-    // 直觉：τ=100ms, dt=1ms → decay=0.99, gain=0.01
-    //   - 如果 input 持续 HIGH: v 每次 +1%，约 1s 到 0.63（时间常数特性）
-    //   - 如果 input 恢复 0:   v 每次衰减到 99%，约 1s 基本归零
-    //   - 10ms 短脉冲:          v 涨 10 次 → ~10% → 掉 9 次 → 几乎归零（滤波效果）
+    // RC 低通滤波：v(t+dt) = v(t)*exp(-dt/τ) + input*(1-exp(-dt/τ))
+    // dt=1ms, τ=100ms → decay≈0.99, gain≈0.01
     float rc_s = tau_ms / 1000.0f;
     float dt_s = dt_ms / 1000.0f;
     return expf(-dt_s / rc_s);
-}
-
-float RCIntegrator::integrate(aicu_source_t source, float raw_input, uint32_t dt_ms) {
-    int idx = static_cast<int>(source);
-    if (idx < 1 || idx > 7) return 0.0f;
-
-    float decay = _dtFactor(_states[idx].rc_tau_ms, dt_ms);
-    _states[idx].v = _states[idx].v * decay + raw_input * (1.0f - decay);
-    if (_states[idx].v > 1.0f) _states[idx].v = 1.0f;
-    if (_states[idx].v < 0.0f) _states[idx].v = 0.0f;
-    return _states[idx].v;
-}
-
-float RCIntegrator::getV(aicu_source_t source) const {
-    int idx = static_cast<int>(source);
-    if (idx < 1 || idx > 7) return 0.0f;
-    return _states[idx].v;
-}
-
-void RCIntegrator::enable(aicu_source_t source) {
-    int idx = static_cast<int>(source);
-    if (idx >= 1 && idx <= 7) _states[idx].enabled = true;
-}
-
-void RCIntegrator::disable(aicu_source_t source) {
-    int idx = static_cast<int>(source);
-    if (idx >= 1 && idx <= 7) {
-        _states[idx].enabled = false;
-        _states[idx].v = 0.0f;  // 关闭时清零膜电位
-    }
-}
-
-void RCIntegrator::tick(const float* raw_readings, uint32_t device_ts) {
-    if (!_config || !_seal) return;
-    if (!_config->get().armed) return;  // DISARM 时整个积分器停摆
-
-    for (int idx = 1; idx <= 7; idx++) {
-        if (!_states[idx].enabled) continue;
-
-        // 1. 积分
-        float raw = raw_readings[idx] > 0.0f ? raw_readings[idx] : 0.0f;
-        integrate(static_cast<aicu_source_t>(idx), raw, 1.0f);
-
-        // 2. 阈值比较
-        float thresh = _config->thresholdFor(static_cast<aicu_source_t>(idx));
-        if (_states[idx].v > thresh) {
-            // 冷却检查（防止连火）
-            if (_states[idx].lastFired && (device_ts - _states[idx].lastFireTs) < FIRE_COOLDOWN_MS) {
-                continue;  // 冷却中，跳过
-            }
-
-            // 3. 封印 DISTURBANCE 事件
-            float intensity = (_states[idx].v - thresh) / (1.0f - thresh);  // 归一化越界幅度
-            intensity = intensity < 0.0f ? 0.0f : (intensity > 1.0f ? 1.0f : intensity);
-
-            _seal->sealDisturbance(static_cast<aicu_source_t>(idx), intensity, device_ts);
-
-            _states[idx].lastFired = true;
-            _states[idx].lastFireTs = device_ts;
-            _states[idx].v = 0.0f;  // 触发后膜电位复位（LIF 行为）
-        } else {
-            _states[idx].lastFired = false;
-        }
-    }
 }
 
 } // namespace AICU
