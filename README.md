@@ -89,22 +89,41 @@ Firmware/
     └── vX.Y.Z/
         ├── shared/                 ✅ 跨平台共用（禁止 include 平台专属 API！）
         │   ├── IEventStorage.h     ← 抽象接口（事件持久化）
+        │   ├── IConfigStorage.h    ← 抽象接口（配置持久化）
+        │   ├── ITimeProvider.h     ← 抽象接口（时间源）
+        │   ├── ISensor.h           ← 传感器基类 + kSourceTable[] 分级索引
         │   ├── EventSeal.h/.cpp    ← 核心逻辑（RAM fast path + sealEvent + reconcile）
         │   ├── ConfigManager.h/.cpp ← SET_MODE / SET_THRESHOLD / ARM
         │   ├── RCIntegrator.h/.cpp  ← 阈值检测（带时间常数 low-pass filter）
         │   ├── DeviceClock.h/.cpp   ← device_ts 独立时钟
-        │   └── HttpEventsApi.h/.cpp ← GET /api/aicu/events + POST /cmd
+        │   └── HttpEventsApi.h/.cpp ← GET /api/aicu/events + POST /cmd（纯 handler）
         │
-        └── c6/                     ✅ ESP32 C6 专属（Level 1）
-            ├── main.ino            ← FreeRTOS fastTask + slowTask + WiFi
-            ├── config.h            ← GPIO 引脚 + 阈值常量
-            ├── platformio.ini      ← C6 编译目标
-            ├── NVSStorage.cpp/.h    ← IEventStorage 的 NVS 实现（平台专属！）
-            ├── ButtonManager.cpp/.h ← 硬件驱动
-            └── BuzzerManager.cpp/.h ← 硬件驱动
-            ↓ 未来加 s3/ 目录，复制 shared/，钉核 Core 1 + Core 0
-            ↓ 未来加 linux/ 目录，复制 shared/，写 FileStorage（ext4 文件）+ process 隔离
+        ├── c6/                     ✅ ESP32 C6 专属（Level 1）
+        │   ├── main.ino            ← FreeRTOS fastTask + slowTask + WiFi
+        │   ├── config.h            ← GPIO 引脚 + 阈值常量
+        │   ├── platformio.ini      ← C6 编译目标
+        │   ├── NVSStorage.cpp/.h    ← IEventStorage 的 NVS 实现（平台专属！）
+        │   ├── NVSConfigStorage.*   ← IConfigStorage 的 NVS 实现
+        │   ├── ArduinoTimeProvider.h ← ITimeProvider 的 micros() 实现
+        │   ├── PirSensor.cpp       ← ISensor 的 C6 实现
+        │   ├── ButtonSensor.cpp
+        │   ├── WS2812LED.cpp
+        │   └── Buzzer.cpp
+        │   ↓ 未来加 s3/ 目录，复制 shared/，钉核 Core 1 + Core 0
+        │   ↓ 未来加 linux/ 目录，FileStorage + LinuxTimeProvider（clock_gettime）
+        │
+        └── sim/                     ✅ C 模拟器平台实现（零硬件依赖）
+            ├── Makefile            ← g++ 编译脚本（零 ESP32 工具链）
+            ├── MockStorage.*       ← 内存版 IEventStorage
+            ├── MockConfigStorage.* ← 内存版 IConfigStorage
+            ├── MockTimeProvider.*  ← 可调速 ITimeProvider（--clock 60x）
+            ├── MockSensor.*        ← ISensor（随机值 + --inject N）
+            └── main_sim.cpp        ← pthread 双任务 + getopt 参数解析
 ```
+
+> ⚠️ **sim/ 也是平台实现**——运行在 x86 PC 上，不是 shared/ 层的一部分。
+> 与 cane-fw 对齐：`aicu-app-cane/fw/sim/port_mem.h` + `dock_sim.h`，模拟器都在 fw/sim/ 层级。
+> 详细方案 → `doc/sim-c-plan.md`
 
 ### shared/ vs c6/s3/linux 的边界
 
