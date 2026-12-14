@@ -141,8 +141,29 @@ Firmware/
 | 在 `shared/EventSeal.h` 里 `#include <Preferences.h>` | `EventSeal(IEventStorage* storage)` 依赖抽象接口 |
 | 在 `shared/DeviceClock.cpp` 里 `return millis();` | 平台实现 `.cpp` 里调 Arduino，`.h` 里跨平台接口 |
 | 把 NVS key 常量写死在 shared 层 | NVS key / 分区表在 c6/config.h 里 |
+| **拍脑袋定目录结构**（比如模拟器放 app 层） | **先查 doc/ 和相邻仓 README**（`ls fw/sim/` 看看 cane 有没有） |
 
 > **约束来源**：`CONSTRAINTS.md §三 · 固件仓的跨平台抽象纪律`
+
+---
+
+### 🚨 纪律：先查 doc/ 再动手（2026-12-14 修订）
+
+> **今天犯的错**：做 C 模拟器时想当然放 `app/tomato/sim/`，没查 `cane-fw/fw/sim/` 已经存在（`port_mem.h` + `dock_sim.h`），白走一圈才发现要对齐。
+> 同样的事之前可能有人提过，但两边都忘了把它写成硬约束。
+
+**四条顺序，任何写代码/改结构之前先过一遍**：
+
+```
+1. ls fw/doc/          → 有没有已有方案或设计文档（比如 sim-c-plan.md）
+2. grep -rn "sim\|emulator\|mock" aicu-app-*/fw/  → 相邻仓有没有现成实现可以对齐
+3. cat CONSTRAINTS.md  → 有没有跨仓硬约束（§三 固件抽象、§7.6 纪律优先级）
+4. 最后才是读 README  → 确认本仓具体约定
+```
+
+**为什么重要**：抽象接口、目录层级、边界纪律都是**组织级决策**——一个仓定了，其他仓要对齐。自己拍板 = 未来要重写。
+
+**违反后果**：多 AI 并行时撞相同结构、固件之间边界漂移、未来 linux/ 实现要重写 shared/ 层。
 
 ---
 
