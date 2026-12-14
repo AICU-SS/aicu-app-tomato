@@ -3,7 +3,7 @@
 > **本仓三层截断定位**：
 > | 层级 | 本仓位置 | 说明 |
 > |---|---|---|
-> | 🔵 第一级·物理层 | `Hardware/KiCad/`（原理图+PCB）、`Firmware/now/v1.0.1/esp32/ButtonManager.cpp` / `BuzzerManager.cpp` / `SensorManager.cpp` / `DisplayManager.cpp` / `LEDManager.cpp` | 模拟电路设计 + ESP32 GPIO 驱动 |
+> | 🔵 第一级·物理层 | `Hardware/KiCad/`（**占位**，学习临时文件已归档到 `_archive/tomato-fw-kicad-learning-2026-12-14/`）、`Firmware/now/v1.0.1/esp32/ButtonManager.cpp` / `BuzzerManager.cpp` / `SensorManager.cpp` / `DisplayManager.cpp` / `LEDManager.cpp` | ESP32 GPIO 驱动 = 当前真实物理层；正式硬件设计待立项回填 KiCad |
 > | 🟠 第二级·判决层 | `Firmware/now/v1.0.1/esp32/SensorManager.cpp`（阈值比较） | 传感器数据超过阈值 → 触发番茄钟状态转换 |
 > | 🟣 第三级·认知层 | `Firmware/now/v1.0.1/esp32/StateManager.cpp` / `ScreenSaver.cpp` / `WebManager.cpp` | 番茄钟状态机 + 呼吸灯 + Web UI |
 >
@@ -31,7 +31,7 @@
 |---|---|---|
 | `Firmware/now/v1.0.1/esp32/SensorManager.cpp` | DHT11/PIR/HC-SR04 采样怎么控误差？为什么要平均？ | `A11-ADC量化` + `B05-盲杖触觉带宽` |
 | `Firmware/now/v1.0.1/esp32/ButtonManager.cpp` | 按键消抖为什么能工作？硬件还是软件实现好？ | `B01-施密特滞回`（按键消抖本质就是数字滞回）|
-| `Hardware/KiCad/FocusGuard_Tomato_Light.kicad_sch` | 电路选型、RC 时间常数估算、运放/比较器用哪种？ | `A01-RC电路与时间常数` + `B02-电流镜` + `B03-555定时器` |
+| `Hardware/KiCad/` | **学习稿已归档**，真正的物理层现在在 Firmware ESP32 驱动（同上 SensorManager/ButtonManager）| — |
 
 **判决层盲点：**
 
