@@ -40,6 +40,55 @@
 
 ---
 
+## 📂 固件目录模板（可复制给未来所有固件仓）
+
+> **这是硬约束**——所有 AICU-SS 固件仓必须按此结构组织，确保跨平台零改动。
+> 违反 = 未来 Level 3 全志 Linux 固件要重写 shared/ 层。
+
+```
+Firmware/
+└── now/
+    └── vX.Y.Z/
+        ├── shared/                 ✅ 跨平台共用（禁止 include 平台专属 API！）
+        │   ├── IEventStorage.h     ← 抽象接口（事件持久化）
+        │   ├── EventSeal.h/.cpp    ← 核心逻辑（RAM fast path + sealEvent + reconcile）
+        │   ├── ConfigManager.h/.cpp ← SET_MODE / SET_THRESHOLD / ARM
+        │   ├── RCIntegrator.h/.cpp  ← 阈值检测（带时间常数 low-pass filter）
+        │   ├── DeviceClock.h/.cpp   ← device_ts 独立时钟
+        │   └── HttpEventsApi.h/.cpp ← GET /api/aicu/events + POST /cmd
+        │
+        └── c6/                     ✅ ESP32 C6 专属（Level 1）
+            ├── main.ino            ← FreeRTOS fastTask + slowTask + WiFi
+            ├── config.h            ← GPIO 引脚 + 阈值常量
+            ├── platformio.ini      ← C6 编译目标
+            ├── NVSStorage.cpp/.h    ← IEventStorage 的 NVS 实现（平台专属！）
+            ├── ButtonManager.cpp/.h ← 硬件驱动
+            └── BuzzerManager.cpp/.h ← 硬件驱动
+            ↓ 未来加 s3/ 目录，复制 shared/，钉核 Core 1 + Core 0
+            ↓ 未来加 linux/ 目录，复制 shared/，写 FileStorage（ext4 文件）+ process 隔离
+```
+
+### shared/ vs c6/s3/linux 的边界
+
+| 规则 | shared/ | c6/ s3/ linux/ |
+|---|---|---|
+| **能 include 什么** | 只能 include 标准库 + `specs/aicu_bus_protocol.h` | 可以 include 平台专属（`<Preferences.h>` `<WebServer.h>` `<Arduino.h>`）|
+| **能被谁用** | 全志 Linux 固件直接搬过去 | 只能在对应平台编译 |
+| **改它的代价** | 全平台重编译 | 只影响该平台 |
+| **自检** | `grep -r "Preferences\|Arduino\|WebServer" shared/` → 零匹配 | — |
+
+### 反模式警告
+
+| ❌ 不要 | ✅ 要 |
+|---|---|
+| 在 `shared/EventSeal.h` 里 `#include <Preferences.h>` | `EventSeal(IEventStorage* storage)` 依赖抽象接口 |
+| 在 `shared/DeviceClock.cpp` 里 `return millis();` | 平台实现 `.cpp` 里调 Arduino，`.h` 里跨平台接口 |
+| 把 NVS key 常量写死在 shared 层 | NVS key / 分区表在 c6/config.h 里 |
+
+> **约束来源**：`CONSTRAINTS.md §三 · 固件仓的跨平台抽象纪律`
+
+---
+
 > **本仓三层截断定位**（v2.0.0 重构中，以下为目标定位）：
 > | 层级 | 本仓位置 | 说明 |
 > |---|---|---|
