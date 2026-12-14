@@ -13,6 +13,36 @@
 
 ---
 
+## 🧠 知识盲点线索速查
+
+> 遇到概念盲区？按代码所在三层，去**主仓 `aicu-ss/knowledge/`** 找对应教案。
+> knowledge 总入口：`aicu-ss/knowledge/README.md`（交叉矩阵 + 四条阅读路径）
+> 每个教案文件头部都有**三层截断位置**徽章（本次全量加的）。
+
+**物理层盲点：**
+
+| 文件 | 卡在哪 | knowledge/ |
+|---|---|---|
+| `Firmware/now/v1.0.1/esp32/SensorManager.cpp` | DHT11/PIR/HC-SR04 采样怎么控误差？为什么要平均？ | `A11-ADC量化` + `B05-盲杖触觉带宽` |
+| `Firmware/now/v1.0.1/esp32/ButtonManager.cpp` | 按键消抖为什么能工作？硬件还是软件实现好？ | `B01-施密特滞回`（按键消抖本质就是数字滞回）|
+| `Hardware/KiCad/FocusGuard_Tomato_Light.kicad_sch` | 电路选型、RC 时间常数估算、运放/比较器用哪种？ | `A01-RC电路与时间常数` + `B02-电流镜` + `B03-555定时器` |
+
+**判决层盲点：**
+
+| 文件 | 卡在哪 | knowledge/ |
+|---|---|---|
+| `Firmware/now/v1.0.1/esp32/SensorManager.cpp` 里的阈值比较 | PIR 触发阈值怎么定？专注期间为什么禁用？ | `C03-阈值动态与适应` + `D02-滞回系统稳定性` |
+| `Firmware/now/v1.0.1/esp32/StateManager.cpp` | 番茄钟状态转换为什么要"软启动"？ | `D04-混合动态系统` + `D03-一阶低通滤波器` |
+
+**认知层盲点：**
+
+| 文件 | 卡在哪 | knowledge/ |
+|---|---|---|
+| `Firmware/now/v1.0.1/esp32/WebManager.cpp` | Web 配置怎么保证不回写底层封印？ | `F08-AI具身的三条物理红线` + `F20-从原始采样到采信链的读法` |
+| 将来和小程序 aicu-app-tomato-wechat 对接 | 两层状态怎么同步不漂移？ | `H10-中立网关的双接口与责任切割` |
+
+---
+
 ## 项目简介 | Project Overview
 
 **English:**\
