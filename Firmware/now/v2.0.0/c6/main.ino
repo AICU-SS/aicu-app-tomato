@@ -123,6 +123,12 @@ static void slowTask(void* param) {
             lastHeartbeatMs = device_ts;
         }
 
+        // 3.5 NVS 批量 flush（EventSeal.flushToNVS — 慢系统专属！）
+        //    RAM fast path 几 µs，NVS flush 批量 10 条约 10ms
+        //    放在慢系统：WiFi 重传时 flush 可能延迟 → 降级检测兜底
+        //    未来 S3 钉核后：flush 稳定在慢系统跑，不被快系统依赖
+        gSeal.flushToNVS();
+
         // 4. 按键更新
         gButton.update();
 
