@@ -89,6 +89,69 @@ Firmware/
 
 ---
 
+## 🧬 公版 vs 专属：蜕皮模型
+
+### 公版（Generic）= 必须先写的抽象
+
+公版不是"写多了浪费"，是**跨平台的前提**。公版层面向"所有未来平台"，可能暂时过度设计，但不能没有：
+
+| 公版 | 为什么是公版 | 暂时看起来过度设计的地方 |
+|---|---|---|
+| `IEventStorage.h` | 预留 ESP32 / 全志 Linux / mock | Level 1 只有 C6 一个平台 |
+| `aicu_evt_record_t` | 宪法级协议 | source 枚举有 GPIO_N=0x10 预留扩展 |
+| `RAM + Storage` 双层 | 跨平台都要（NVS 慢 / ext4 慢 / 内存断电丢）| C6 单平台也需要双层 |
+| `sealEvent → reconcile` 对账模型 | HTML 侧是统一契约 | mock-bus.js 也要同样格式 |
+
+### 专属（Concrete）= 本级实现，可以蜕皮
+
+专属层面向**当前硬件 + 当前性能需求**，可以在公版接口不变的前提下"蜕皮"优化：
+
+| 公版接口 | Level 1 专属实现 | Level 2/3 专属实现 |
+|---|---|---|
+| `IEventStorage` | `NVSStorage`（Preferences 批量写）| `FileStorage`（ext4 fwrite）|
+| `thresholdDetect(source, raw) → {fire, intensity}` | RC 积分（对齐宪法 LIF）| 可以蜕皮 → **施密特滞回**（更快，零 expf）|
+| `ConfigManager.setMode()` | NVS Preferences put | Level 3 用 ext4 fopen |
+| `sealEvent()` 后端 | NVSStorage | FileStorage（Linux）/ 内存（mock）|
+
+### RC 积分的蜕皮示例（最重要）
+
+```
+公版：RC 积分（对齐 specs/aicu_neuron_interface.h 宪法接口）
+  v(t+dt) = v(t) * exp(-dt/τ) + input * (1 - exp(-dt/τ))
+  → 有 expf，CPU ~5µs/tick
+
+蜕皮 → Level 1 专属：施密特滞回 + peak hold
+  armed: raw > hi_thresh AND !firing → firing=true, peak=raw
+  disarmed: raw < lo_thresh AND firing → firing=false, intensity=(peak-thresh)/(1-thresh)
+  → 无 expf，CPU ~1µs/tick（快 5x）
+  
+✓ 输入输出契约不变：thresholdDetect(source_id, raw_value) → {fired: bool, intensity: 0.0-1.0}
+✓ EventSeal / 协议 / HTML 侧零改动
+✓ 只是内部实现换了
+```
+
+**蜕皮边界**：只要 `thresholdDetect()` 的**函数签名 + 输出字段**不变，内部实现怎么换都不影响上层。换 RC 还是滞回，是专属层的选择，不是公版层的约束。
+
+### 什么时候蜕皮？
+
+| 信号 | 可以蜕皮 |
+|---|---|
+| 真机实测发现 expf 占快系统时间 > 10% | RC 积分 → 滞回 |
+| NVS Storage 批量写够稳定，single put 没有调用方 | 删掉 `_prefs.put()` 保留 `putBytes()` |
+| source 枚举扩展到 > 8 个，但 `SEAL_RING_SIZE` 还是 256 | 可以改成动态分配或压缩 event 结构体 |
+| Level 2 钉核后 NVS 写入不再被 WiFi 阻塞 | flushToStorage() 可以更同步（但 RAM 层保留）|
+
+### 绝对不能蜕皮的
+
+| 层 | 为什么不能改 |
+|---|---|
+| `specs/aicu_bus_protocol.h` | 宪法接口（CONTROL，改 = 修宪）|
+| `IEventStorage.h` 签名 | EventSeal 跨平台共用，改了全平台重编译 |
+| `aicu_evt_record_t` 字段 | 协议层，HTML / mock / 所有固件都依赖 |
+| `device_ts 独立时钟` | 对账锚点，HTML 只读这个 |
+
+---
+
 > **本仓三层截断定位**（v2.0.0 重构中，以下为目标定位）：
 > | 层级 | 本仓位置 | 说明 |
 > |---|---|---|
