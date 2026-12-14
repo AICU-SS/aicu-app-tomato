@@ -38,6 +38,44 @@
 
 > 完整分级模型 + 迁移路径 + 反模式警告 → 主仓 `knowledge/I-项目专题/TM-番茄灯/TM-04-硬件能力三级模型.md`
 
+## 🏷️ 硬件分级编号（通用化，不受型号影响）
+
+**格式**：`{前缀}-{大类}-{材质/接口}-{序号}`
+
+| 前缀 | 含义 | 举例 |
+|---|---|---|
+| **S** | Sensor（输入传感器） | S-PIR-D-01 |
+| **A** | Actuator（执行器输出） | A-LED-W-01 |
+| **D** | Display（显示） | D-OLED-I-01 |
+
+**完整分级编号表**（当前可用 4 个传感器 + 2 个执行器，更多预留）：
+
+| 编号 | 名称 | 材质/接口 | 功耗 | 协议 source | 实现位置 |
+|---|---|---|---|---|---|
+| **S-PIR-D-01** | 人体红外 | 数字 GPIO | LOW (~65µA) | PIR=0x03 | `c6/PirSensor.cpp` ✅ |
+| **S-BTN-D-01** | 按键 | 数字 GPIO | NANOWATT | BUTTON=0x04 | `c6/ButtonSensor.cpp` ✅ |
+| **S-TOUCH-C-01** | 电容触摸 | 电容 ADC | LOW | TOUCH=0x01 | shared/ISensor.h 预留 |
+| **S-MIC-A-01** | 模拟麦克风 | 模拟 ADC | MEDIUM | MIC=0x02 | shared/ISensor.h 预留 |
+| **S-DHT-D-01** | 温湿度 | 单总线 | LOW | GPIO_N=0x10 | shared/ISensor.h 预留 |
+| **S-ADC-A-01** | 通用模拟输入 | 模拟 ADC | MEDIUM | GPIO_N=0x10 | shared/ISensor.h 预留 |
+| **A-LED-W-01** | WS2812B RGB | 数字串行（800kHz）| MEDIUM (30颗全亮~600mA) | — | `c6/WS2812LED.cpp` ✅ |
+| **A-BZR-D-01** | PWM 无源蜂鸣器 | PWM | LOW (~15mA响) | — | `c6/Buzzer.cpp` ✅ |
+| **A-REL-D-01** | 继电器 | 数字 GPIO 控制 | HIGH | — | shared/ISensor.h 预留 |
+| **D-OLED-I-01** | OLED 显示屏 | I²C | LOW | — | shared/ISensor.h 预留 |
+| **D-EPD-S-01** | 电子墨水屏 | SPI | LOW | — | shared/ISensor.h 预留 |
+| **D-TFT-S-01** | TFT 液晶 | SPI | MEDIUM | — | shared/ISensor.h 预留 |
+
+🔗 完整分级索引表 → `shared/ISensor.h` 的 `kSourceTable[]` 常量数组
+
+**功耗等级定义**（通用化，所有平台一致）：
+
+| 等级 | 静态电流 | 说明 |
+|---|---|---|
+| NANOWATT | < 1µA | INPUT_PULLUP 按键，几乎可以永远开 |
+| LOW | < 100µA | PIR / 电容触摸 / 无源蜂鸣器 |
+| MEDIUM | 1-50mA | WS2812B / 麦克风 / OLED |
+| HIGH | > 50mA | 继电器 / 马达 / 大 LED 阵列 |
+
 ---
 
 ## 📂 固件目录模板（可复制给未来所有固件仓）
