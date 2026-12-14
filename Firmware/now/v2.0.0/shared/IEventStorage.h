@@ -1,4 +1,4 @@
-// IEventStorage.h — AICU-SS 封印事件存储后端接口
+﻿// IEventStorage.h — AICU-SS 封印事件存储后端接口
 // ========================================================================
 // 🎯 设计目标：让 EventSeal 在三个硬件平台上前后兼容
 //
@@ -16,7 +16,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "../../../aicu-ss/specs/aicu_bus_protocol.h"
+#include <aicu_bus_protocol.h>
 
 namespace AICU {
 

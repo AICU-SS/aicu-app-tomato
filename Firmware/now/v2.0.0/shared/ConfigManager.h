@@ -1,4 +1,4 @@
-// ConfigManager.h — AICU-SS v2.0.0 通用配置存储（重构版，依赖 IConfigStorage）
+﻿// ConfigManager.h — AICU-SS v2.0.0 通用配置存储（重构版，依赖 IConfigStorage）
 //
 // 🔑 公版 vs 专属：ConfigManager 核心逻辑跨平台共用，持久化后端可替换
 //
@@ -11,7 +11,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <cstdio>
-#include "../../../aicu-ss/specs/aicu_bus_protocol.h"
+#include <aicu_bus_protocol.h>
 #include "IConfigStorage.h"
 
 namespace AICU {

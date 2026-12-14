@@ -1,4 +1,4 @@
-// ISensor.h — 传感器抽象基类
+﻿// ISensor.h — 传感器抽象基类
 // ========================================================================
 // 🎯 跨平台抽象：所有硬件传感器实现此接口。
 //
@@ -22,7 +22,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
-#include "../../../aicu-ss/specs/aicu_bus_protocol.h"
+#include <aicu_bus_protocol.h>
 
 namespace AICU {
 
@@ -131,12 +131,12 @@ struct SourceTable {
 
 static const SourceTable kSourceTable[] = {
     // 通用编号            → source 枚举      → 材质接口         → 功耗
-    { "S-PIR-D-01",       PIR,                SensorClass::DIGITAL_GPIO, PowerLevel::LOW },
-    { "S-TOUCH-C-01",     TOUCH,              SensorClass::CAPACITIVE,   PowerLevel::LOW },
-    { "S-MIC-A-01",       MIC,                SensorClass::ANALOG_ADC,   PowerLevel::MEDIUM },
-    { "S-DHT-D-01",       GPIO_N,             SensorClass::ONE_WIRE,     PowerLevel::LOW },
-    { "S-ADC-A-01",       GPIO_N,             SensorClass::ANALOG_ADC,   PowerLevel::MEDIUM },
-    { "S-BTN-D-01",       BUTTON,             SensorClass::DIGITAL_GPIO, PowerLevel::NANOWATT },
+    { "S-PIR-D-01",       SRC_PIR,                SensorClass::DIGITAL_GPIO, PowerLevel::LOW },
+    { "S-TOUCH-C-01",     SRC_TOUCH,              SensorClass::CAPACITIVE,   PowerLevel::LOW },
+    { "S-MIC-A-01",       SRC_MIC,                SensorClass::ANALOG_ADC,   PowerLevel::MEDIUM },
+    { "S-DHT-D-01",       SRC_GPIO_N,             SensorClass::ONE_WIRE,     PowerLevel::LOW },
+    { "S-ADC-A-01",       SRC_GPIO_N,             SensorClass::ANALOG_ADC,   PowerLevel::MEDIUM },
+    { "S-BTN-D-01",       SRC_BUTTON,             SensorClass::DIGITAL_GPIO, PowerLevel::NANOWATT },
     // 执行器（source_id 为 0——执行器不上报 DISTURBANCE）
     { "A-LED-W-01",       (aicu_source_t)0,   SensorClass::WS2812,       PowerLevel::MEDIUM },
     { "A-BZR-D-01",       (aicu_source_t)0,   SensorClass::PWM,          PowerLevel::LOW },

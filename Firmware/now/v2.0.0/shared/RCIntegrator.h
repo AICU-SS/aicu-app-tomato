@@ -1,4 +1,4 @@
-// RCIntegrator.h — AICU-SS v2.0.0 RC 膜电位积分器（重构版）
+﻿// RCIntegrator.h — AICU-SS v2.0.0 RC 膜电位积分器（重构版）
 //
 // ========================================================================
 // ⚠️ RC 积分在 Level 1 (C6 单核) 的实际角色 + 蜕皮边界
@@ -36,7 +36,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <cmath>
-#include "../../../aicu-ss/specs/aicu_bus_protocol.h"
+#include <aicu_bus_protocol.h>
 #include "ISensor.h"
 #include "ConfigManager.h"
 #include "EventSeal.h"

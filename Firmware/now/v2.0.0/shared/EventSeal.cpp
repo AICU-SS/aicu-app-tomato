@@ -4,7 +4,11 @@
 // 慢系统 flushToStorage()：_storage->writeBatch() → 后端实现因平台而异
 
 #include "EventSeal.h"
-#include <mbedtls/sha256.h>
+#ifdef USE_STUB_SHA256
+#include "stub_sha256.h"   // 模拟器：非安全 stub（放在 sim/ 目录）
+#else
+#include <mbedtls/sha256.h> // 真机/有 mbedtls 的系统
+#endif
 #include <cstdio>
 
 namespace AICU {

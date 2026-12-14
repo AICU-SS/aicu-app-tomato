@@ -1,4 +1,4 @@
-// HttpEventsApi.h — HTTP 对账接口（重构版，纯 handler 逻辑）
+﻿// HttpEventsApi.h — HTTP 对账接口（重构版，纯 handler 逻辑）
 //
 // 🔑 公版 vs 专属：HttpEventsApi 只负责"业务逻辑 + JSON 序列化"，
 //    不负责 HTTP 服务器注册（WebServer / Linux socket / mock 在 c6/main.ino）
@@ -17,7 +17,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
-#include "../../../aicu-ss/specs/aicu_bus_protocol.h"
+#include <aicu_bus_protocol.h>
 #include "EventSeal.h"
 #include "ConfigManager.h"
 

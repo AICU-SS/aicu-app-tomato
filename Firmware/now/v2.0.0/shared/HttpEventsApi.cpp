@@ -1,7 +1,8 @@
-// HttpEventsApi.cpp — 纯 HTTP handler 逻辑（不依赖 WebServer）
+﻿// HttpEventsApi.cpp — 纯 HTTP handler 逻辑（不依赖 WebServer）
 
 #include "HttpEventsApi.h"
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace AICU {
