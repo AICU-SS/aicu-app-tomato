@@ -246,7 +246,7 @@ FocusGuard-Tomato-Light/
 │   ├── esp8266/             # ESP8266 分支
 │   └── archive/             # 历史版本
 ├── Hardware/                # 硬件设计文件
-├── Documents/               # 文档
+├── doc/               # 文档
 │   └── how2use.md          # 本文件
 ├── Tests/                   # 测试文件
 │   └── html-demo/           # Web 界面演示

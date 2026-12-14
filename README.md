@@ -1,5 +1,18 @@
 # FocusGuard: The Tomato Light | 番茄专注灯
 
+> **本仓三层截断定位**：
+> | 层级 | 本仓位置 | 说明 |
+> |---|---|---|
+> | 🔵 第一级·物理层 | `Hardware/KiCad/`（原理图+PCB）、`Firmware/now/v1.0.1/esp32/ButtonManager.cpp` / `BuzzerManager.cpp` / `SensorManager.cpp` / `DisplayManager.cpp` / `LEDManager.cpp` | 模拟电路设计 + ESP32 GPIO 驱动 |
+> | 🟠 第二级·判决层 | `Firmware/now/v1.0.1/esp32/SensorManager.cpp`（阈值比较） | 传感器数据超过阈值 → 触发番茄钟状态转换 |
+> | 🟣 第三级·认知层 | `Firmware/now/v1.0.1/esp32/StateManager.cpp` / `ScreenSaver.cpp` / `WebManager.cpp` | 番茄钟状态机 + 呼吸灯 + Web UI |
+>
+> **规约链**：主仓 `specs/aicu_hal.h`（硬件抽象层）→ 本仓 `Firmware/now/v1.0.1/esp32/` → 小程序上游 `aicu-app-tomato-wechat`
+> **Firmware/archive/** = 🏷️ 历史版本（v0.0.0-mvp / v0.0.1 / v0.1.1），**不是现行规约**。现行版本 = `Firmware/now/v1.0.1/esp32/`
+> **文档**：`doc/`（设计说明），源码内有 `Firmware/now/v1.0.1/esp32/doc/`（固件内部文档）
+
+---
+
 ## 项目简介 | Project Overview
 
 **English:**\
@@ -508,7 +521,7 @@ focus-guard_-tomato_-light/
 │   └── html-demo/
 │       ├── The tomato light.html
 │       └── demo's.md
-├── Documents/
+├── doc/
 │   ├── design_decisions.md
 │   ├── how2use.md
 │   ├── key.txt
