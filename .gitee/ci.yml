@@ -1,24 +1,33 @@
 stages:
+  - static_check
   - test
 
-# aicu-app-tomato · 单一 app 仓 CI（2026-12-15 合并后）
+# aicu-app-tomato · 单一 app 仓 CI（2026-12-15 E12 静态校验集成）
 #
-# 本仓由 aicu-app-tomato-{fw,wechat} 两仓合并而来；合并前本仓无 CI。
-# 这里只跑「不需要硬件」的那一部分：sim 平台断言测试。
+# stages:
+#   static_check — E12 §1 L3 零平台依赖 + §2 L2 pinout 规则（python3）
+#   test         — sim 平台断言 47 项（gcc/g++）
 #
 # 依赖说明（重要）：
 #   协议头 aicu_bus_protocol.h 走本仓 vendored 抄本 fw/.vendor/specs/，
-#   母版在主仓 aicu-ss/specs/，由 aicu-ss/scripts/vendor_impl.ps1 同步 + 校验。
-#   因此 CI 不需要 clone 主仓，也不存在跨仓 #include（CONSTRAINTS §一.1）。
+#   母版在主仓 aicu-ss/specs/，由 vendor_impl.ps1 同步 + 校验。
 #   主仓改了协议头而本仓没 re-sync 时，由 vendor_impl.ps1 -Command verify 在本地拦下。
-#
-# html/ 侧（调试台 12 套 179/179）为浏览器用例，暂不纳入此 CI。
+
+tomato_static_check:
+  stage: static_check
+  script:
+    - apt-get update -q && apt-get install -y -q python3
+    - echo "🔍 L3 shared/ 零平台依赖校验 (E12 §1)..."
+    - python3 fw/tools/check_l3.py fw/Firmware/now/v2.0.0/shared
+    - echo "🔍 L2 pinout 规则校验 (E12 §2)..."
+    - python3 fw/tools/check_l2.py doc/🔵-physical/pinout-C6.json
+    - python3 fw/tools/check_l2.py doc/🔵-physical/pinout-S3.json
+    - echo "✅ E12 静态校验全绿"
 
 tomato_sim_test:
   stage: test
   script:
     - apt-get update -q && apt-get install -y -q gcc g++ make
-    # shared 层 + sim 层编译，断言 45 项（含 SHA-256 KAT v1 12/12）
     - cd fw/Firmware/now/v2.0.0/sim && make test-api
   artifacts:
     when: on_failure
