@@ -16,6 +16,7 @@
 
 **当前条目**：
 
+- [进行中] 豆包AI(Doubao) · 2026-12-15 · `doc/🔵-physical/pinout-C6.json`、`doc/🔵-physical/01-pinout.md`（仅加告警块）· 按 `aicu-ss/knowledge` E11/E12/E14 修正 C6 引脚口径并重排满配 pinout（不含 fw 改动）
 - （历史）扩展 Web 测试台回归（P4/P5 面板 DOM 回归）——web_glue 4→6，已推送 `d9e0a89`；S1 已推送 `2ffc7fc`；M4~M6/M7 均已推送。P4 小程序页 / 真云池部署 / 硬件蓝牙 bench 留作后续接线点。（该轮基线 95/95；现行基线 136/136 见 §2）
 > 注：看门狗仓（A1/A2/A3）用户明确"等通知再做"，本会话不碰；M5 硬件侧（thetomatolight 固件蓝牙）本地无该仓且需硬件 bench，真蓝牙读取留契约占位。
 
