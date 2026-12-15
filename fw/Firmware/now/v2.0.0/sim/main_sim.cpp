@@ -24,6 +24,7 @@
 #include "MockConfigStorage.h"
 #include "MockTimeProvider.h"
 #include "MockSensor.h"
+#include "MockSensors.h"  // 2026-12-15 新增：CSVBackedSensor（Phase 2 多源融合）
 
 using namespace AICU;
 
@@ -38,8 +39,9 @@ static RCIntegrator          gRC;
 
 // 传感器数组（模拟 main.ino 里的 ISensor*[]）
 // 用堆分配：MockSensor 构造需要 SensorMeta 参数，静态初始化时还没定义
-static ISensor* gSensors[2];
-static uint16_t gSensorCount = 2;
+// 2026-12-15 改为指针，支持动态大小（--inject-csv 加 DHT + OpenMeteo 后可 4 个）
+static ISensor** gSensors = nullptr;
+static uint16_t gSensorCount = 0;
 
 // 运行时统计
 static volatile bool gRunning = true;
@@ -56,6 +58,7 @@ struct SimArgs {
     bool    test_mode;         // 内置单元测试模式
     int     duration_sec;      // 运行时长（墙钟秒，0 = 无限）
     uint32_t jitter_ms;        // 模拟调度抖动（降级检测测试）
+    const char* inject_csv;    // 2026-12-15 新增：CSV 数据文件（DHT 硬件 + OpenMeteo 共用同一文件两列）
 };
 
 static void _printUsage(const char* argv0) {
@@ -66,11 +69,13 @@ static void _printUsage(const char* argv0) {
     printf("  --test          内置单元测试模式（运行后退出）\n");
     printf("  --duration N    运行 N 秒后退出（默认 30s）\n");
     printf("  --jitter N      模拟调度抖动 N ms（降级检测测试）\n");
+    printf("  --inject-csv F  从 CSV 文件注入 DHT+OpenMeteo 气温数据（同文件两列：dht,openmeteo）\n");
+    printf("                  CSV 格式：header 自动跳过；每行两列（室内°C, 室外°C）；归一化区间 [-10, 40]°C\n");
     printf("  --help          显示帮助\n");
 }
 
 static SimArgs _parseArgs(int argc, char* argv[]) {
-    SimArgs args = { 1.0f, 0, false, false, 30, 0 };
+    SimArgs args = { 1.0f, 0, false, false, 30, 0, nullptr };
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
@@ -89,6 +94,8 @@ static SimArgs _parseArgs(int argc, char* argv[]) {
             args.duration_sec = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--jitter") == 0 && i + 1 < argc) {
             args.jitter_ms = (uint32_t)atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--inject-csv") == 0 && i + 1 < argc) {
+            args.inject_csv = argv[++i];
         }
     }
     return args;
@@ -210,8 +217,45 @@ int main(int argc, char* argv[]) {
     };
     MockSensor* btnSensor = new MockSensor(btn_meta, MockSensor::Mode::FIXED_LOW);
 
-    gSensors[0] = pirSensor;
-    gSensors[1] = btnSensor;
+    // 2026-12-15 新增：CSV 驱动的 DHT22 + OpenMeteo 双通道（Phase 2 多源融合）
+    // 无 --inject-csv 时只保留原 2 传感器，零回归
+    static const int MAX_SENSORS = 6;
+    static ISensor* sensors[MAX_SENSORS];
+    uint16_t sensor_count = 0;
+    sensors[sensor_count++] = pirSensor;
+    sensors[sensor_count++] = btnSensor;
+
+    CSVBackedSensor* dhtSensor = nullptr;
+    CSVBackedSensor* openMeteoSensor = nullptr;
+    if (args.inject_csv) {
+        // CSV 格式：time,indoor_temp_C,outdoor_temp_C（三列，header 自动跳过）
+        //   例：2026-12-15 00:00,5.2,3.1
+        // DHT22 硬件渠道 → column_index=1（第二列，室内）
+        dhtSensor = new CSVBackedSensor(
+            "DHT22 温湿度（CSV）", "S-DHT-D-01",
+            SRC_DHT, SensorClass::ONE_WIRE,
+            args.inject_csv, -10.0f, 40.0f, 1
+        );
+        // Open-Meteo 通信渠道 → column_index=2（第三列，室外）
+        openMeteoSensor = new CSVBackedSensor(
+            "Open-Meteo 外部气温（CSV）", "S-WIFI-A-01",
+            SRC_WIFI_API, SensorClass::WIFI,
+            args.inject_csv, -10.0f, 40.0f, 2
+        );
+        if (dhtSensor->begin() && openMeteoSensor->begin()) {
+            sensors[sensor_count++] = dhtSensor;
+            sensors[sensor_count++] = openMeteoSensor;
+            printf("[CSV] DHT22 加载 %zu 行，Open-Meteo 加载 %zu 行\n",
+                   dhtSensor->totalRows(), openMeteoSensor->totalRows());
+        } else {
+            fprintf(stderr, "[CSV] 加载失败，跳过 CSV 传感器\n");
+            delete dhtSensor; dhtSensor = nullptr;
+            delete openMeteoSensor; openMeteoSensor = nullptr;
+        }
+    }
+
+    gSensors = sensors;        // 指向局部静态数组（函数返回后不失效）
+    gSensorCount = sensor_count;
 
     // ---------- 3. 初始化 shared/ 层 ----------
     gConfig.begin();
@@ -222,10 +266,25 @@ int main(int argc, char* argv[]) {
 
     // ARM：让阈值检测生效
     gConfig.arm();
-    gRC.enable(0, true);  // PIR 启用
-    gRC.enable(1, true);  // 按键启用
-
+    for (uint16_t i = 0; i < gSensorCount; i++) {
+        gRC.enable(i, true);
+    }
     printf("初始化完成：%u 个传感器，armed=%d\n\n", gSensorCount, gConfig.isArmed());
+
+    // 2026-12-15 Phase 2：CSV 数据预览（前 3 帧逐传感器读数，确认喂入正确）
+    if (args.inject_csv) {
+        printf("=== CSV 气温数据预览（前 3 帧）===\n");
+        for (int f = 0; f < 3; f++) {
+            printf("  Frame %d: ", f);
+            for (uint16_t i = 0; i < gSensorCount; i++) {
+                float v = gSensors[i]->read();
+                const auto& m = gSensors[i]->getMeta();
+                printf("[%s src=0x%02X] %.3f ", m.display_name, (int)m.source_id, v);
+            }
+            printf("\n");
+        }
+        printf("=== 预览结束 ===\n\n");
+    }
 
     // ---------- 4. 启动双任务 ----------
 #ifdef _WIN32

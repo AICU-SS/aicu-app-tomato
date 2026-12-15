@@ -56,8 +56,9 @@
 | **S-BTN-D-01** | 按键 | 数字 GPIO | NANOWATT | BUTTON=0x04 | `c6/ButtonSensor.cpp` ✅ |
 | **S-TOUCH-C-01** | 电容触摸 | 电容 ADC | LOW | TOUCH=0x01 | shared/ISensor.h 预留 |
 | **S-MIC-A-01** | 模拟麦克风 | 模拟 ADC | MEDIUM | MIC=0x02 | shared/ISensor.h 预留 |
-| **S-DHT-D-01** | 温湿度 | 单总线 | LOW | GPIO_N=0x10 | shared/ISensor.h 预留 |
+| **S-DHT-D-01** | 温湿度 | 单总线 | LOW | DHT=0x11 | shared/ISensor.h 预留 + **sim/MockSensors.cpp（Phase 2）** CSV 驱动 |
 | **S-ADC-A-01** | 通用模拟输入 | 模拟 ADC | MEDIUM | GPIO_N=0x10 | shared/ISensor.h 预留 |
+| **S-WIFI-A-01 🆕** | Open-Meteo 外部气温 | WiFi API | MEDIUM | WIFI_API=0x20 | **sim/MockSensors.cpp（Phase 2）** CSV 驱动，RC 积分默认权重 0.7 |
 | **A-LED-W-01** | WS2812B RGB | 数字串行（800kHz）| MEDIUM (30颗全亮~600mA) | — | `c6/WS2812LED.cpp` ✅ |
 | **A-BZR-D-01** | PWM 无源蜂鸣器 | PWM | LOW (~15mA响) | — | `c6/Buzzer.cpp` ✅ |
 | **A-REL-D-01** | 继电器 | 数字 GPIO 控制 | HIGH | — | shared/ISensor.h 预留 |
@@ -118,10 +119,12 @@ Firmware/
             ├── MockConfigStorage.* ← 内存版 IConfigStorage（begin() 不擦数据，见 §验证）
             ├── MockTimeProvider.*  ← 可调速 ITimeProvider（--clock 60x）
             ├── MockSensor.*        ← ISensor（随机值 + --inject N）
+            ├── MockSensors.*       ← 🆕 2026-12-15 Phase 2：CSVBackedSensor（多源融合 CSV 回放 + column_index 取列）
             ├── stub_sha256.h       ← ⚠️ 文件名叫 stub，内容已是真 SHA-256（KAT v1 全绿）
-            ├── main_sim.cpp        ← 双任务（POSIX pthread / Win32 CreateThread）+ 参数解析
+            ├── main_sim.cpp        ← 双任务（POSIX pthread / Win32 CreateThread）+ 参数解析 + --inject-csv 支持（Phase 2）
+            ├── data/               ← 🆕 CSV 数据文件（上海气温 shanghai_temp_*.csv 等）
             └── tests/
-                ├── test_api.cpp    ← 断言测试：KAT + HttpEventsApi + ConfigManager + RC 自然触发（45/45）
+                ├── test_api.cpp    ← 断言测试：KAT + HttpEventsApi + ConfigManager + RC 自然触发（47/47，Phase 3 RCIntegrator source 加权后新增）
                 └── sha256-v1.txt   ← 主仓 specs/kat/ 判据副本（纯文本，零代码依赖）
 ```
 
@@ -131,14 +134,23 @@ Firmware/
 
 ---
 
-## 🔬 C 模拟器验证现状（2026-12-14 实测，C 模拟器测试轮）
+## 🔬 C 模拟器验证现状（2026-12-15 实测，含 Phase 2/3 多源融合）
 
-> **EN:** PC simulator reaches **45/45 assertions + 6/6 scenarios**. Runtime coverage ~85% of shared/;
+> **EN:** PC simulator reaches **47/47 assertions + 6/6 scenarios**. Phase 2 (CSV dual-source injection) + Phase 3 (RCIntegrator source-weighted integration) both verified. Runtime coverage ~85% of shared/;
 > remaining ~15% needs real hardware (ESP32 timer precision, NVS partition, WiFi blocking, GPIO edges).
-> Full report → `../doc/🟠-decision/03-sim测试规约.md`（tomato 根目录 doc/ 三层截断，sim 架构计划 + 测试报告 + 测试任务三合一）。
+> Full report → `../doc/🟠-decision/03-sim测试规约.md`。
 
-**结论先行**：`make test-api` = **45/45**，6 场景 = **6/6**，编译零警告。
+**结论先行**：`make test-api` = **47/47**，6 场景 = **6/6**，编译零警告。
 实际运行覆盖已从初测 ~50-60% 提升到 **~85%**——缺口已补齐，非设计目标空话。
+
+### Phase 2/3 多源融合现状（2026-12-15 新增）
+
+| # | 内容 | 文件 | 实测 |
+|---|---|---|---|
+| 1 | CSV 回放传感器（CSVBackedSensor） | `sim/MockSensors.{h,cpp}` | 1056 行上海气温 CSV 加载成功，DHT22 src=0x11 归一化 0.500（15°C）、Open-Meteo src=0x20 归一化 0.560（18°C）——与手算 `(T+10)/50` 完全吻合 |
+| 2 | `--inject-csv` 参数 + 动态 4 传感器数组 | `sim/main_sim.cpp` | CSV 预览输出 3 帧逐传感器读数，PIR/BUTTON/DHT22/OpenMeteo 四路全有 |
+| 3 | RCIntegrator source 加权（硬件 1.0 / 通信 0.7） | `shared/RCIntegrator.{h,cpp}` | `registerSensors()` 按 source_id 分区自动填默认权重（0x20-0x2F → 0.7）；`setSourceWeight()` 可显式覆盖；`raw *= weight` 在 `tick()` 最内层 |
+| 4 | 零破坏纪律 | — | 不传 CSV 时只有硬件 PIR+BUTTON 两个传感器，权重默认 1.0，行为与之前完全一致 |
 
 ### 快速验证（零硬件）
 

@@ -53,6 +53,25 @@ const SOURCE_LABELS = Object.freeze({
 // ABC 分档（只给粗档，不给百分比/分值/排名——新工作法 §6 输出规范）
 const GRADES = Object.freeze({ A: 'A', B: 'B', C: 'C' });
 
+// source 渠道分区（aicu_bus_protocol.h — 2026-12-15 扩）
+// 同量纲异源：物理量可同时来自硬件渠道（0x01-0x1F）和通信渠道（0x20-0x2F）
+// 判决层按渠道加权（硬件 1.0 / 通信 0.7），app 不做 switch-case。
+// 番茄灯当前主要用硬件渠道，通信渠道预留给未来 DHT22 + Open-Meteo 双源融合。
+const SOURCE = Object.freeze({
+  // 硬件·基本
+  TOUCH: 0x01, MIC: 0x02, PIR: 0x03, BUTTON: 0x04,
+  // 硬件·扩展
+  GPIO_N: 0x10, DHT: 0x11, HRS: 0x12, PLX: 0x13,
+  // 通信渠道
+  WIFI_API: 0x20, BLE_PROXY: 0x21, CLOUD_PUSH: 0x22, CALIBRATION: 0x23,
+});
+
+const SOURCE_NAME = Object.freeze({
+  0x01: 'TOUCH', 0x02: 'MIC', 0x03: 'PIR', 0x04: 'BUTTON',
+  0x10: 'GPIO_N', 0x11: 'DHT', 0x12: 'HRS', 0x13: 'PLX',
+  0x20: 'WIFI_API', 0x21: 'BLE_PROXY', 0x22: 'CLOUD_PUSH', 0x23: 'CALIBRATION',
+});
+
 // ===== schema 工厂 =====
 
 // session：一次工作单元记录（可含多轮 focus→break）。
@@ -127,6 +146,8 @@ module.exports = {
   BREAK_SOURCES,
   SOURCE_LABELS,
   GRADES,
+  SOURCE,
+  SOURCE_NAME,
   createSession,
   createBreak,
   createOutputMark,

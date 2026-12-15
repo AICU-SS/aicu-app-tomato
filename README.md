@@ -17,7 +17,7 @@
 
 所有参考文档统一在 [doc/](./doc/) 三层截断目录：
 - [🔵-physical/pinout](doc/🔵-physical/01-pinout.md) · 物理层 GPIO 分配
-- [🟠-decision/设计决策](doc/🟠-decision/02-设计决策规约.md) · 架构决策规约
+- [🟠-decision/设计决策](doc/🟠-decision/02-设计决策规约.md) · 架构决策规约（含 §9 多源融合：同量纲异源渠道分区，2026-12-15 新增）
 - [🟠-decision/sim测试](doc/🟠-decision/03-sim测试规约.md) · sim 架构与测试规约
 - [🟠-decision/自检清单](doc/🟠-decision/04-自检清单规约.md) · 固件抽象纪律自检
 - [🟣-产品/使用手册](doc/🟣-产品/01-使用手册.md) · 用户使用说明
@@ -49,7 +49,11 @@
 # 固件模拟器（PC，无需 ESP32 工具链）
 cd fw/Firmware/now/v2.0.0/sim
 make test          # 6 场景 + 断言测试
-make test-api      # 45 断言，含 SHA-256 KAT v1 12 向量
+make test-api      # 47 断言，含 SHA-256 KAT v1 12 向量 + RC 积分自然触发
+
+# Phase 2：CSV 双源（硬件 DHT22 + WiFi Open-Meteo）喂入
+mingw32-make sim
+./aicu-sim.exe --inject-csv data/shanghai_temp_2026-11-12.csv --clock 10x --duration 5
 
 # 无硬件调试台
 cd html

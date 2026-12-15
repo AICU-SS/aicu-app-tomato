@@ -38,6 +38,7 @@ SIM_SRC = \
     MockConfigStorage.cpp \
     MockTimeProvider.cpp \
     MockSensor.cpp \
+    MockSensors.cpp \
     main_sim.cpp
 
 # SHA-256 母版抄本（源自主仓 impl/crypto，由 vendor_impl.ps1 复制；本仓内独立编译）
