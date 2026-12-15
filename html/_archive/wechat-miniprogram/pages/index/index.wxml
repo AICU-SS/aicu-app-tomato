@@ -1,0 +1,109 @@
+<!--pages/index/index.wxml-->
+<view class="container">
+  <!-- 呼吸灯背景层 -->
+  <view class="breathing-layer layer-1"></view>
+  <view class="breathing-layer layer-2"></view>
+  <view class="breathing-layer layer-3"></view>
+  
+  <view class="init-content">
+    <view class="title">🍅 沉浸式番茄专注</view>
+    <view class="subtitle">全屏沉浸式工作体验，屏蔽一切干扰，专注25分钟</view>
+    
+    <view class="feature-list">
+      <view class="feature-item">启动后隐藏所有界面元素，只保留纯色背景</view>
+      <view class="feature-item">背景呼吸灯效果，营造专注氛围</view>
+      <view class="feature-item">触摸屏幕视为干扰，短暂显示警告</view>
+      <view class="feature-item">25分钟专注 + 5分钟休整的完整周期</view>
+      <view class="feature-item">休整期自动切换为舒缓的黄色背景</view>
+    </view>
+    
+    <button class="start-btn" bindtap="startFocusSession">开始专注 (25+5分钟)</button>
+
+    <!-- M0–M3 新工作法入口（算效率：归因 → 产出 → ABC） -->
+    <view class="wf-entry">
+      <view class="wf-title">算效率（新工作法）</view>
+      <view class="wf-row">
+        <view class="wf-btn" bindtap="openAttribution">🔍 打断归因</view>
+        <view class="wf-btn" bindtap="openOutput">✅ 产出关联</view>
+        <view class="wf-btn" bindtap="openEfficiency">📊 效率 ABC</view>
+      </view>
+    </view>
+    
+    <view class="license-link" bindtap="openLicenseModal">查看开源许可证</view>
+  </view>
+</view>
+
+<view class="license-modal" wx:if="{{showLicense}}">
+  <view class="license-mask" bindtap="closeLicenseModal"></view>
+  <view class="license-content">
+    <view class="license-header">
+      <text class="license-title">Apache License</text>
+      <view class="license-close" bindtap="closeLicenseModal">×</view>
+    </view>
+    <scroll-view scroll-y class="license-body">
+      <text class="license-section">Version 2.0, January 2004</text>
+      <text class="license-text">http://www.apache.org/licenses/</text>
+      
+      <text class="license-section">TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION</text>
+      
+      <text class="license-subsection">1. Definitions.</text>
+      <text class="license-text">"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.</text>
+      <text class="license-text">"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.</text>
+      <text class="license-text">"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.</text>
+      <text class="license-text">"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.</text>
+      <text class="license-text">"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.</text>
+      <text class="license-text">"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.</text>
+      <text class="license-text">"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work.</text>
+      <text class="license-text">"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship.</text>
+      <text class="license-text">"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner.</text>
+      <text class="license-text">"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.</text>
+      
+      <text class="license-subsection">2. Grant of Copyright License.</text>
+      <text class="license-text">Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.</text>
+      
+      <text class="license-subsection">3. Grant of Patent License.</text>
+      <text class="license-text">Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted.</text>
+      
+      <text class="license-subsection">4. Redistribution.</text>
+      <text class="license-text">You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:</text>
+      <text class="license-text">(a) You must give any other recipients of the Work or Derivative Works a copy of this License;</text>
+      <text class="license-text">(b) You must cause any modified files to carry prominent notices stating that You changed the files;</text>
+      <text class="license-text">(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works;</text>
+      <text class="license-text">(d) If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file.</text>
+      
+      <text class="license-subsection">5. Submission of Contributions.</text>
+      <text class="license-text">Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions.</text>
+      
+      <text class="license-subsection">6. Trademarks.</text>
+      <text class="license-text">This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.</text>
+      
+      <text class="license-subsection">7. Disclaimer of Warranty.</text>
+      <text class="license-text">Unless required by applicable law or agreed to in writing, Licensor provides the Work on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE.</text>
+      
+      <text class="license-subsection">8. Limitation of Liability.</text>
+      <text class="license-text">In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work.</text>
+      
+      <text class="license-subsection">9. Accepting Warranty or Additional Liability.</text>
+      <text class="license-text">While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License.</text>
+      
+      <text class="license-section">END OF TERMS AND CONDITIONS</text>
+      
+      <text class="license-section">APPENDIX: How to apply the Apache License to your work.</text>
+      <text class="license-text">To apply the Apache License to your work, attach the following boilerplate notice, with the fields enclosed by brackets "[]" replaced with your own identifying information.</text>
+      <view class="license-boilerplate">
+        <text>Copyright (c) 2026 悦和美物（YinHarmonoy，chider）</text>
+        <text>Licensed under the Apache License, Version 2.0 (the "License");</text>
+        <text>you may not use this file except in compliance with the License.</text>
+        <text>You may obtain a copy of the License at</text>
+        <text></text>
+        <text>http://www.apache.org/licenses/LICENSE-2.0</text>
+        <text></text>
+        <text>Unless required by applicable law or agreed to in writing, software</text>
+        <text>distributed under the License is distributed on an "AS IS" BASIS,</text>
+        <text>WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</text>
+        <text>See the License for the specific language governing permissions and</text>
+        <text>limitations under the License.</text>
+      </view>
+    </scroll-view>
+  </view>
+</view>

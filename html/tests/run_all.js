@@ -1,0 +1,73 @@
+// tests/run_all.js — 全部测试套件汇总运行（零依赖，node 直接跑）
+//
+// ⚠️ 2026-12-14 降级为 HTML 本地调试：test_focus.js + test_web_glue.js (W3/W4) 引用微信 pages/，
+//    已归档到 _archive/wechat-miniprogram/tests/。run_all.js 只跑 core/ 中立模块回归。
+//
+// 用法：node tests/run_all.js
+// 套件：
+//   test_schema.js      M0 骨架：schema / SessionModel / runtime / 中立性 / abort（含 S7b/S9）
+//   test_attribution.js M1 本地归因：档案聚合 / 模拟源双模式 / 端到端（8 项）
+//   test_output.js      M2 产出关联：锚点 / todolist / markOutput 三目标（8 项）
+//   test_efficiency.js  M3 本地 ABC：聚合 / 分档边界 / 薄弱点 / 云兼容（8 项）
+//   test_web_glue.js    外壳层回归（W3/W4 已归档）：Core 导出键对拍 / DOM 垫片全流程
+//   test_cloud.js       M4 联网对比：对比池契约 / 离线 mock / 断网缓存 / 联网对账（7 项）
+//   test_ble_source.js  M5 接 C6：蓝牙事件源 / 帧解码契约 / 双通道切换回落 mock（7 项）
+//   test_cognition.js   M6 认知分级：端侧 vs 云升级接口统一 / 离线优先（7 项）
+//   test_sensor_flow.js M7 传感器通讯层：三端(小程序/PC/ESP32)模拟流程 + 契约防御（8 项）
+//   test_witness_store.js S1 见证链落档：封印链/篡改检测/bootstrap 重载/reset/markOutput 链尾重写（6 项）
+//   test_proc_model.js  M8 S-A proc 契约层：注册表/封套归一化/派生/生命周期/at 预约/双消费对拍（41 项）
+//   test_proc_daemon.js M8 S-B PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE（40 项）
+
+'use strict';
+
+const path = require('path');
+const { execFileSync } = require('child_process');
+
+const node = process.execPath;
+const suites = [
+  'test_schema.js',
+  'test_attribution.js',
+  'test_output.js',
+  'test_efficiency.js',
+  'test_web_glue.js',
+  'test_cloud.js',
+  'test_ble_source.js',
+  'test_cognition.js',
+  'test_sensor_flow.js',
+  'test_witness_store.js',
+  'test_proc_model.js',
+  'test_proc_daemon.js'
+];
+
+let totalPass = 0;
+let totalFail = 0;
+const failed = [];
+
+for (const s of suites) {
+  const file = path.join(__dirname, s);
+  let out = '';
+  let code = 0;
+  try {
+    out = execFileSync(node, [file], { encoding: 'utf8' });
+  } catch (e) {
+    out = (e.stdout || '') + (e.stderr || '');
+    code = e.status || 1;
+  }
+  const m = out.match(/# pass (\d+) \/ (\d+)/);
+  const p = m ? parseInt(m[1], 10) : 0;
+  const n = m ? parseInt(m[2], 10) : 0;
+  totalPass += p;
+  totalFail += n - p;
+  console.log(`== ${s}: ${p}/${n} ${code === 0 ? 'ok' : 'FAIL'}`);
+  if (code !== 0) {
+    failed.push(s);
+    console.log(out.split('\n').filter(l => l.startsWith('not ok')).map(l => '  ' + l).join('\n'));
+  }
+}
+
+console.log(`\n# 总计 pass ${totalPass} / ${totalPass + totalFail}`);
+if (failed.length > 0) {
+  console.log('# 失败套件: ' + failed.join(', '));
+  process.exit(1);
+}
+console.log('# 全绿');

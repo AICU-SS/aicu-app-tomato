@@ -1,0 +1,84 @@
+# aicu-app-tomato-html · 番茄灯 HTML 本地调试台
+
+> **想接入 AICU-SS？**
+> 1. 读协议：`aicu-ss/doc/bus-protocol.md`（三张表）
+> 2. 无硬件调试：`aicu-app-tomato/html`，`node web/serve.js`，选 mock 通道
+> 3. 有硬件烧录：`aicu-app-tomato/fw`，bin 文件 + 三张表
+> 4. 做新业务：写 `core/business-你的业务.js`，固件不改
+
+> 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + 12 个 Node 测试全绿**。
+> 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
+
+> 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
+> 固件现已重构为**通用物理事件服务器**——业务逻辑全部移到 HTML 侧，固件只认协议不认番茄钟。
+> 🔗 协议：`aicu-ss/specs/aicu_bus_protocol.h`（source 枚举 PIR/MIC/TOUCH/BUTTON/GPIO_N）
+> 🔗 分级编号：`shared/ISensor.h` 的 `kSourceTable[]`（S-PIR-D-01 / A-LED-W-01 / ...）
+> 🔗 mock-bus.js：协议级模拟器（不是假番茄钟，是**假固件**），带 `--offline` / `--inject N` / `--clock 60x` 调试开关
+> 🔗 公版 vs 专属：固件 shared/ 层跨平台共用，c6/ 层是 ESP32 C6 专属实现（可以蜕皮优化）
+> 🔗 自检：固件仓写完 3 条 grep 必须全绿 → `aicu-app-tomato/fw/doc/00-自检清单.md`
+
+**定位**：从「测专注的番茄钟」重构而来——手机/浏览器作为中间层承担本地认知、确定性执行与离线兜底，经蓝牙联动 C6 番茄灯（采集封印 / 归因 / 勿扰灯），对外只给 **A/B/C 粗档**，不给百分比 / 分值 / 排名。
+
+> 上游设计（主仓 `aicu-ss/doc/`）：《小程序全新构架改造计划-2026-10-20》《番茄灯归因前端与ESP32任务模型设计-2026-10-20》《新工作法-效率评价与ABC分档-2026-10-20》。
+> 与硬件产品仓 `aicu-app-tomato-fw`（本地归组 `aicu-app-tomato/fw`）独立版本 / 独立分支 / 独立发布；当前零网络请求、零 AICU-SS 标准代码引用。
+> 历史变更记录见 [CHANGELOG.md](CHANGELOG.md)；任务状态见 [TASKS.md](TASKS.md)。
+
+---
+
+## 🎯 三层截断（tomato 版）
+
+与 cane 产品线的**行为分层**（物理/判决/认知）不同，tomato-html 是**数据/业务/认知**的职责分层：
+
+| 层 | 职责 | core/ 模块 |
+|---|---|---|
+| 🔵 基础层 | 传感器数据契约 + 多源统一输入 | schema.js · sensor-source.js · ble-source.js · mock-source.js · esp32-habit.js |
+| 🟠 业务层 | 会话生命周期 + 确定性执行 + 见证封印 | session-model.js · session-runtime.js · proc-model.js · witness-store.js · attribution.js |
+| 🟣 认知层 | 效率 ABC 分档 + 认知分级 + 联网对比 | efficiency.js · output.js · cognition.js · cloud.js |
+
+## 📚 关联知识教案
+
+全部来自 `knowledge/I-项目专题/TM-TheTomatoLight4Wechat/`（6 份）：
+
+| 教案 | 对应 core | 层级 |
+|---|---|---|
+| TM-COG01 注意力残留与任务切换代价 | cognition.js | 🟣 |
+| TM-COG02 番茄工作法与超日节律 | session-model.js | 🟠 |
+| TM-MEAS01 效率指标的效度与古德哈特定律 | efficiency.js | 🟣 |
+| TM-SENSOR01 事件帧解码与离线缓存同步 | ble-source.js | 🔵 |
+| TM-STAT01 ABC 分档的统计口径 | efficiency.js | 🟣 |
+| TM-WIT01 本地优先与端侧见证链 | witness-store.js | 🟠 |
+
+---
+
+## 🚀 本地调试
+
+```bash
+# 1. 启动零依赖静态服务器（Node 原生 http）
+node web/serve.js [port]    # 默认 8080
+
+# 2. 浏览器打开 http://localhost:8080/
+
+# 3. 跑 12 个 Node 测试（179 项断言全绿）
+node tests/run_all.js
+
+# 4. 重新打包 core/ → web/core.bundle.js
+node web/build.js
+```
+
+---
+
+## 🗂️ 目录
+
+```
+tomato/html/
+├── core/           ← 🔵🟠🟣 三层中立内核（13 个 .js，零 wx.* 依赖）
+├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
+├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
+├── tests/          ← 12 个 Node 测试套件（179 项全绿）
+├── doc/            ← 三层截断索引（本文件 + knowledge 链接）
+├── _reference/     ← 历史设计文档（3 份）
+├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
+├── app.js          ← 保留（无 wx.* 引用）
+└── CHANGELOG.md / README.md / TASKS.md / LICENSE / .gitignore
+```

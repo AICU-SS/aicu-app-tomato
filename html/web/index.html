@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>番茄灯 · Web 测试台（M0–M8）</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="breathing-layer layer-1"></div>
+<div class="breathing-layer layer-2"></div>
+<div class="breathing-layer layer-3"></div>
+
+<main class="wrap">
+  <header>
+    <h1>🍅 番茄灯 · Web 测试台</h1>
+    <p class="sub">
+      驱动 <code>core/</code> 中立内核跑 M0–M6 全流程（与小程序同一份逻辑，不双轨）·
+      加速时钟让 25 分钟专注以秒计（云用 mock 对比池、硬件用占位回落 mock，均不触真云/真硬件）
+    </p>
+  </header>
+
+  <!-- 控制条 -->
+  <section class="card controls">
+    <button id="btn-start" class="primary">开始专注会话</button>
+    <button id="btn-touch">触摸打断（2s 冷却）</button>
+    <button id="btn-recover">标注已恢复</button>
+    <button id="btn-mock">开启模拟源（脚本）</button>
+    <button id="btn-reset" class="ghost">重置</button>
+    <label class="speed">加速
+      <select id="sel-speed">
+        <option value="1">1x</option>
+        <option value="60" selected>60x</option>
+        <option value="600">600x</option>
+      </select>
+    </label>
+    <span id="clock-view" class="clock-view"></span>
+  </section>
+
+  <div class="grid">
+    <!-- P0 专注 session -->
+    <section class="card">
+      <h2>P0 专注 session</h2>
+      <div class="timer" id="p0-timer">25:00</div>
+      <div class="status" id="p0-status">idle</div>
+      <div class="row">打断计数：<b id="p0-count">0</b></div>
+      <div class="row" id="p0-sources"></div>
+      <div class="hint">勿扰灯语义：focus=绿灯 / break=黄灯（预防，不产数据）</div>
+    </section>
+
+    <!-- P1 打断归因 -->
+    <section class="card">
+      <h2>P1 打断归因</h2>
+      <div id="p1-title" class="row dim">暂无会话</div>
+      <div id="p1-stats"></div>
+      <div id="p1-summary" class="row dim"></div>
+      <h3>时间线</h3>
+      <div id="p1-timeline"></div>
+    </section>
+
+    <!-- P2 产出关联 -->
+    <section class="card">
+      <h2>P2 产出关联（效率分子）</h2>
+      <div class="row dim" id="p2-target">目标：无</div>
+      <div class="input-row">
+        <input id="in-item" placeholder="新增待办，如「整理错题」">
+        <button id="btn-add-item">添加</button>
+      </div>
+      <div id="p2-items"></div>
+      <h3>知识点锚点</h3>
+      <div class="input-row">
+        <input id="in-subject" placeholder="学科" class="short">
+        <input id="in-topic" placeholder="知识点">
+        <button id="btn-add-anchor">关联</button>
+      </div>
+      <div id="p2-anchors"></div>
+      <div class="save-bar">
+        <span id="p2-done">已完成 0 / 0</span>
+        <button id="btn-save" class="primary">保存为本会话产出</button>
+      </div>
+      <div class="row dim" id="p2-saved"></div>
+    </section>
+
+    <!-- P3 效率面板 -->
+    <section class="card">
+      <h2>P3 效率面板（只给 A/B/C）</h2>
+      <div class="row dim" id="p3-band"></div>
+      <div id="p3-rows"></div>
+    </section>
+
+    <!-- P4 联网对比 / 双通道 / 认知（M4/M5/M6 Web 面板） -->
+    <section class="card">
+      <h2>P4 联网对比 / 双通道 / 认知</h2>
+      <p class="hint">云用 mock 对比池、硬件用占位回落 mock（均不触真云/真硬件）；真云池部署与蓝牙 bench 留作后续接线点</p>
+
+      <h3>认知分级（端侧 EDGE vs 云升级 CLOUD）</h3>
+      <div class="row">
+        <button id="btn-cog-edge" class="primary">端侧模式（离线）</button>
+        <button id="btn-cog-cloud">云升级模式</button>
+      </div>
+      <div id="p4-cog" class="row dim">先完成一次会话并在 P2 关联知识点，再裁定</div>
+
+      <h3>联网对比（对比池 mock）</h3>
+      <div class="row">
+        <button id="btn-cloud-submit">提交本会话 + 拉取对比</button>
+        <button id="btn-cloud-seed">注入匿名群体种子</button>
+        <button id="btn-cloud-reconcile">模拟联网对账</button>
+      </div>
+      <div id="p4-cloud" class="row dim">对比池为空——可先「注入种子」或「提交本会话」</div>
+
+      <h3>双通道切换（C6 蓝牙 · 硬件占位回落 mock）</h3>
+      <div class="row">
+        <button id="btn-ble-toggle">切换蓝牙通道</button>
+        <button id="btn-ble-adopt">用切换器接管事件源</button>
+      </div>
+      <div id="p4-ble" class="row dim">当前通道：mock（默认）</div>
+    </section>
+
+    <!-- P5 PC proc 进程面板（M8 S-C：连 PC 侧 daemon，无 daemon 回落本地 ESP32 习惯模拟） -->
+    <section class="card">
+      <h2>P5 PC proc 进程面板</h2>
+      <p class="hint">连 PC 侧 daemon（pc/proc-daemon.js）看每 proc 进程态（运行/事件数/封印态/os_pid）；未连则回落本地 ESP32 习惯模拟（硬件就绪替换源实现即可）。</p>
+      <div class="row">
+        <input id="in-daemon-url" placeholder="daemon 地址" class="short" value="http://127.0.0.1:7700">
+        <button id="btn-daemon-connect" class="primary">连接 daemon</button>
+        <button id="btn-daemon-disconnect" class="ghost">断开</button>
+        <span id="p5-conn" class="dim">未连接 · 本地模拟模式</span>
+      </div>
+      <div id="p5-procs" class="row dim">尚未连接 daemon（连上后显示每 proc 进程态）</div>
+      <h3>本地 ESP32 习惯模拟（无 daemon 回落）</h3>
+      <div class="row">
+        <button id="btn-esp32-start">启动 ESP32 模拟传感器</button>
+        <button id="btn-esp32-stop" class="ghost">停止</button>
+        <button id="btn-esp32-manual">手动注入(模拟触摸/按钮)</button>
+        <button id="btn-esp32-focus">记一次专注开始</button>
+      </div>
+      <div id="p5-habits" class="row dim">尚无习惯记录——点「启动 ESP32 模拟传感器」或「手动注入」</div>
+    </section>
+  </div>
+
+  <footer>
+    <span class="dim">三层测试：① node 逻辑单测 176/176（13 套） · ② 本 Web 测试台（P0–P5） · ③ 微信开发者工具导入真机渲染 / 蓝牙 bench</span>
+  </footer>
+</main>
+
+<script src="core.bundle.js"></script>
+<script src="daemon-client.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

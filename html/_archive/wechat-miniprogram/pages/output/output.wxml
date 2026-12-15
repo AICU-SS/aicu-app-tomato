@@ -1,0 +1,50 @@
+<!--pages/output/output.wxml — P2 产出关联（效率分子：用户打勾）-->
+<view class="container">
+  <view class="breathing-layer layer-1"></view>
+  <view class="breathing-layer layer-2"></view>
+  <view class="breathing-layer layer-3"></view>
+
+  <view class="panel">
+    <view class="panel-title">✅ 产出关联</view>
+    <view class="panel-sub">打勾即产出（效率的分子）· 目标：{{targetTitle || '无（请先完成一次专注）'}}</view>
+
+    <!-- todolist 输入 -->
+    <view class="input-row">
+      <input class="input" placeholder="新增待办，如「整理错题」"
+             value="{{newItemText}}" bindinput="onItemInput" confirm-type="done" />
+      <view class="add-btn" bindtap="addItemAction">添加</view>
+    </view>
+
+    <!-- todolist 列表 -->
+    <view class="card todo-item" wx:for="{{items}}" wx:key="id">
+      <view class="checkbox {{item.done ? 'checked' : ''}}"
+            data-id="{{item.id}}" bindtap="toggleItemAction">
+        <text wx:if="{{item.done}}">✓</text>
+      </view>
+      <text class="todo-text {{item.done ? 'done' : ''}}">{{item.text}}</text>
+      <view class="del" data-id="{{item.id}}" bindtap="removeItemAction">×</view>
+    </view>
+    <view class="empty" wx:if="{{items.length === 0}}">暂无待办——上一步的专注session要关联哪些完成项？</view>
+
+    <!-- 知识点锚点 -->
+    <view class="section-title">知识点锚点（ABC 按锚点独立展示）</view>
+    <view class="input-row">
+      <input class="input subject" placeholder="学科，如 数学"
+             value="{{newSubject}}" bindinput="onSubjectInput" />
+      <input class="input" placeholder="知识点，如 一元二次方程求根"
+             value="{{newTopic}}" bindinput="onTopicInput" confirm-type="done" />
+      <view class="add-btn" bindtap="addKnowledgeAction">关联</view>
+    </view>
+    <view class="card anchor-item" wx:for="{{knowledge}}" wx:key="text">
+      <text class="anchor-text">📌 {{item.text}}</text>
+      <view class="del" data-text="{{item.text}}" bindtap="removeKnowledgeAction">×</view>
+    </view>
+
+    <!-- 保存 -->
+    <view class="save-bar">
+      <text class="done-count">已完成 {{doneCount}} / {{items.length}}</text>
+      <view class="save-btn" bindtap="saveOutput">保存为本会话产出</view>
+    </view>
+    <view class="saved-text" wx:if="{{savedText}}">{{savedText}}</view>
+  </view>
+</view>
