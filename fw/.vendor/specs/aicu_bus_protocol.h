@@ -1,16 +1,25 @@
+<<<<<<< HEAD
 // aicu_bus_protocol.h — AICU-SS 通用物理事件总线协议（2026-12-15）
+=======
+// aicu_bus_protocol.h — AICU-SS 通用物理事件总线协议（2026-12-14）
+>>>>>>> origin/master
 //
 // 定位：固件（ESP32 / RP2040 / ...）与业务层（HTML / 小程序 / PC）之间的"开发合同"。
 // 约束：固件只认本协议，不认业务；业务层换一个，固件一行不改。
 //
 // 🔴 CONTROL（主仓 specs/，改 = 走修宪流程）
 // 📚 配套文档：aicu-ss/doc/bus-protocol.md
+<<<<<<< HEAD
 // 📚 扩展说明：aicu-ss/knowledge/F-愿景与方法论/F27-渠道维度解耦.md
 // 🔗 HTML 侧参考实现：tomato-html/core/mock-source.js（协议级模拟器）
 // 🔗 固件侧参考实现：aicu-app-tomato-fw（ESP32-S3）
 //
 // ⚠️ 本文件是 vendor 抄本，主仓母版在 aicu-ss/specs/aicu_bus_protocol.h
 //    同步工具：aicu-ss/scripts/vendor_impl.ps1
+=======
+// 🔗 HTML 侧参考实现：tomato-html/core/mock-source.js（协议级模拟器）
+// 🔗 固件侧参考实现：aicu-app-tomato-fw（ESP32-S3）
+>>>>>>> origin/master
 
 #ifndef AICU_BUS_PROTOCOL_H
 #define AICU_BUS_PROTOCOL_H
@@ -54,6 +63,7 @@ typedef enum {
     EVT_SENSOR_READING = 0x13   // 原始读数（可选）
 } aicu_evt_t;
 
+<<<<<<< HEAD
 // source 枚举 — 按渠道维度分区，新增渠道 = 扩枚举值，不改变量名/不改事件结构
 //
 // 分区约定（高位区分渠道类型）：
@@ -86,6 +96,15 @@ typedef enum {
     SRC_BLE_PROXY   = 0x21,  // 手机 App BLE 代理转发（如 Apple Health 体温、GPS 海拔）
     SRC_CLOUD_PUSH  = 0x22,  // 云端对账服务下发（如昨日均值气温、3 天预报）
     SRC_CALIBRATION = 0x23   // 校准事件（低权重、非实时）
+=======
+// 传感器 source 枚举（固件侧扩展不破坏事件结构）
+typedef enum {
+    SRC_TOUCH  = 0x01,
+    SRC_MIC    = 0x02,
+    SRC_PIR    = 0x03,
+    SRC_BUTTON = 0x04,
+    SRC_GPIO_N = 0x10  // 可扩展的通用 GPIO 输入
+>>>>>>> origin/master
 } aicu_source_t;
 
 // 事件结构体（通用格式，不绑定业务）
@@ -108,10 +127,14 @@ typedef struct {
 // 2. HTML 只读 device_ts — 不允许用本地时间覆盖
 // 3. 断网时固件独立运行 — NVS 封印事件，不丢
 // 4. sealed_count 对账 — sealed_count 不一致时触发 reconcile.js
+<<<<<<< HEAD
 // 5. 新增渠道只扩 source 枚举 — 不改 aicu_evt_record_t 结构；硬件渠道加 0x10-0x1F、
 //    通信渠道加 0x20-0x2F；同一物理量可来自不同渠道，app 不做 source switch-case
 // 6. CMD_SET_THRESHOLD 只对硬件渠道有意义 — 通信渠道（WiFi API / Cloud Push）阈值由
 //    判决层（RCIntegrator / wd_physic）内部加权，不走总线 SET_THRESHOLD
+=======
+// 5. 新增传感器只扩 source 枚举 — 不改 aicu_evt_record_t 结构
+>>>>>>> origin/master
 
 #ifdef __cplusplus
 }

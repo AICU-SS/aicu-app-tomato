@@ -134,7 +134,11 @@ static const SourceTable kSourceTable[] = {
     { "S-PIR-D-01",       SRC_PIR,                SensorClass::DIGITAL_GPIO, PowerLevel::LOW },
     { "S-TOUCH-C-01",     SRC_TOUCH,              SensorClass::CAPACITIVE,   PowerLevel::LOW },
     { "S-MIC-A-01",       SRC_MIC,                SensorClass::ANALOG_ADC,   PowerLevel::MEDIUM },
+<<<<<<< HEAD
     { "S-DHT-D-01",       SRC_DHT,                SensorClass::ONE_WIRE,     PowerLevel::LOW },
+=======
+    { "S-DHT-D-01",       SRC_GPIO_N,             SensorClass::ONE_WIRE,     PowerLevel::LOW },
+>>>>>>> origin/master
     { "S-ADC-A-01",       SRC_GPIO_N,             SensorClass::ANALOG_ADC,   PowerLevel::MEDIUM },
     { "S-BTN-D-01",       SRC_BUTTON,             SensorClass::DIGITAL_GPIO, PowerLevel::NANOWATT },
     // 执行器（source_id 为 0——执行器不上报 DISTURBANCE）
