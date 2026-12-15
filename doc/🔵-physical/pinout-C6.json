@@ -20,35 +20,27 @@
     "absent_on_module": [14]
   },
   "level_mapping": {
-    "L0_buzzer": [19],
-    "L0_button": [9],
-    "L0_ws2812": [8],
-    "L1_dht": [7],
+    "L0_button": [0],
+    "L0_ws2812": [1],
+    "L0_buzzer": [3],
+    "L1_dht": [10],
     "L1_pir": [11],
-    "L2_spi_bus": {"mosi": 11, "sck": 10, "miso": 12},
-    "L2_cs": [13, 14, 15],
-    "L3_i2c_bus": {"sda": 18, "scl": 17},
-    "L3_i2s_bus": {"bclk": 10, "ws": 11, "dout": 12},
+    "L2_spi_bus": {"sck": 6, "mosi": 7, "miso": 2},
+    "L2_cs": [19, 20, 21],
+    "L3_i2c_bus": {"sda": 22, "scl": 23},
+    "L3_i2s_bus": {"bclk": 6, "ws": 7, "dout": 18},
     "L4_uart_bus": {"tx": 16, "rx": 17},
     "L5_reserved": []
   },
   "violations_expected": {
     "fail": [
-      "L2-1 Strapping 冲突: L0_button ∩ strapping = {9}",
-      "L2-1 Strapping 冲突: L0_ws2812 ∩ strapping = {8}",
-      "L2-1 Strapping 冲突: L2_cs ∩ strapping = {15}",
-      "L2-4 Level 重叠: L1_pir ∩ L2_spi_bus = {11}",
-      "L2-4 Level 重叠: L1_pir ∩ L3_i2s_bus = {11}",
-      "L2-4 Level 重叠: L2_spi_bus ∩ L3_i2s_bus = {10, 11, 12}",
-      "L2-4 Level 重叠: L3_i2c_bus ∩ L4_uart_bus = {17}"
+      "L2-4 Level 重叠: L2_spi_bus ∩ L3_i2s_bus = {6, 7}"
     ],
     "warn": [
-      "L2-3 USB/JTAG 冲突: L1_dht ∩ (usb∪jtag) = {7} (可回收，WARN)",
-      "L2-3 USB/JTAG 冲突: L2_spi_bus ∩ (usb∪jtag) = {12} (可回收，WARN)",
-      "L2-3 USB/JTAG 冲突: L2_cs ∩ (usb∪jtag) = {13} (可回收，WARN)",
-      "L2-3 USB/JTAG 冲突: L3_i2s_bus ∩ (usb∪jtag) = {12} (可回收，WARN)"
+      "L2-3 USB/JTAG 冲突: L2_spi_bus ∩ (usb∪jtag) = {6, 7} (可回收，WARN)",
+      "L2-3 USB/JTAG 冲突: L3_i2s_bus ∩ (usb∪jtag) = {6, 7} (可回收，WARN)"
     ],
-    "reason": "本次仅把 chip.reserved 换成 datasheet 口径（strapping 4/5/8/9/15、flash 24-30、usb 12/13、jtag 4/5/6/7），level_mapping 一字未改，因此旧表掩盖/误报的冲突全部显形：{19}、{18} 两条假冲突消失；真冲突保留 {9}、{8}，并新抓出 L2_cs 落在 strapping GPIO15。这批冲突在下一步重排中清除。"
+    "reason": "仅剩 3 条债务，性质明确：(1) SPI 的 SCK/MOSI 与 I²S 的 BCLK/WS 共用 GPIO6/7 —— 这两条总线在本项目里从不同时工作（时间片切换），属设计意图而非疏漏；(2) GPIO6/7 同时是引脚 JTAG（MTCK/MTDO），但开发板走 USB-JTAG（GPIO12/13）调试，引脚 JTAG 不使用，可回收。要清零只有两条路：砍掉 I²S 三根，或接受 GPIO16/17（调试串口）被外设占用。"
   },
-  "notes": "口径依据：ESP32-C6 技术规格书 v1.5 表 2-1/§3.3；ESP32-C6-WROOM-1 技术规格书 v1.4 表 3-1（GPIO10/11 有引出，GPIO14 不存在）；DevKitC-1 用户指南排针表（23 根 GPIO，GPIO8 焊板载 RGB LED）。知识库依据：aicu-ss/knowledge E11 §1/§2、E12 §2、E14。"
+  "notes": "rev B 满配分配（2026-12-15）。约束：strapping 4/5/8/9/15 全避开；USB 12/13 全避开；flash 24-30 全避开；GPIO14 模组不存在不使用；GPIO8 留给开发板板载 RGB LED（未占用）；GPIO9 留给板上 BOOT 键（未占用）；GPIO0/1/3/10/11 为 LP GPIO，其中 0/1/2/3/10/11 可作 ADC/唤醒候选；SPI 数据脚 6/7/2 为原生 FSPICLK/FSPID/FSPIQ（不走 GPIO 矩阵，无附加延迟）。口径依据：ESP32-C6 技术规格书 v1.5 表 2-1/§3.3；ESP32-C6-WROOM-1 技术规格书 v1.4 表 3-1；DevKitC-1 用户指南排针表；知识库 aicu-ss/knowledge E11 §5/§6、E12 §2、E14。"
 }

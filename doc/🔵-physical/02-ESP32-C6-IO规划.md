@@ -6,19 +6,23 @@
 
 ## 0. ESP32-C6 物理事实（先看这个再谈规划）
 
+> ⚠️ **2026-12-15 勘误**：本节及 §4 的 strapping / flash / USB / JTAG 编号原先写的是 **ESP32 经典家族 / C3 口径**，已按 `ESP32-C6 技术规格书 v1.5` 表 2-1 / §3.3 与 `ESP32-C6-WROOM-1 技术规格书 v1.4` 表 3-1 更正。逐条依据见 `aicu-ss/knowledge/E-案例与实测数据/E14-ESP32-C6引脚事实勘误.md`。
+
 | 维度 | 值 | 规划含义 |
 |---|---|---|
 | **封装** | QFN40 官方开发板（我们用这个，不是 QFN32） | QFN32 只有 22 GPIO，QFN40 有 30 |
 | **总 GPIO** | 30（QFN40） | — |
-| **strapping 管脚** | 5 个（GPIO 2/8/9/18/19） | 上电时决定启动模式/USB/JTAG，**不能硬拉** |
-| **封装外 flash** | 6 个（GPIO 29/30/31/32/33/34） | 连内部 flash，**不能用** |
-| **USB** | 2 个（GPIO 25/26：D-/D+） | 开发板用了，**不能用** |
-| **JTAG** | 3 个（GPIO 20/21/22） | 调试用，**平时可用**但要注意 |
-| **实际可用 GPIO** | **≈ 19 个** | 30 - 5 strapping - 6 flash - 2 USB + JTAG 回收 = ~19 |
+| **strapping 管脚** | 5 个（**GPIO 4/5/8/9/15**） | 8/9 = 启动模式，4/5 = SDIO 采样/驱动沿，15 = JTAG 信号源，**上电电平不许被外部强拉** |
+| **封装外 flash** | 6 根，落在 **GPIO 24–30 区间**（具体哪 6 根官方未明示） | 连内部 flash，**不能用** |
+| **USB-JTAG** | 2 个（**GPIO 12 = D−、GPIO 13 = D+**） | 开发板走这个口调试/下载，占了就丢通道 |
+| **引脚 JTAG** | MTMS/MTDI/MTCK/MTDO = **GPIO 4/5/6/7**（4/5 与 strapping 重叠） | 不接 JTAG 探针时可回收 |
+| **模组上没有的脚** | **GPIO14**（WROOM-1 pin 22 = NC） | 不要为 14 留位置 |
+| **排针实际引出** | **23 根**：0–13、15、16、17、18–23 | 扣 5 strapping 与 2 USB 后，**真正能自由用 16 根** |
+| **开发板既有占用** | GPIO8 = 板载 RGB LED，GPIO9 = BOOT 键 | 自建功能别抢这两根 |
 | **可用外设控制器** | 2×UART、1×通用 SPI、1×I²C、1×I²S、1×MCPWM、1×ADC、1×RMT | 每个控制器**固定几根 GPIO**，复用时需多路复用器 |
 | **单核** | Xtensa LX7 160MHz | 不能像 S3 那样钉核，快系统只有时间片隔离 |
 
-> 来源：Espressif ESP32-C6 Datasheet v1.5 §3.3 GPIO 端口 + §6 外设功能映射
+> 来源：Espressif ESP32-C6 Datasheet v1.5 表 2-1 / §3.3；ESP32-C6-WROOM-1 Datasheet v1.4 表 3-1；ESP32-C6-DevKitC-1 用户指南排针表
 
 ---
 
@@ -26,12 +30,12 @@
 
 ESP32-C6 的每个外设控制器**都有默认 GPIO 分配**，也可以通过 GPIO Matrix 重映射。但重映射有硬约束：
 
-| 外设 | 控制器数 | 默认 GPIO | 重映射范围 | 最大并发外设数 |
+| 外设 | 控制器数 | 默认 GPIO（C6 真实口径） | 重映射范围 | 最大并发外设数 |
 |---|---|---|---|---|
-| UART | 2 | TX=17 RX=16（UART0）、TX=5 RX=4（UART1） | 任意 GPIO | **2** |
-| 通用 SPI | 1 | MOSI=11 SCK=10 | 任意 GPIO | **1 SPI 总线**（但可以**多片选**） |
-| I²C | 1 | SDA=18 SCL=17 | 任意 GPIO | **1 I²C 总线**（可以多设备，靠地址区分） |
-| I²S | 1 | BCLK=10 WS=11 DOUT=12 | 任意 GPIO | **1** |
+| UART | 2 | **UART0：TX=GPIO16、RX=GPIO17**（=模组 TXD0/RXD0，即调试串口）；UART1 无默认脚 | 任意 GPIO（走交换矩阵） | **2** |
+| 通用 SPI | 1 | **FSPI：CLK=GPIO6、D(MOSI)=GPIO7、Q(MISO)=GPIO2**；HD=4、WP=5、CS0–CS5=16/17/18/19/20/21 | 任意 GPIO（走交换矩阵） | **1 SPI 总线**（但可以**多片选**） |
+| I²C | 1 | **无固定默认脚**（只有 LP_I²C 在 GPIO6/7），通常走矩阵任选两根 | 任意 GPIO | **1 I²C 总线**（可以多设备，靠地址区分） |
+| I²S | 1 | **无固定默认脚**，BCLK/WS/DOUT 全部走矩阵 | 任意 GPIO | **1** |
 | ADC | 12 通道 | GPIO 0/1/2/3/4/5/6/7/8/9/10/11 | 固定 GPIO | **同时最多 1 个**（ADC 是逐通道扫描）|
 | MCPWM | 1 单元 3 定时器 | GPIO 8/9/10/11 | 任意 GPIO | 3 路 PWM |
 | RMT | 1 | GPIO 8/9/10/11 | 任意 GPIO | WS2812B 专用 |
@@ -144,15 +148,23 @@ watchdog 的 ESP32-C6 只做 **BLE Central 订阅 MAX30102 + WiFi GET Open-Meteo
 
 ## 4. strapping 管脚的坑（不能踩）
 
-| GPIO | 功能 | 硬约束 |
+| GPIO | strapping 位 | 硬约束 |
 |---|---|---|
-| 2 | SPI boot | 上电时**必须 HIGH**（上拉 10kΩ），否则进 SPI bootloader |
-| 8 | JTAG | 上电时 HIGH → 启用 JTAG |
-| 9 | 启动模式 | HIGH = Flash 启动；LOW = Download 模式 |
-| 18 | USB | HIGH 时启用 USB |
-| 19 | ROM messages | HIGH 时启用 ROM printf |
+| 4 (MTMS) | SDIO 采样/驱动沿 | 与 5 组合决定 SDIO 时序；不跑 SDIO 时风险低，但要记录 |
+| 5 (MTDI) | SDIO 采样/驱动沿 | 同上 |
+| 8 | 启动模式位 + ROM 打印 | 上电**不得被拉低**（与 9 会组成 0/0 无效组合）；开发板上此脚焊了板载 RGB LED |
+| 9 | 启动模式位 | 默认上拉（=1）；**按住上电 = 进下载模式**（开发板上就是 BOOT 键） |
+| 15 | **JTAG 信号源选择**（USB-JTAG ↔ 引脚 JTAG） | 上电电平决定调试口走向；保守做法：上电期间不许被外部强拉 |
 
-**坑**：开发板上 strapping 管脚已经有上拉电阻，通常不会踩。但如果自己焊 PCB，**不能在 GPIO 2 上接按钮到 GND**——按一下就进下载模式，固件刷不上。
+**启动模式组合**
+
+| 模式 | GPIO8 | GPIO9 |
+|---|---|---|
+| SPI Boot（默认） | 任意 | 1 |
+| Download Boot | 1 | 0 |
+| 无效组合（禁止） | 0 | 0 |
+
+**坑**：开发板上 strapping 管脚已经有上拉电阻，通常不会踩。但自建按钮/灯带时，**别把按钮接在 GPIO9 或把 CS 接在 GPIO15 上**——前者按住上电就进下载模式、固件不跑，后者让上电电平变成不确定量。（GPIO2 在 C6 上是普通脚，接按钮完全安全；旧版这句话是错的。）
 
 ---
 

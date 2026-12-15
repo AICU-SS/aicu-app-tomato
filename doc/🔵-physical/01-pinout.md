@@ -42,6 +42,18 @@
 | — | 预留 I²C（SDA/SCL）| D-OLED-I-01 | — | I²C | LOW | IN/OUT |
 | — | 预留 SPI（MOSI/SCK/CS）| D-EPD-S-01 | — | SPI | LOW | IN/OUT |
 
+### ⚠️ rev A 的已知冲突（2026-12-15 校验器实跑判出，未改线）
+
+| GPIO | rev A 用途 | 冲突性质 |
+|---|---|---|
+| 8 | WS2812B 灯带 | **strapping**（启动模式位），且开发板此脚上焊了**板载 RGB LED** |
+| 9 | 按键（INPUT_PULLUP） | **strapping**（启动模式位）＝开发板 BOOT 键：按住上电进下载模式 |
+| 13 | 电源按键 / 预留 | **USB_D+**：占用即丢 USB-JTAG 调试/下载通道 |
+| 7 | DHT11 | 引脚 JTAG（MTDO），可回收，仅调试期冲突 |
+
+本表是**已落地固件（v2.0.0）的真实接线**，不改——改线必须同步改 `c6/config.h`。
+**规划中的 rev B**（避开全部 strapping / USB / flash）落在 `pinout-C6.json`，可用 `check_l2.py` 校验；rev B 落地时再按上面"版本管理纪律"加新节。
+
 ### 与 v1.0.1 的 diff
 
 | 变更 | v1.0.1 | v2.0.0 | 原因 |
