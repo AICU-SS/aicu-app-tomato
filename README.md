@@ -18,10 +18,10 @@
 
 | 原仓 | 原远端 | 并入位置 | 历史 |
 |---|---|---|---|
-| aicu-app-tomato-fw | `gitee.com/aicu-ss/aicu-app-tomato-fw` | `fw/` | **Gitee 远端已删除**（2026-12-16），历史仅存本机备份 |
+| aicu-app-tomato-fw | `gitee.com/aicu-ss/aicu-app-tomato-fw` | `fw/` | **已改名为 `aicu-app-tomato`**（2026-12-16），旧名保留为重定向别名 |
 | aicu-app-tomato-wechat | `gitee.com/aicu-ss/aicu-app-tomato-wechat` | `html/` | 远端保留但**不再使用**，不挂本地 |
 
-**远端纪律**：本仓本地**不配置任何旧仓 remote**，唯一远端是 `gitee.com/aicu-ss/aicu-app-tomato`。旧的 `-fw` / `-wechat` 一律不再挂、不再推、不再从它们 clone。
+**远端纪律**：本仓的唯一远端是 `gitee.com/aicu-ss/aicu-app-tomato`，不配置任何旧仓 remote。旧的 `-fw` / `-wechat` 一律不再挂、不再推、不再从它们 clone。**远端接管做法**：新结构 root-commit force push 覆盖旧 master，旧 master 先存为 `legacy/fw-html-history-2026-12-16` 分支留档。
 
 两处历史遗留问题在此一并记录：
 
@@ -29,7 +29,7 @@
 2. **`wechat/` 是空目录**：git 不跟踪空目录，它不会进入版本库，只是文件系统残留。小程序侧真正动工时再决定是复用它还是另起。
 
 **代价**：合并采用"重开初始提交"而非 subtree（CONSTRAINTS §一.1 禁 subtree/submodule），逐行历史不连续。旧仓 `.git` 已完整备份至
-`AICU-SS/_archive/merged-repos-2026-12-15/`。远端 `-fw` 仓已于 2026-12-16 删除，本机备份是该历史**唯一的完整副本**。
+`AICU-SS/_archive/merged-repos-2026-12-15/`。远端旧 master 另存为 `legacy/fw-html-history-2026-12-16` 分支。
 
 ## 3. 常用入口
 
