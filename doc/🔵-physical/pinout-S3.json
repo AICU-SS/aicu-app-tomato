@@ -1,0 +1,39 @@
+{
+  "chip": {
+    "name": "ESP32-S3-WROOM-1-N8R2",
+    "total_gpio": 48,
+    "available_gpio": 35,
+    "controllers": {
+      "uart": 3,
+      "spi": 3,
+      "i2c": 2,
+      "i2s": 2,
+      "mcpwm": 2
+    },
+    "reserved": {
+      "strapping": [0, 3, 45, 46],
+      "flash": [30, 31, 32, 33],
+      "usb": [19, 20],
+      "jtag": [21, 22, 39]
+    }
+  },
+  "level_mapping": {
+    "L0_buzzer": [4],
+    "L0_button": [5],
+    "L0_ws2812": [6],
+    "L1_dht": [7],
+    "L1_pir": [8],
+    "L2_spi_bus": {"mosi": 11, "sck": 12, "miso": 13},
+    "L2_cs": [14, 15, 16],
+    "L3_i2c_bus": {"sda": 9, "scl": 10},
+    "L3_i2s_bus": {"bclk": 24, "ws": 25, "dout": 26},
+    "L4_uart_bus": {"tx": 17, "rx": 18},
+    "L5_reserved": [47, 48]
+  },
+  "violations_expected": {
+    "fail": [],
+    "warn": [],
+    "reason": "纯占位 pinout — S3 datasheet 需确认后修正 strapping/flash。当前设计零 strapping/flash/level 重叠，理想状态。"
+  },
+  "notes": "占位 S3 pinout — 验证跨芯片重跑(E12 §2.2)。实际 strapping/flash 需 S3 datasheet v2.x 确认。"
+}

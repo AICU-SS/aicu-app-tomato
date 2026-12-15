@@ -1,0 +1,47 @@
+{
+  "chip": {
+    "name": "ESP32-C6-QFN40",
+    "total_gpio": 30,
+    "available_gpio": 19,
+    "controllers": {
+      "uart": 2,
+      "spi": 1,
+      "i2c": 1,
+      "i2s": 1,
+      "mcpwm": 1
+    },
+    "reserved": {
+      "strapping": [2, 8, 9, 18, 19],
+      "flash": [29, 30, 31, 32, 33, 34],
+      "usb": [25, 26],
+      "jtag": [20, 21, 22]
+    }
+  },
+  "level_mapping": {
+    "L0_buzzer": [19],
+    "L0_button": [9],
+    "L0_ws2812": [8],
+    "L1_dht": [7],
+    "L1_pir": [11],
+    "L2_spi_bus": {"mosi": 11, "sck": 10, "miso": 12},
+    "L2_cs": [13, 14, 15],
+    "L3_i2c_bus": {"sda": 18, "scl": 17},
+    "L3_i2s_bus": {"bclk": 10, "ws": 11, "dout": 12},
+    "L4_uart_bus": {"tx": 16, "rx": 17},
+    "L5_reserved": []
+  },
+  "violations_expected": {
+    "fail": [
+      "L2-1 Strapping 冲突: L0_buzzer ∩ strapping = {19}",
+      "L2-1 Strapping 冲突: L0_button ∩ strapping = {9}",
+      "L2-1 Strapping 冲突: L0_ws2812 ∩ strapping = {8}",
+      "L2-1 Strapping 冲突: L3_i2c_bus ∩ strapping = {18}",
+      "L2-4 Level 重叠: L1_pir ∩ L2_spi_bus = {11}",
+      "L2-4 Level 重叠: L1_pir ∩ L3_i2s_bus = {11}",
+      "L2-4 Level 重叠: L2_spi_bus ∩ L3_i2s_bus = {10, 11, 12}",
+      "L2-4 Level 重叠: L3_i2c_bus ∩ L4_uart_bus = {17}"
+    ],
+    "reason": "开发板已有上拉电阻保护 strapping(8/9/18/19)，不会硬拉低。L2_spi 和 L3_i2s 复用引脚 = 时间片切换，L4_uart rx 和 L3_i2c scl 复用 = 不并发。这些是 tomato 实际满配预算(E11 §6)，非理想但能工作。"
+  },
+  "notes": "tomato 实际 pinout — 对应 doc/🔵-physical/01-pinout.md + E11 §6 已满配预算表。理想设计应避开 strapping，但开发板硬件已定型。"
+}
