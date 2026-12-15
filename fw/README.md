@@ -347,18 +347,18 @@ mingw32-make syntax-check # shared/ 跨平台语法
 
 | 模块 | 本仓状态 | 落点 / 说明 |
 |---|---|---|
-| `impl/crypto/sha256` | ✅ **已接入** | 原 `sim/stub_sha256.h` 是走 mbedtls 签名的独立实现，已改写为薄适配头转调 vendored `sha256.h`；算法本体移出本仓，`test_api` 45 PASS（含 KAT 12 向量）|
+| `impl/crypto/sha256` | ✅ **已接入** | 原 `sim/stub_sha256.h` 是走 mbedtls 签名的独立实现，已改写为薄适配头转调 vendored `sha256.h`；算法本体移出本仓，`test_api` 47 PASS（含 KAT 12 向量）|
 | `impl/seal`（链式哈希内核）| ⏸ **挂起，勿动** | 见下 |
-| `impl/bus`（hex / cmd_token / evt_to_json）| ⏸ 未接入 | 接入时注意 `_parseCmd` 的 `strstr("ARM")` 缺陷必须先改成精确 token 全等 |
+| `impl/bus`（hex / cmd_token / evt_to_json）| ⏸ 未接入 | `_parseCmd` 的 `strstr("ARM")` 缺陷已于 2026-12-15 修（改为 token 边界全等），接入时可直接用 `aicu_bus_cmd_token` 替换手写解析 |
 | `impl/transport` | 不适用 | 本仓走 HTTP+JSON，没有字节流层 |
 
-**seal 为什么挂起**——三条独立理由，不是"没装工具链"（那可以装）：
+**seal 为什么挂起**——三条独立理由，不是"没装工具链"（那可以装）。其中第 3 条已于 2026-12-15 加固，剩前两条仍是闸：
 
 1. **crypto 后端**：本仓用 mbedtls（`mbedtls_sha256_*`）。切到自含 SHA-256 同时要改 crypto 后端接线，含 sim 侧的 `USE_STUB_SHA256` / `stub_sha256.h` 路径；
 2. **历史断代**：NVS 里可能已有按旧算法算的 seal 记录。换内核 = 换字节流 → 那条链判死，值不可重算；
-3. **编译器敏感**：现实现把 `offsetof(aicu_evt_record_t, hash)` 之前的结构体裸切片送进哈希，含 padding，哈希值随编译器/ABI 变。切完必须**真机对账**，模拟器全绿不算。
+3. ~~**编译器敏感**~~：**已加固（2026-12-15）**。`EventSeal::_computeHash` 现在先 `memset` 一份 `norm` 再逐字段赋值，把 `@12–@15` 那 4 字节 padding 强制为 0，并加 `static_assert(sizeof==64)` / `static_assert(offsetof(hash)==25)` 守布局。改动前后用同一组 3 条事件做 A/B，摘要 **IDENTICAL**，`test_api` 45→47 PASS。残留风险转为"布局变更必须走迁移"这一条静态守卫。
 
-**前置条件**：先写离线 A/B 脚本，证明两个 SHA-256 实现（mbedtls vs 母版自含）在完整 KAT + 记录形输入上摘要一致，再动本仓。
+**前置条件**：先写离线 A/B 脚本，证明两个 SHA-256 实现（mbedtls vs 母版自含）在完整 KAT + 记录形输入上摘要一致，再动本仓。注意本机无 mbedtls，该脚本须在装了 mbedtls 的环境（或 ESP-IDF 容器）里跑。
 
 **同步命令**（在 `aicu-ss` 下）：`.\scripts\vendor_impl.ps1 -Command verify`，期望 `VERIFY OK`。抄本来源记在 `fw/.vendor/impl.lock`。
 

@@ -130,6 +130,19 @@ static void test_handlers() {
     HttpEventsApi::handlePostCmd(&seal, &cfg, arm, strlen(arm), buf, sizeof(buf));
     CHECK(cfg.isArmed(), "ARM 生效");
 
+    // REGRESSION（2026-12-15）：字符串形式的指令必须精确匹配。
+    // "DISARM" 含子串 "ARM"，旧实现把 strstr(body,"ARM") 排在 "DISARM" 之前，
+    // 于是停用被解析成启用——物理反射该关反而开。
+    // 注意：数字形式 {"cmd":4} 走 "cmd":4 分支，测不出这个缺陷，必须用字符串形式。
+    const char* disarm_str = "{\"cmd\":\"DISARM\"}";
+    cfg.arm();
+    HttpEventsApi::handlePostCmd(&seal, &cfg, disarm_str, strlen(disarm_str), buf, sizeof(buf));
+    CHECK(!cfg.isArmed(), "REGRESSION: 字符串 DISARM 解析为 DISARM，绝不落到 ARM");
+
+    const char* arm_str = "{\"cmd\":\"ARM\"}";
+    HttpEventsApi::handlePostCmd(&seal, &cfg, arm_str, strlen(arm_str), buf, sizeof(buf));
+    CHECK(cfg.isArmed(), "字符串 ARM 解析为 ARM");
+
     // POST PING + 错误路径
     const char* ping = "{\"cmd\":5}";
     n = HttpEventsApi::handlePostCmd(&seal, &cfg, ping, strlen(ping), buf, sizeof(buf));

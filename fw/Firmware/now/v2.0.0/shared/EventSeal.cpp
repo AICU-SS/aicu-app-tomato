@@ -10,6 +10,8 @@
 #include <mbedtls/sha256.h> // 真机/有 mbedtls 的系统
 #endif
 #include <cstdio>
+#include <cstddef>
+#include <cstring>
 
 namespace AICU {
 
@@ -45,12 +47,36 @@ void EventSeal::begin() {
                   (unsigned long)_totalSealed, SEAL_RING_SIZE, FLUSH_INTERVAL_MS, FLUSH_BATCH_SIZE);
 }
 
+// 布局守卫：这两个数变了，历史 NVS 里已落盘的哈希链就断代了。
+// 真要改，必须同时写旧格式迁移层，并把下面 _computeHash 的字段清单同步更新。
+static_assert(sizeof(aicu_evt_record_t) == 64,
+              "aicu_evt_record_t 尺寸变了：请同步 _computeHash 的 padding 规范化与字段清单，并评估哈希断代");
+static_assert(offsetof(aicu_evt_record_t, hash) == 25,
+              "offsetof(hash) 变了：既有封印链不可重算，必须显式迁移");
+
 void EventSeal::_computeHash(const aicu_evt_record_t& evt, uint8_t out_hash[32]) {
+    // padding 规范化（2026-12-15）。
+    // 下面这段切片以 offsetof(aicu_evt_record_t, hash) 为界，会把编译器为
+    // device_ts 的 8 字节对齐插在 @12–@15 的 4 字节 padding 一并送进哈希。
+    // 实测（knowledge/H-架构与组织/H17 §5.1）：零初始化对象的 padding 恒为 0，
+    // 但从未零初始化的栈对象会带入残留值，且同源码在 -O0 / -O2 下摘要不同——
+    // 这类缺陷"本地测试全绿 + 实机对账失败"，只能靠类型层保证。
+    // 因此这里显式复制一份并逐字段赋值：不能整体 memcpy，那会把脏 padding 一起搬过来。
+    // 对既有的全部 `aicu_evt_record_t x = {}` 调用方，本改动摘要逐字节不变。
+    aicu_evt_record_t norm;
+    memset(&norm, 0, sizeof norm);
+    norm.event     = evt.event;
+    norm.source    = evt.source;
+    norm.intensity = evt.intensity;
+    norm.device_ts = evt.device_ts;
+    norm.sealed    = evt.sealed;
+    // norm.hash[32] 落在切片之外，保持全零即可
+
     mbedtls_sha256_context ctx;
     mbedtls_sha256_init(&ctx);
     mbedtls_sha256_starts(&ctx, 0);
     mbedtls_sha256_update(&ctx, _lastHash, 32);
-    mbedtls_sha256_update(&ctx, reinterpret_cast<const uint8_t*>(&evt),
+    mbedtls_sha256_update(&ctx, reinterpret_cast<const uint8_t*>(&norm),
                           offsetof(aicu_evt_record_t, hash));
     mbedtls_sha256_finish(&ctx, out_hash);
     mbedtls_sha256_free(&ctx);

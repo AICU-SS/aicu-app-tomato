@@ -19,15 +19,50 @@ int HttpEventsApi::_serializeEvent(const aicu_evt_record_t& evt, char* out, size
         evt.sealed ? "true" : "false", hash_hex);
 }
 
+// 精确 token 匹配：命中位置的前后不得紧邻标识符字符。
+// 没有这一步，"DISARM" 会同时命中 "ARM"、"ALARM" 会命中 "ARM"，
+// 而 "cmd":12 会命中 "cmd":1 —— 停用被解析成启用这类事故都出在这里。
+static bool _hasToken(const char* hay, const char* tok) {
+    const size_t tl = strlen(tok);
+    const char* p = hay;
+    while ((p = strstr(p, tok)) != nullptr) {
+        const char before = (p == hay) ? '\0' : p[-1];
+        const char after  = p[tl];
+        const bool okb = !((before >= 'a' && before <= 'z') || (before >= 'A' && before <= 'Z') ||
+                           (before >= '0' && before <= '9') || before == '_');
+        const bool oka = !((after  >= 'a' && after  <= 'z') || (after  >= 'A' && after  <= 'Z') ||
+                           (after  >= '0' && after  <= '9') || after  == '_');
+        if (okb && oka) return true;
+        p += tl;
+    }
+    return false;
+}
+
 bool HttpEventsApi::_parseCmd(const char* body, size_t body_len, aicu_cmd_t& cmd) {
     if (body_len < 2) return false;
-    // 简化字符串匹配（避免 JSON 库开销）
+    // 简化字符串匹配（避免 JSON 库开销），但匹配必须无子串歧义：
+    //   1) 数字形式最精确，优先解析（"cmd":N 与 0x0N）
+    //   2) 字符串名从长到短，且一律走 _hasToken 做 token 边界检查
+    // 历史缺陷（2026-12-15 修）：旧版裸用 strstr 且把 "ARM" 排在 "DISARM" 之前，
+    // "DISARM" 含子串 "ARM"，于是停用被解析成启用——物理反射该关反而开。
+    // 数字形式 {"cmd":4} 不经过 ARM 分支，所以既有测试测不出，回归用例改用字符串形式。
+    // 回归：sim/tests/test_api.cpp「REGRESSION: 字符串 DISARM 解析为 DISARM，绝不落到 ARM」。
     const char* b = body;
-    if (strstr(b, "SET_MODE") || strstr(b, "\"cmd\":1") || strstr(b, "0x01"))  { cmd = CMD_SET_MODE; return true; }
-    if (strstr(b, "SET_THRESHOLD") || strstr(b, "\"cmd\":2") || strstr(b, "0x02")) { cmd = CMD_SET_THRESHOLD; return true; }
-    if (strstr(b, "ARM")    || strstr(b, "\"cmd\":3") || strstr(b, "0x03"))  { cmd = CMD_ARM;    return true; }
-    if (strstr(b, "DISARM") || strstr(b, "\"cmd\":4") || strstr(b, "0x04"))  { cmd = CMD_DISARM; return true; }
-    if (strstr(b, "PING")   || strstr(b, "\"cmd\":5") || strstr(b, "0x05"))  { cmd = CMD_PING;   return true; }
+
+    // 1) 数字形式（首选，无歧义）
+    if (_hasToken(b, "\"cmd\":1") || _hasToken(b, "0x01")) { cmd = CMD_SET_MODE;      return true; }
+    if (_hasToken(b, "\"cmd\":2") || _hasToken(b, "0x02")) { cmd = CMD_SET_THRESHOLD; return true; }
+    if (_hasToken(b, "\"cmd\":3") || _hasToken(b, "0x03")) { cmd = CMD_ARM;           return true; }
+    if (_hasToken(b, "\"cmd\":4") || _hasToken(b, "0x04")) { cmd = CMD_DISARM;        return true; }
+    if (_hasToken(b, "\"cmd\":5") || _hasToken(b, "0x05")) { cmd = CMD_PING;          return true; }
+
+    // 2) 字符串名（长名先匹配；靠 _hasToken 保证 "ARM" 不会吃掉 "DISARM"）
+    if (_hasToken(b, "SET_THRESHOLD")) { cmd = CMD_SET_THRESHOLD; return true; }
+    if (_hasToken(b, "SET_MODE"))      { cmd = CMD_SET_MODE;      return true; }
+    if (_hasToken(b, "DISARM"))        { cmd = CMD_DISARM;        return true; }
+    if (_hasToken(b, "ARM"))           { cmd = CMD_ARM;           return true; }
+    if (_hasToken(b, "PING"))          { cmd = CMD_PING;          return true; }
+
     return false;
 }
 
