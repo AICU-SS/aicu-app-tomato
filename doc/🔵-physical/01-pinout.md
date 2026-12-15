@@ -1,3 +1,11 @@
+🔵 CONTROL · 物理层：改此文件 = 必须同步改 fw
+
+| 本文件章节 | 对应 fw 文件 | 改动需同步 |
+|---|---|---|
+| GPIO 引脚分配 | Firmware/now/v2.0.0/c6/config.h + c6/*.cpp | ✅ |
+
+---
+
 # 硬件引脚分配与分级编号查表
 
 > **固件版本**：v2.0.0 · **硬件等级**：Level 1 (ESP32-C6 单核) · **文档版本**：v2.0.0  
@@ -185,7 +193,7 @@ grep -rn "Preferences\|Arduino\|WebServer\|esp32\|SdFat\|Wire.h\|SPI.h" Firmware
 grep -rn "config.h" Firmware/now/v2.0.0/shared/
 ```
 
-> 完整自检说明 → `docs/00-自检清单.md`（编号 00 = 入口文件）
+> 完整自检说明 → `04-自检清单规约.md`（编号 00 = 入口文件）
 
 ---
 

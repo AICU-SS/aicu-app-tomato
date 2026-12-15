@@ -16,7 +16,7 @@
 > 🔗 分级编号：`shared/ISensor.h` 的 `kSourceTable[]`（S-PIR-D-01 / A-LED-W-01 / ...）
 > 🔗 mock-bus.js：协议级模拟器（不是假番茄钟，是**假固件**），带 `--offline` / `--inject N` / `--clock 60x` 调试开关
 > 🔗 公版 vs 专属：固件 shared/ 层跨平台共用，c6/ 层是 ESP32 C6 专属实现（可以蜕皮优化）
-> 🔗 自检：固件仓写完 3 条 grep 必须全绿 → `aicu-app-tomato/fw/doc/00-自检清单.md`
+> 🔗 自检：固件仓写完 3 条 grep 必须全绿 → `../doc/🟠-decision/04-自检清单规约.md`（tomato 根目录 doc/ 三层截断）
 
 **定位**：从「测专注的番茄钟」重构而来——手机/浏览器作为中间层承担本地认知、确定性执行与离线兜底，经蓝牙联动 C6 番茄灯（采集封印 / 归因 / 勿扰灯），对外只给 **A/B/C 粗档**，不给百分比 / 分值 / 排名。
 
@@ -76,9 +76,9 @@ tomato/html/
 ├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
 ├── tests/          ← 12 个 Node 测试套件（179 项全绿）
-├── doc/            ← 三层截断索引（本文件 + knowledge 链接）
-├── _reference/     ← 历史设计文档（3 份）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）
 └── CHANGELOG.md / README.md / TASKS.md / LICENSE / .gitignore
+
+> 历史说明：原 `doc/` 和 `_reference/` 目录已于 2026-12-15 统一归档到 tomato 根目录 `doc/` 三层截断 + 外部归档 `_archive/tomato-history/`。
 ```

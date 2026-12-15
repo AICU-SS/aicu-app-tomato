@@ -127,7 +127,7 @@ Firmware/
 
 > ⚠️ **sim/ 也是平台实现**——运行在 x86 PC 上，不是 shared/ 层的一部分。
 > 与 cane-fw 对齐：`aicu-app-cane/fw/sim/port_mem.h` + `dock_sim.h`，模拟器都在 fw/sim/ 层级。
-> 详细方案 → `doc/sim-c-plan.md`
+> 详细方案 → `../doc/🟠-decision/03-sim测试规约.md`（tomato 根目录 doc/ 三层截断，sim 架构计划 + 测试报告 + 测试任务三合一）
 
 ---
 
@@ -135,7 +135,7 @@ Firmware/
 
 > **EN:** PC simulator reaches **45/45 assertions + 6/6 scenarios**. Runtime coverage ~85% of shared/;
 > remaining ~15% needs real hardware (ESP32 timer precision, NVS partition, WiFi blocking, GPIO edges).
-> Full report → `doc/sim-test-report.md`.
+> Full report → `../doc/🟠-decision/03-sim测试规约.md`（tomato 根目录 doc/ 三层截断，sim 架构计划 + 测试报告 + 测试任务三合一）。
 
 **结论先行**：`make test-api` = **45/45**，6 场景 = **6/6**，编译零警告。
 实际运行覆盖已从初测 ~50-60% 提升到 **~85%**——缺口已补齐，非设计目标空话。
@@ -198,7 +198,7 @@ mingw32-make syntax-check # shared/ 跨平台语法
 | 在 `shared/EventSeal.h` 里 `#include <Preferences.h>` | `EventSeal(IEventStorage* storage)` 依赖抽象接口 |
 | 在 `shared/DeviceClock.cpp` 里 `return millis();` | 平台实现 `.cpp` 里调 Arduino，`.h` 里跨平台接口 |
 | 把 NVS key 常量写死在 shared 层 | NVS key / 分区表在 c6/config.h 里 |
-| **拍脑袋定目录结构**（比如模拟器放 app 层） | **先查 doc/ 和相邻仓 README**（`ls fw/sim/` 看看 cane 有没有） |
+| **拍脑袋定目录结构**（比如模拟器放 app 层） | **先查 tomato 根目录 doc/ 和相邻仓 README**（`ls aicu-app-cane/fw/sim/` 看看 cane 有没有） |
 
 > **约束来源**：`CONSTRAINTS.md §三 · 固件仓的跨平台抽象纪律`
 
@@ -212,7 +212,7 @@ mingw32-make syntax-check # shared/ 跨平台语法
 **四条顺序，任何写代码/改结构之前先过一遍**：
 
 ```
-1. ls fw/doc/          → 有没有已有方案或设计文档（比如 sim-c-plan.md）
+1. ls ../doc/          → 有没有已有方案或设计文档（tomato 根目录 doc/ 三层截断）
 2. grep -rn "sim\|emulator\|mock" aicu-app-*/fw/  → 相邻仓有没有现成实现可以对齐
 3. cat CONSTRAINTS.md  → 有没有跨仓硬约束（§三 固件抽象、§7.6 纪律优先级）
 4. 最后才是读 README  → 确认本仓具体约定
