@@ -329,7 +329,7 @@ mingw32-make syntax-check # shared/ 跨平台语法
 | 将来文件 | 卡在哪 | knowledge/ |
 |---|---|---|
 | `shared/ThresholdManager.cpp` | PIR 触发阈值怎么定？专注期间为什么禁用？ | `C03-阈值动态与适应` + `D02-滞回系统稳定性` |
-| `shared/EventSeal.cpp` | DISTURBANCE 事件怎么封印？hash 链式锚点怎么写？ | `TM-04-硬件能力三级模型.md` §2.1 表格 |
+| `shared/EventSeal.cpp` | DISTURBANCE 事件怎么封印？hash 链式锚点怎么写？ | `H17-链式哈希封印的RAM与NVS双层设计` + `TM-04-硬件能力三级模型.md` §2.1 |
 
 **业务层 → HTML 侧！（不在固件里了）**
 
@@ -338,6 +338,29 @@ mingw32-make syntax-check # shared/ 跨平台语法
 | `html/core/business-tomato.js` | 番茄钟 25 分钟 → 固件发什么指令？ | `bus-protocol.md` 下行指令表 |
 | `html/core/reconcile.js` | 断网封印事件 → 怎么拉回时间线？ | `bus-protocol.md` 对账接口 |
 | `html/core/mock-bus.js` | 无硬件时 mock 怎么模拟固件？ | `bus-protocol.md` 路径 B + `--offline / --inject / --clock` |
+
+---
+
+## 🔗 与主仓公共实现 `impl/` 的关系
+
+主仓 `aicu-ss/impl/` 是**母版**，本仓只拿**抄本**，禁 `#include` / symlink / submodule。
+
+| 模块 | 本仓状态 | 落点 / 说明 |
+|---|---|---|
+| `impl/crypto/sha256` | ✅ **已接入** | 原 `sim/stub_sha256.h` 是走 mbedtls 签名的独立实现，已改写为薄适配头转调 vendored `sha256.h`；算法本体移出本仓，`test_api` 45 PASS（含 KAT 12 向量）|
+| `impl/seal`（链式哈希内核）| ⏸ **挂起，勿动** | 见下 |
+| `impl/bus`（hex / cmd_token / evt_to_json）| ⏸ 未接入 | 接入时注意 `_parseCmd` 的 `strstr("ARM")` 缺陷必须先改成精确 token 全等 |
+| `impl/transport` | 不适用 | 本仓走 HTTP+JSON，没有字节流层 |
+
+**seal 为什么挂起**——三条独立理由，不是"没装工具链"（那可以装）：
+
+1. **crypto 后端**：本仓用 mbedtls（`mbedtls_sha256_*`）。切到自含 SHA-256 同时要改 crypto 后端接线，含 sim 侧的 `USE_STUB_SHA256` / `stub_sha256.h` 路径；
+2. **历史断代**：NVS 里可能已有按旧算法算的 seal 记录。换内核 = 换字节流 → 那条链判死，值不可重算；
+3. **编译器敏感**：现实现把 `offsetof(aicu_evt_record_t, hash)` 之前的结构体裸切片送进哈希，含 padding，哈希值随编译器/ABI 变。切完必须**真机对账**，模拟器全绿不算。
+
+**前置条件**：先写离线 A/B 脚本，证明两个 SHA-256 实现（mbedtls vs 母版自含）在完整 KAT + 记录形输入上摘要一致，再动本仓。
+
+**同步命令**（在 `aicu-ss` 下）：`.\scripts\vendor_impl.ps1 -Command verify`，期望 `VERIFY OK`。抄本来源记在 `fw/.vendor/impl.lock`。
 
 ---
 
