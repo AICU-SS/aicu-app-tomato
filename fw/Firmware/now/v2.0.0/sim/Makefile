@@ -5,10 +5,15 @@ CXX      ?= g++
 CC       ?= gcc
 CXXFLAGS ?= -std=c++14 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-unused-variable
 # shared/ 已改成 #include <aicu_bus_protocol.h>，用 -I 指向 specs 目录
-# 🐛 sim: 从 sim/ 到容器根 AICU-SS 是 6 层（sim→v2.0.0→now→Firmware→fw→aicu-app-tomato→AICU-SS）
-SPECS_DIR := ../../../../../../aicu-ss/specs
-# stub SHA256（模拟器无 mbedtls 时用）
-CXXFLAGS += -DUSE_STUB_SHA256
+# 🐛 sim: 协议头走 vendored 抄本（fw/.vendor/specs/），母版在主仓 specs/，
+#    由 aicu-ss/scripts/vendor_impl.ps1 同步 + 校验。CI 里不再依赖主仓路径。
+#    SPECS_DIR 用 ?= 便于本地临时指向主仓 specs/ 做联调。
+SPECS_DIR ?= ../../../../.vendor/specs
+# SHA256 走本仓 vendored 抄本（sim/sha256.c）时置 1；置 0 则退回系统 mbedtls
+USE_STUB_SHA256 ?= 1
+ifeq ($(USE_STUB_SHA256),1)
+    CXXFLAGS += -DUSE_STUB_SHA256
+endif
 INCLUDES  = -I ../shared -I $(SPECS_DIR) -I .
 LDFLAGS   =
 # SHA256：EventSeal 依赖 mbedtls 或系统内置
@@ -47,7 +52,10 @@ BIN  = aicu-sim
 # ==========================================
 UNAME_S := $(shell uname -s 2>/dev/null || echo Windows)
 ifeq ($(UNAME_S), Linux)
-    LDFLAGS += -lpthread -lmbedcrypto
+    LDFLAGS += -lpthread
+    ifneq ($(USE_STUB_SHA256),1)
+        LDFLAGS += -lmbedcrypto
+    endif
 endif
 ifeq ($(UNAME_S), Darwin)
     # macOS: pthread 内置，mbedtls 可用 brew install mbedtls
