@@ -18,8 +18,10 @@
 
 | 原仓 | 原远端 | 并入位置 | 历史 |
 |---|---|---|---|
-| aicu-app-tomato-fw | `gitee.com/aicu-ss/aicu-app-tomato-fw` | `fw/` | 旧仓保留只读档案 |
-| aicu-app-tomato-wechat | `gitee.com/aicu-ss/aicu-app-tomato-wechat` | `html/` | 同上 |
+| aicu-app-tomato-fw | `gitee.com/aicu-ss/aicu-app-tomato-fw` | `fw/` | **Gitee 远端已删除**（2026-12-16），历史仅存本机备份 |
+| aicu-app-tomato-wechat | `gitee.com/aicu-ss/aicu-app-tomato-wechat` | `html/` | 远端保留但**不再使用**，不挂本地 |
+
+**远端纪律**：本仓本地**不配置任何旧仓 remote**，唯一远端是 `gitee.com/aicu-ss/aicu-app-tomato`。旧的 `-fw` / `-wechat` 一律不再挂、不再推、不再从它们 clone。
 
 两处历史遗留问题在此一并记录：
 
@@ -27,7 +29,7 @@
 2. **`wechat/` 是空目录**：git 不跟踪空目录，它不会进入版本库，只是文件系统残留。小程序侧真正动工时再决定是复用它还是另起。
 
 **代价**：合并采用"重开初始提交"而非 subtree（CONSTRAINTS §一.1 禁 subtree/submodule），逐行历史不连续。旧仓 `.git` 已完整备份至
-`AICU-SS/_archive/merged-repos-2026-12-15/`。
+`AICU-SS/_archive/merged-repos-2026-12-15/`。远端 `-fw` 仓已于 2026-12-16 删除，本机备份是该历史**唯一的完整副本**。
 
 ## 3. 常用入口
 
@@ -47,3 +49,16 @@ node web/serve.js  # 选 mock 通道
 - `specs/`（主仓）只读：`aicu_bus_protocol.h` 等契约头文件，本仓只消费不改。
 - `impl/`（主仓）是公共实现母版：`fw/Firmware/now/v2.0.0/sim/sha256.c/h` 是它的抄本，由 `vendor_impl.ps1` 同步。
 - `sim/stub_sha256.h` 保留为 **mbedtls 签名适配层**（转调 vendored `sha256.h`），算法不再在本仓存第二份；真机走 ESP32 自带 mbedtls。
+- `sim/Makefile` 的 `SPECS_DIR` 默认指向本仓 `fw/.vendor/specs/`（协议头抄本），母版在主仓 `specs/`，由 `vendor_impl.ps1` 同步与校验；CI 因此不依赖主仓路径。
+
+---
+
+## 5. 许可
+
+本仓采用 **Apache License 2.0**，与主仓 `aicu-ss` 同一许可、同一署名，全文见 [`LICENSE`](LICENSE)。
+
+```
+Copyright (c) 2026 悦和美物（YinHarmonoy，chider）
+```
+
+改本仓文件即视为按 Apache 2.0 第 5 条向本项目提交贡献。
