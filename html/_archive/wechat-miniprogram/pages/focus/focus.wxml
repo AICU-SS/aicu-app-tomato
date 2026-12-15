@@ -1,0 +1,26 @@
+<!--pages/focus/focus.wxml-->
+<view
+  class="focus-container {{currentState === 'focus' ? 'focus-bg' : 'break-bg'}}"
+  bindtouchstart="handleTouch"
+>
+  <view class="breathing-layer layer-1"></view>
+  <view class="breathing-layer layer-2"></view>
+  <view class="breathing-layer layer-3"></view>
+  
+  <!-- 倒计时显示 -->
+  <view class="timer-overlay">
+    <view class="timer-display">{{timerText}}</view>
+    <view class="status-text">{{statusText}}</view>
+  </view>
+  
+  <!-- 干扰计数（M0：含来源分布，P0 实时归因粗粒度） -->
+  <view class="disturb-count" wx:if="{{currentState === 'focus'}}">干扰: {{disturbCount}}次</view>
+  <view class="disturb-sources" wx:if="{{currentState === 'focus' && sourceBreakdown.length > 0}}">
+    <view class="disturb-source-item" wx:for="{{sourceBreakdown}}" wx:key="source">
+      {{item.label}} {{item.count}}
+    </view>
+  </view>
+  
+  <!-- 干扰警告覆盖层 -->
+  <view class="alert-overlay {{showAlert ? 'active' : ''}}"></view>
+</view>

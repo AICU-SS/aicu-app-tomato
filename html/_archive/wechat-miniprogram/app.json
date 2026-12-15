@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/focus/focus",
+    "pages/attribution/attribution",
+    "pages/output/output",
+    "pages/efficiency/efficiency"
+  ],
+  "window": {
+    "backgroundTextStyle": "light",
+    "navigationBarBackgroundColor": "#0a0e14",
+    "navigationBarTitleText": "🍅 番茄钟",
+    "navigationBarTextStyle": "white"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

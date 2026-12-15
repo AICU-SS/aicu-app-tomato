@@ -1,0 +1,213 @@
+# TASKS — 任务交互文档（TheTomatoLight4Wechat 小程序仓）
+
+> 用途：本仓任务与交互状态的**唯一管理入口**。任何会话/协作者（含 AI）开工前先读本文件；状态变化必须回写本文件。
+> 立档：2026-10-20（M0–M3 实现轮）。上游依据：容器根 `../AGENTS.md` / `../CONSTRAINTS.md`；
+> 主仓 `aicu-ss/doc/D61-小程序全新构架改造计划.md`（改造计划，本仓实现依据）。
+
+## 0. 进行中（并行互斥登记区）
+
+> **开工前必读** —— 组织级约束见 `../CONSTRAINTS.md` §4.3。本组织是「单人开发者 + 多个 AI 助手」模式。
+>
+> - **开工前**：在下方登记一行（AI 标识 · 日期 · 目标文件清单 · 一句话目标）
+> - **收工后**：把条目移到 §6 完成记录，清空本区
+> - **撞车**（相同文件）：**停手，报告用户请求仲裁，不得抢改**
+
+登记格式：`- [进行中] <AI 标识/会话> · <YYYY-MM-DD> · <目标文件清单> · <一句话目标>`
+
+**当前条目**：
+
+- （历史）扩展 Web 测试台回归（P4/P5 面板 DOM 回归）——web_glue 4→6，已推送 `d9e0a89`；S1 已推送 `2ffc7fc`；M4~M6/M7 均已推送。P4 小程序页 / 真云池部署 / 硬件蓝牙 bench 留作后续接线点。（该轮基线 95/95；现行基线 136/136 见 §2）
+> 注：看门狗仓（A1/A2/A3）用户明确"等通知再做"，本会话不碰；M5 硬件侧（thetomatolight 固件蓝牙）本地无该仓且需硬件 bench，真蓝牙读取留契约占位。
+
+（此前：硬伤 A + 覆盖缺口修复已收工并推送 `e175f11`，见 §6 末尾（续3）记录。）
+
+> ⚠️ 提交纪律：禁 `git add -A` / `git add .`；只显式列本人文件；提交前 `git status --short` 逐个确认（§4.5）。
+> ⚠️ 提交 / 推送须用户明确授权（本仓历史上由作者直接提交，AI 不擅自 push）。
+
+## 1. 本仓定位（一句话）
+
+番茄灯配套**微信小程序**（应用域④）：手机 = 云边端四角色中的**中间层**——本地认知 + 确定性执行 + 离线兜底，必要才升级云；对外只给 A/B/C 粗档，不给百分比 / 分值 / 排名。
+
+## 2. 当前状态
+
+| 项 | 状态 | 证据 |
+|---|---|---|
+| 构架改造 | ✅ **M0–M3 已完成**（2026-10-20） | `core/` 七模块 + P1/P2/P3 三页 + 测试 49/49 全绿 |
+| 测试基线 | **179/179**（node 零依赖，12 套，`node tests/run_all.js`） | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
+| Web 测试台 | ✅ **已建（2026-10-20）** | `web/`：`build.js`（core→UMD bundle + Node smoke）、`serve.js`（零依赖静态服务器）、`index.html/app.js/style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关）；bundle 由 core/ 生成——与小程序同一份逻辑，不双轨 |
+| P0 focus 页 | ✅ 已重构为 core 适配器（行为回归 10/10 不变） | `pages/focus/focus.js`；T1–T10 全绿 |
+| 中立内核 | ✅ `core/` 零 `wx.*` 调用（静态检查 S8） | 契约中立：小程序 / 未来 Web 归因前端 / 测试三方同 schema |
+| ABC 分档 | ✅ 本地暂定带（avg_breaks_per_round：A≤1.0 < B≤3.0 < C） | `core/efficiency.js`；M4 云校准经同一 `assess(stats, band)` 接口替换 |
+| 数据通路 | MVP 软件模拟 + 内存直连（不落档） | 设计文档 §9；S1 起换见证链落档（届时只换 runtime 持久化实现） |
+| M4/M5/M6 | 🔶 M4/M5 契约层+骨架已落地（见 §3）；M6 已完成 | M4 依赖云对比池（已抽象契约，P4 展示层待做）；M5 依赖 C6 蓝牙链路（软件骨架已落地，硬件 bench 待做） |
+
+## 3. 任务清单
+
+| # | 任务 | 负责 | 状态 | 验收标准 |
+|---|---|---|---|---|
+| M0 | **骨架**：沿用番茄钟状态机，接口中立化，抽出 session / break / output_mark schema | WorkBuddy | ✅ **已完成（2026-10-20）** | `core/schema.js` 定稿三 schema；`core/session-model.js` 纯逻辑（时间注入）；focus 页适配器化且 T1–T10 回归全绿；`core/` 无 `wx.*` |
+| M1 | **本地归因**：软件模拟事件源（同 schema）驱动 P0 / P1 | WorkBuddy | ✅ **已完成（2026-10-20）** | `core/mock-source.js` 脚本 + 随机双模式（LCG 确定性）；`core/attribution.js` 来源×次数×时刻 / 恢复 / 同源复发 / 时间线；P1 页上线；端到端测试 A5 绿 |
+| M2 | **产出关联**：P2 打勾 todolist / 知识点（效率分子） | WorkBuddy | ✅ **已完成（2026-10-20）** | `core/output.js` 锚点格式/去重/往返；P2 页保存落 live 或最近归档；markOutput 三目标测试绿 |
+| M3 | **本地 ABC**：P3 本地算 A/B/C + 薄弱点 + 休息提醒 | WorkBuddy | ✅ **已完成（2026-10-20）** | `core/efficiency.js` 锚点聚合 + `assess(stats, band)` 云兼容接口；分档边界 E2 绿；P3 页只给 A/B/C（E6 断言无百分比/排名措辞） |
+| M4 | **联网对比**：P4 云对比池（同知识点 + 同学段匿名），断网缓存 + 联网对账 | WorkBuddy | 🔶 进行中（契约层 + Web P4 面板已落地） | 阻塞解除法（文档 §8.3 模拟云）：`core/cloud.js` 对比池契约 + 离线 mock 群 + 断网缓存 + 联网对账；`band` 来自 fetchCompare 替换 `DEFAULT_LOCAL_BAND`（云校准）。Web P4 面板已接入（mock 对比池）；真云池部署留接线点（契约不变）；小程序 P4 页按用户指示暂不做 |
+| M5 | **接 C6**：蓝牙接硬件，C6 IO→proc 真实传感，双通道切换 | WorkBuddy | 🔶 进行中（软件骨架 + Web 双通道面板已落地） | 阻塞解除法（文档 §8.3 模拟云）：`core/ble-source.js` 把真蓝牙读取抽象为 decode 契约 + reader 占位，双通道切换（mock/ble 互斥，ble 不可用回落 mock）；Web P4 面板已接入切换器演示。真蓝牙链路（thetomatolight 固件）留契约占位（本地无该仓、需硬件 bench）。mock-source 仍作演示/自检工具 |
+| M6 | **认知分级落地**：本地端侧小模型 vs 云升级接口统一（云兼容） | WorkBuddy | ✅ **已完成（2026-10-20）** | `core/cognition.js` 统一 `verdict(session)` 接口：EDGE（端侧/离线默认，本地 ABC 暂定带）vs CLOUD（M4 对比池校准带替换本地带，同 assess 签名）；无云/无基准时回落本地带（离线模拟云，认知不中断）。零 wx.* / 零网络调用 |
+| M7 | **传感器通讯层**：统一 SensorSource 契约 + 三端(小程序/PC/ESP32)模拟流程跑通 | WorkBuddy | ✅ **已完成（2026-10-20）** | `core/sensor-source.js`（统一契约 + createManualSource 手动注入源，零 wx./零网络）+ `core/esp32-habit.js`（createEsp32HabitSource 原生 IO 模拟占位 + createEsp32HabitRecorder 仅本地习惯记录裁剪流水线，不接 P1 归因/P3 效率/P4 云对比）；Web 测试台新增 P5 ESP32 习惯记录(模拟)面板。对齐设计 doc §4 双输入通道 + §7 ESP32 任务模型 + §8.1 四角色 |
+| S1 | **见证链本地落档**：归因事件先封印(append-only + 链式哈希) → 本地落档 → 前端只读；断网本我连续、联网对账 | WorkBuddy | 🔶 **代码完成（2026-10-20，待提交授权）** | `core/witness-store.js`（存储后端注入 + seal/all/verify/reset + 链式 FNV-1a 哈希篡改检测；明确标注为本地防篡改链，不宣称防伪造/防劫持）+ `core/session-runtime.js`（attachStorage bootstrap 重载 + finish 封印 + markOutput 链尾重写；reset 清工作态保留历史、clearHistory 清链）；`web/app.js` 注入 localStorage 后端；`tests/test_witness_store.js`（6/6）。页面/schema 不动。对齐设计 doc §9 |
+| M8 | **PC 侧 proc 进程**：`pc/proc-daemon.js`（常驻 daemon + transport 可插拔 serial/wifi/ble/mock-replay）+ 每 proc 一个 child_process + 每 proc 独立封印 + 本地 WS/SSE；web P5 升级「PC proc 进程面板」 | WorkBuddy | 🔶 **S-A+S-B+S-C+S-D(软件半) 完成（2026-10-21 时点 191/191；2026-12-14 归档后现行 179/179）；S-D 硬件 bench 阻塞** | 依据主仓 `doc/D60-番茄灯PC侧proc进程与双proc架构.md`（用户拍板：路线 1 逻辑双读 / child_process / 本仓 `pc/` / 术语 PID→proc）。**S-A 已交付**：`core/proc-model.js`（PROC_REGISTRY v1 五 proc 冻结注册表 + 封套 {proc_id,seq,source,t,duration_s,recover_s,ts_device,trust} + `normalizeProcEvent` 白名单防御含防串台 + `wrapEvent` 派生 + `createProc` 生命周期 start/stop/at 预约/自动编号 + `createAtScheduler`）；`core/esp32-habit.js` 封套化（产出即封套，recorder 落 proc_id，兼容旧 schema）；`tests/test_proc_model.js` 41/41（含双消费同源对拍 F 组）；bundle 14 模块 + smoke-proc。**S-B 已交付**：`pc/proc-daemon.js`（transport 可插拔 mock-replay 默认零硬件 + serial/wifi/ble 经注入 reader 接入；每 proc 一个 child_process 由 `pc/proc-worker.js` 真实承载，崩溃指数退避重启、os_pid 落日志；每 proc 独立见证链封印 + 主进程 verifier 同源对拍；本地 SSE 只读推送零外部依赖，含 `/status` 返回每 proc 进程态 + `/events` 推送封印条目）+ `tests/test_proc_daemon.js` 53/53。**S-C 已交付**：`web/daemon-client.js`（零依赖浏览器客户端：轮询 `/status` + 订阅 `/events`，注入缺失时退回空客户端 → 自动回落本地模拟）+ `web/app.js` P5 升级「PC proc 进程面板」（连 daemon 显每 proc 运行态/事件数/封印态/os_pid；无 daemon 回落本地 ESP32 习惯模拟其旧 P5 能力）+ `tests/test_web_glue.js` 扩 W7/W8。**S-D 软件半已交付**：`pc/proc-daemon.js` 增 `createStreamTransport`（NDJSON 字节流解码，串口/WiFi/BLE 同一套线协议——逐行 JSON.parse + `normalizeProcEvent` 坏帧丢弃 + 分片重组 + reader 抛错退避重试；缺 reader 抛错）；主仓设计文档 §6.4 固化**线协议契约 + 固件发流参考**（thetomatolight 固件须实现 `emitEnvelope` 按 `JSON.stringify(env)+"\n"` 发流，PC 只读此通道）；test_proc_daemon group J（J1 分片重组/J2 分片双封印/J3 多封套+坏帧丢弃/J4 全 ok/J5 EOF 不完整帧丢弃/J6 reader 抛错退避重试/J7 逐字节喂入重组/J8 缺 reader 抛错）。**S-D 硬件 bench 阻塞（组织约束）**：`thetomatolight` 固件仓本地无副本（云端 `/workspace/` 浅克隆）+ 无硬件，按约束不在此仓改固件；待硬件到手 + 固件按 §6.4 落地后跑 bench 清单（延迟/丢包重连/双封印对拍一致率/trust 章行为）。铁律：PC 只读不写传感线（§8.5）；先封印后上总线（S1）；proc 注册表改表=契约升版禁静默编辑。术语：逻辑 proc=`proc_xxx`，OS 进程号显式 `os_pid` |
+
+## 4. 交互协议
+
+1. **状态唯一来源**：本文件。状态变化必须回写并提交，不得只在对话里说。
+2. **验证回报**：任何「跑通/通过」必须附命令与输出摘要（本仓：`node tests/run_all.js` → 49/49）。
+3. **回灌纪律**：新增 `.js` / 页面 / 测试须同提交更新本文件与 README。
+4. **提交纪律**：禁止 `git add -A` / `git add .` / `git commit -a`；只显式列自己文件；提交前 `git status --short` 逐个确认。
+5. **提交规范**：commit message 用中文、`类型: 描述`（feat/fix/docs/chore）。
+6. **契约中立**：`core/` 禁 `wx.*`（静态检查 S8 看守）；页面只做适配。Web 版复用 core 时不得引入双向依赖。
+7. **ABC 红线**：对外只给 A/B/C 粗档，不给百分比 / 分值 / 排名（新工作法 §6；E6 有断言）。
+8. **隐私边界**：归因只存「来源/次数/时刻/恢复」行为痕迹，不存可辨识语音/图像（新工作法 §12）。
+
+## 5. 风险与备忘
+
+- **runtime 单例跨用例残留**：单测 `fresh()` / 用例首行均 `runtime.reset()`；新增测试必须遵守，否则归档串味。
+  **reset 语义（2026-10-20 明确）**：`reset()` 清**会话数据**（`_model` / `_sessions` / mock 状态），**不清 `_listeners`**
+  （订阅是页面/app.js 长期回调，reset 不是拆订阅）。故订阅型用例须自行 `unsub()`，否则回调会跨用例累积。
+- **模拟源基线对齐**：mock 剧本 at_ms 相对「模拟源启动」；focus 开新会话时 `runtime.realignMock()` 重对齐（仅运行中有效）。
+- **自动闭合语义**：未标注恢复的打断被下一条打断按间隔闭合（recover_s = 间隔），已测（S5b / A2）——展示层看到的是保守恢复估计，非用户申报值。
+- **MVP 不落档**：归档在内存（runtime._sessions），杀小程序即失；S1 起按设计文档换见证链本地落档，页面/schema 不动。
+- **微信真机验证缺口**：本仓测试为 node 层逻辑验证（对齐 2026-10-19 结论「小程序侧交互逻辑可在无硬件、无微信开发者工具条件下完整验证」）；页面渲染 / 真机触摸 / 蓝牙待上真机 bench。
+- **Web 测试台（2026-10-20 增）**：`web/serve.js` 仅绑 127.0.0.1，防目录穿越已做；bundle 是**生成物**（`web/build.js` 重生成，勿手改）；改 core/ 后必须重跑 `node web/build.js` 再测，否则浏览器跑的是旧内核。
+- ~~**Web 胶水层无自动化覆盖（2026-10-20 暴露）**~~ → ✅ **已解决（2026-10-20 续3）**：`createModel` 缺导出正是漏网，
+  已把 DOM 垫片沉淀为 `tests/test_web_glue.js`（W1 Core 导出键集 ⊇ app.js 解构键 / W2 DOM 垫片全流程 /
+  W3 focus onUnload 用 abort 归档 / W4 静态禁重复 onUnload），纳入 `run_all.js`。W1 已负向验证有牙齿
+  （模拟删 `createModel` 导出即报缺失）。
+
+## 6. 完成记录
+
+- **2026-10-20**：**M0–M3 全部完成**（WorkBuddy，小程序构架改造轮）。
+  交付：`core/` 七模块（schema / session-model / session-runtime / attribution / mock-source / output / efficiency）；
+  P1 归因面板、P2 产出关联、P3 效率面板三新页；focus 页适配器重构（T1–T10 回归不变）；
+  index 页新工作法入口；`tests/run_all.js` 汇总 **49/49 全绿**（focus 10 + schema 15 + attribution 8 + output 8 + efficiency 8）。
+  关键决策：① 契约中立——core 零 wx.*，小程序/Web/测试三方同 schema（S8 静态检查看守）；
+  ② ABC 云兼容——`assess(stats, band)` band 注入，本地暂定带 A≤1.0 < B≤3.0 < C（avg_breaks_per_round），
+  M4 云校准只换带不换接口；③ 产出落点——live 优先、无 live 落最近归档（focus 全屏沉浸，打勾多在会话后）。
+  **已提交推送：`1c1b911`（bc0ef9e..1c1b911，39 文件，+3878/-55）。**
+- **2026-10-20**：**Web 本地测试台建成**（WorkBuddy，同轮）。
+  交付：`web/build.js`（core/ → UMD bundle，Node 端 smoke 自检：focus→打断→break→idle→产出→ABC=A）、
+  `web/serve.js`（零依赖静态服务器，绑 127.0.0.1 + 防目录穿越）、
+  `web/index.html + app.js + style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关 + 重置）。
+  验证：bundle 7 模块 built + smoke ok；`tests/run_all.js` 仍 49/49；服务器四资源 200；
+  app.js↔index.html ID 引用静态检查全过。**不双轨证据**：bundle 由 core/ 生成，浏览器与小程序同一份逻辑。
+  **已提交推送：`1c1b911`（同 M0–M3 提交）；`web/core.bundle.js` 为生成物已入 .gitignore。**
+
+- **2026-10-20（续）**：**修复 M0–M3 上线后 UI bug（行业规则回归）**。
+  触发：用户 Web 本地测试台实测「开始专注会话」按钮无反应 + 逻辑顺序异常。
+  根因（已定位并修复）：
+  ① **致命**：`web/app.js` 调 `runtime.createModel(...)`，但 `createModel` 是 `session-runtime` 的独立导出、
+     未被 bundle 暴露到 `Core` → 点击即抛 `runtime.createModel is not a function`，会话起不来、P0–P3 全链路瘫痪。
+     修复：`web/build.js` 在 `Core` 返回值补 `createModel`；`web/app.js` 解构并使用之。
+  ② **逻辑顺序（Web）**：新会话开始未重置 P2 产出工作清单，导致上一会话的待保存项串入新会话；已修复 `startSession` 内重置。
+  ③ **按钮不响应（Web）**：P2 待办仅复选框/删除带 `data-id`，点文字不触发勾选；已给文字 span 补 `data-id`。
+  ④ **生命周期（小程序，违反微信行业规则）**：四个新页面只 `onHide` 退订、缺 `onUnload` 清理。
+     - `attribution` 销毁后其注册的模拟源控制器/定时器仍向 runtime 注入事件（僵尸源污染后续会话）→ 补 `onUnload` 退订 + `stopMock` + 解注册控制器。
+     - `output` 每次 `onShow` 用 `target.output_mark` 覆盖 `this._list`，离开再回丢失未保存勾选 → 改为仅目标会话切换时重载（保留进行中编辑）。
+     - `focus` 中途返回不归档，runtime 单例残留「永远进行中」僵尸会话污染归因/效率 → 补 `onUnload` 静默归档（不再 navigateBack）。
+     - `efficiency` 补 `onUnload` 退订（一致性）。
+  验证：`node --check` 六文件语法全过；`tests/run_all.js` 仍 **49/49**；新增 DOM 垫片复跑 `app.js` 全流程（start→touch→recover→mock→add→save→toggle→reset）零异常（垫片为临时排查件，已删）。
+  **未提交/未推送（待用户授权）**。
+
+- **2026-10-20（续2）**：**Web 前端二轮排查——「按钮后无反应」根因定位 + 4 处修复**。
+  用户实测反馈：Web 测试台点按钮后无反应 / 逻辑不对。本轮用 DOM 垫片在 Node 里真实加载 `web/app.js` 逐个触发按钮，定位并修复：
+  ① **致命（真·无反应根因）**：`runtime.reset()` 清掉 `_listeners` 数组 → 用户点过「重置」后，再 start 跑完会话归档时 `finish()` 虽然执行但 `_emit()` 无人听，P1/P2/P3 静默卡死（P1 停在「当前会话（进行中）」实际已归档，P3 不出 ABC）。
+     修复：`core/session-runtime.js` reset 不再清 `_listeners`（订阅是页面/app.js 的长期回调，reset 语义是清会话数据不是拆订阅）。
+  ② **脏态**：reset 停了 mock 但没把 `mockRunning` 置 false、也没清 `_mockStart` → 下次 startMock 判定错乱。修复：reset 里一并清。
+  ③ **重复 start 静默丢会话**：会话进行中再点「开始专注」会直接覆盖 model、旧会话不归档不提示。修复：`web/app.js` startSession 开头 `if (model) return;`（要重开先点重置）。
+  ④ **UX 困惑**：会话进行中 P3 一直显示「暂无数据」让人以为坏了。修复：renderP3 加 liveTip「当前会话进行中——跑完归档后此处出 A/B/C」；并防御 `grade===null` 时徽章不再渲染字面量 "null"（改渲染 "—"）。
+  验证：`node web/build.js`（7 modules + smoke ok）；`node tests/run_all.js` 仍 **49/49**；DOM 垫片复跑 13 步（start→touch→recover→add→toggle→anchor→save→mock 开关→reset→再 start→归档）全 OK，硬断言 reset 后归档 P1 切「最近归档会话」、P3 出现 abc-row。
+  服务器：`node web/serve.js 8080` → http://127.0.0.1:8080/ （已 200）。
+  **未提交/未推送（待用户授权）**。
+
+- **2026-10-20（续3）**：**硬伤 A（focus 中途返回不归档）+ 覆盖缺口（外壳层零回归）修复**（WorkBuddy）。
+  触发：审评发现「续④」声称修的 focus 中途返回归档**并未修到**——`focus.js` onUnload 调 `this.model.enterIdle()`，
+  但 `enterIdle()` 前置 `if (state !== BREAK) return null`（`core/session-model.js`）→ **focus 态中途返回返回 null、不归档**，
+  僵尸会话依旧残留；只有 break 态中途返回才生效。**目标未达成，属硬伤不是小瑕疵。**
+  修复内容：
+  ① `core/session-model.js` 新增 `abort()`：非 idle 强制收尾、**不计 rounds**、打 `aborted:true` 标记、回填 `end/duration_s`；
+     与 `enterIdle` 分工——`enterIdle` 只认 BREAK（正常收尾，rounds 已在 `enterBreak` 计过），
+     `abort` 认 FOCUS/BREAK 任意非 idle（中断）。**不可用 `enterBreak()` 兜底**（会误 +1 rounds）。
+  ② `core/schema.js` `createSession` 增 `aborted: false` 字段（S1c 只断言列出字段，安全）。
+  ③ `pages/focus/focus.js` onUnload 改调 `this.model.abort()`；并**删除重复的 `onUnload` 定义**
+     （原 L190 旧 onUnload 与 L207 新 onUnload 同对象字面量重复键，后者覆盖前者、L190 成死代码）。
+  ④ **覆盖缺口**：新增 `tests/test_web_glue.js` 把 DOM 垫片沉淀为回归（W1 Core 导出键集 ⊇ app.js 解构键 /
+     W2 DOM 垫片全流程 start→touch→recover→add→save→reset→再 start / W3 focus onUnload 用 abort 归档 /
+     W4 静态禁重复 onUnload），纳入 `run_all.js`。
+  ⑤ `tests/test_schema.js` 增 S7b（reset 不清订阅）+ S9a–S9d（abort 四象限：focus 中断 / break 中断不重复计 rounds /
+     idle 不重复归档 / runtime.finish 归档可见）。
+  ⑥ TASKS §5 补 reset 语义说明、§2 基线 49/49→**58/58**。
+  验证：`node tests/run_all.js` = **58/58 全绿**（focus 10 + schema 20 + attribution 8 + output 8 + efficiency 8 + web_glue 4）；
+  `node web/build.js` = 7 modules + smoke ok；**W1 负向验证有牙齿**（内存模拟删 `createModel` 导出即报缺失键）。
+  **未提交/未推送（待用户授权）**。
+
+- **2026-10-20（续4）**：**M4 解除阻塞——联网对比池契约 + 离线 mock 骨架**（WorkBuddy）。
+  触发：用户指令"先解决阻塞的问题，先开番茄灯 M4~M6"。M4 原阻塞 = 云侧对比池未部署。
+  解除法（设计文档 §8.3「模拟云」）：把"真实云池"抽象为同一契约（`core/cloud.js`），
+  离线时用本地匿名聚合顶替群体，联网后换真实校准带，外部依赖降级为"接线点"。
+  交付：`core/cloud.js`（CloudMode + createCloud；submitLocal / fetchCompare / reconcile + pending 断网缓存；
+  `band` 来自 fetchCompare 替换 `efficiency.assess` 的 `DEFAULT_LOCAL_BAND` 实现云校准；
+  零 wx.* / 零网络调用，真通信在 pages/ 适配层）+ `tests/test_cloud.js`（7 项：C1 离线入缓存 /
+  C2 在线并入 baseline / C3 无基准 / C4 校准带 / C5 reconcile 冲刷 / C6 云校准改判档 / C7 非法模式抛错）
+  + 接入 `run_all.js`。
+  验证：`node tests/run_all.js` = **65/65 全绿**（原 58 + cloud 7）；`node --check` 全过；
+  `grep -E "wx\.[a-zA-Z]"` core 零真调用（中立性守住）。
+  待做（同一 M4 内）：P4 小程序页 + Web 测试台 P4 面板（展示层，复用同一 cloud 契约）；
+  真云池部署（bizflow 或独立服务）待用户拍板，契约不变即可替换。
+  **已提交（待用户授权推送）。**
+- **2026-10-20（续5）**：**M4~M6 解除阻塞——对比池契约 / 蓝牙源骨架 / 认知接口统一**（WorkBuddy）。
+  触发：用户指令"先解决阻塞的问题，先开番茄灯 M4~M6"。M4 依赖云对比池、M5 依赖 C6 蓝牙链路、M6 依赖认知接口统一，三处均以"文档 §8.3 模拟云"法解除：把外部依赖（真云/真硬件/真云升级）抽象为**契约 + 本地 mock 骨架**，零真实依赖即可本地验证；真云池部署 / 硬件蓝牙 bench 留作接线点（契约不变即可替换）。
+  交付：
+  ① `core/ble-source.js`（M5）：`createBleSource` + `defaultDecodeFrame`（sensor+event → BREAK_SOURCES 帧解码契约，未知帧丢弃不污染归因）+ `createPendingReader`（硬件未布置占位，start 报 'hardware_not_provisioned'）+ `createChannelSwitch`（mock/ble 双通道**互斥**，ble 不可用**回落 mock**，页面只接一个 start/stop 与 runtime.setMockController 同签名）；零 wx.* / 零网络调用。
+  ② `core/cognition.js`（M6）：`createCognition` 统一 `verdict(session)` 接口——EDGE（端侧/离线默认，本地 ABC 暂定带）vs CLOUD（M4 对比池校准带替换本地带，同 `efficiency.assess` 签名）；无云/无基准时**回落本地带**（离线模拟云，认知不中断）；零 wx.* / 零网络调用。
+  ③ `tests/test_ble_source.js`（7 项：B1 解码映射 / B2 未知帧丢弃 / B3 同 schema 发射 / B4 占位 reader 未就绪 / B5 已布置 reader 流出 / B6 默认 mock + BLE 回落 / B7 BLE 运行+切回 mock 互斥）+ `tests/test_cognition.js`（7 项：N1 EDGE 零云裁定 / N2 与本地口径一致 / N3 云带改判档 / N4 无云降级 / N5 无基准降级 / N6 非法模式 / N7 先过中间离线优先）。
+  ④ `tests/run_all.js` 接入两套件；`web/build.js` 把 cloud/ble-source/cognition 纳入 bundle 并扩展 smoke（EDGE 认知 verdict 验证）。
+  验证：`node tests/run_all.js` = **79/79 全绿**（原 65 + ble_source 7 + cognition 7）；`node web/build.js` = 10 modules + smoke ok（focus→…→ABC=A，认知 EDGE=A）；`node --check` 全过；`grep -E "wx\.[a-zA-Z]"` core 零真调用（中立性守住）。
+  待做（同一轮次外，独立任务）：P4 小程序页 + Web P4 面板（展示层，复用 cloud 契约）；真云池部署（bizflow 或独立服务）；硬件蓝牙 bench（thetomatolight 固件，本仓只到适配接口 + 双通道切换骨架）。
+  **已提交（待用户授权推送）。**
+- **2026-10-20（续6）**：**Web 测试台 P4 面板（M4/M5/M6 展示层）**（WorkBuddy）。
+  触发：用户指令"处理web页面"（小程序专属页面先不做；真云池等云端再做；硬件能模拟先模拟占位）；最后跑 BLE 套件验证。
+  交付：`web/index.html` + `web/app.js` 新增 P4 卡片三区——① 认知分级（Core.createCognition：EDGE 端侧/离线 vs CLOUD 云升级切换，verdict 同形状）；② 联网对比（Core.createCloud mock：提交本会话 + 拉取同学段匿名 ABC 校准带 / 断网缓存 pending / 模拟联网对账）；③ 双通道切换（Core.createChannelSwitch：BLE 无硬件→回落 mock，展示 channel/bleState/fellBack；可"用切换器接管事件源"使事件经双通道流入）。云用 mock 对比池、硬件用占位回落 mock，均不触真云/真硬件；真云池部署与蓝牙 bench 留后续接线点。
+  验证：`node --check web/app.js` 通过；P4 DOM id 在 index.html 全定义；DOM 垫片烟雾加载 app.js + 触发全部 P4 按钮无异常；`node tests/run_all.js` 仍 **79/79 全绿**（含 test_ble_source 7/7 双通道切换、test_cognition 7/7 认知接口——即"测试蓝牙"验证通过）；`node web/build.js` 10 modules + smoke ok。
+  **已提交（待用户授权推送）。**
+- **2026-10-20（续7）**：**S1 见证链本地落档**（WorkBuddy）。用户从「M4/M5 真集成被硬件/云阻塞」中选 S1。
+  触发：用户指令「检查下一步工作」后选 S1（MVP 不落档是 §5 已知风险；纯软件、无硬件/云依赖）。
+  交付：
+  ① `core/witness-store.js`（新）：`createWitnessStore({storage,hash})` 存储后端注入（{getItem,setItem}，wx/localStorage/内存同逻辑，零 wx.*）；
+     `seal(record)` 计算 prev_hash（首条 GENESIS）链式追加；`all()`/`verify()`（重算 hash + 核 prev_hash，篡改定位 brokenAt）/`reset()`；
+     `updateTail(record)` 重写链尾（markOutput 补打产出用，链仍连续）。哈希默认 FNV-1a 32 位，**明确标注本地防篡改链，不宣称防伪造/防劫持**（对齐红线）。
+  ② `core/session-runtime.js`：`attachStorage(storage)` 创建链并 bootstrap 把已封印记录载入 `_sessions` 镜像；`finish` 时先 `seal` 进链再 push；
+     `markOutput` 命中已归档 last 时 `updateTail`；`reset()` 清工作态但**保留历史链**；新增 `clearHistory()` 清链（测试/显式清历史）；`detachStorage()`。
+     页面/schema 不动，向后兼容（无后端 finish 不抛错）。
+  ③ `web/app.js` 注入 `makeLocalStorageBackend()` → `runtime.attachStorage(...)`（仅浏览器环境，node 不加载故安全）。
+  ④ `tests/test_witness_store.js`（6 项：A 链连续/seq/prev_hash · B 篡改检测首/末条断裂索引 · C finish→封印→重启 bootstrap 重载 · D reset 清空 · E markOutput 链尾重写仍连续+重载后 output_mark 在 · F 无后端 finish 向后兼容）纳入 `run_all.js`。
+  ⑤ `web/build.js` 加 witness-store 模块（13）+ 导出 createWitnessStore + `smoke-s1`（seal/all/verify/reset + runtime bootstrap 重载）。
+  验证：`node tests/run_all.js` = **93/93 全绿**（11 套，原 87 + witness_store 6；web_glue 4/4 守住 bundle↔app.js 键对拍）；`node web/build.js` 13 modules + smoke-s1 ok；`node --check web/app.js` 过。
+  **待提交（须用户授权）；README/TASKS 回灌本轮已完成。**
+- 附注：续4/续5/续6（M4~M6 契约 + 骨架 + Web P4 面板）已于 `954e2f7` 推送、M7 已于 `fe4b49e` 推送——此前「待用户授权推送」标注均已兑现。
+- **2026-10-20（续8）**：**扩展 Web 测试台回归——P4/P5 面板 DOM 回归**（WorkBuddy）。
+  触发：用户指令「推送，并开始下一个任务 扩展 Web 测试台回归」（S1 之后）。
+  背景：W1–W4 只覆盖 P0–P3 + focus onUnload；P4（认知分级 / 云对比 / BLE 双通道）与 P5（ESP32 习惯）面板的「按钮 → core 调用 → 渲染」接线是盲区——正是「按钮无反应」类 bug 滋生地（W1 bundle 失配、P4/P5 接线历史上两度踩坑）。
+  交付：`tests/test_web_glue.js` 增补——
+    ① bootApp 垫片增强：加 clearInterval 跟踪 + `liveCount()`（P5 启停防定时器泄漏断言）。
+    ② W5 P4 面板：造一次「已完成 + 带知识点」会话 → 断言 btn-cog-edge/cloud 把对应认知模式渲染进 p4-cog、btn-cloud-submit 使锚点「一元二次方程求根」入 p4-cloud、seed/reconcile 不抛错、btn-ble-toggle 通道 mock↔ble 翻转、btn-ble-adopt 后 runtime.mockRunning=true。
+    ③ W6 P5 面板：初始「尚无习惯记录」→ btn-esp32-focus 渲染 focus_start → btn-esp32-manual 渲染「持续 4s」→ btn-esp32-start 注册定时器（liveCount↑）、btn-esp32-stop 清除（liveCount 复原，无泄漏）。
+  验证：`node tests/test_web_glue.js` = **6/6**（原 4 + W5/W6）；`node tests/run_all.js` = **95/95 全绿**（11 套）。仅改测试、未动产品代码——回归即证明现有 P4/P5 接线可用。
+  **待提交（须用户授权）。**
+
+- **2026-10-21**：**M8 PC 侧 proc 进程（S-A~S-D 软件半）**（WorkBuddy）。
+  触发：用户需求「硬件传感器同时被 PC 与 ESP32 读取，PC 需独立 proc 进程，PID 进程形式双方认可」→ 提炼路线 1 逻辑双读 + 术语裁定 PID→proc。
+  交付：
+  ① `core/proc-model.js`（S-A）：PROC_REGISTRY v1 五 proc 冻结注册表 + 封套 {proc_id,seq,source,t,duration_s,recover_s,ts_device,trust} + `normalizeProcEvent` 白名单防御（含防串台）+ `wrapEvent` 派生 + `createProc` 生命周期/at 预约/自动编号；`tests/test_proc_model.js` 41 项。
+  ② `pc/proc-daemon.js` + `pc/proc-worker.js`（S-B）：常驻守护 + transport 可插拔（mock-replay 默认零硬件 + 串口/WiFi/BLE NDJSON 字节流解码）+ 每 proc 一个 child_process（崩溃指数退避重启、os_pid 落日志）+ 每 proc 独立见证链封印 + 主进程 verifier 同源对拍 + 本地 SSE（`/status` + `/events`）；`tests/test_proc_daemon.js` 53 项。
+  ③ `web/daemon-client.js` + `web/app.js` P5（S-C）：PC proc 进程面板（连 daemon 显每 proc 进程态/事件数/封印态/os_pid；无 daemon 回落本地 ESP32 习惯模拟）；`tests/test_web_glue.js` 扩 W7/W8。
+  ④ 主仓设计文档 `aicu-ss/doc/D60-番茄灯PC侧proc进程与双proc架构.md` §6.4 线协议（NDJSON）+ 固件发流参考（S-D 软件半）。
+  验证：`node tests/run_all.js` = **179/179 全绿**（12 套，原 95 + M8 96；归档后 focus 10 套移除、web_glue 8→6，历史 191 口径失效）；bundle 14 模块；真·child_process 端到端 + 真·HTTP /status 集成冒烟通过。
+  提交：`41aa307`（本仓）+ `e5b83fe`（主仓设计文档）。**S-D 硬件 bench 受组织约束阻塞**（无本地固件仓 + 无硬件），线协议与固件发流参考已定稿，待硬件/固件到位直连验证。

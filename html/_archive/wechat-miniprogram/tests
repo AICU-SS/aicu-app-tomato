@@ -1,0 +1,260 @@
+// tests/test_focus.js — 番茄灯小程序 focus 页交互逻辑单测（零依赖，node 直接跑）
+//
+// 方案：虚拟时钟（setInterval/Date.now/setTimeout 可控）+ mock wx/Page，
+// 用 new Function 把真实产品代码 ../pages/focus/focus.js 以注入方式加载，
+// 测的是产品本身而非副本； runner 手写（对齐 ss-sim C 测试框架风格），
+// 显式 process.exit，无任何 npm 依赖。
+//
+// 运行：node tests/test_focus.js
+//
+// 覆盖（对应 2026-10-19 修复的三个真实 bug）：
+//   B1 触摸双重计数（wxml 双绑定 touchstart+tap，微信一次触摸双触发）
+//   B2 handleTap 无冷却（可绕过 2s 窗口）
+//   B3 onShow 缺失（切后台回前台倒计时冻结）
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+// ===== 虚拟时钟 =====
+
+class Clock {
+  constructor(start) {
+    this.now = start || 1700000000000;
+    this.timers = [];
+    this.nextId = 1;
+  }
+  setInterval(fn, ms) {
+    const id = this.nextId++;
+    this.timers.push({ id, fn, ms, next: this.now + ms, type: 'interval' });
+    return id;
+  }
+  clearInterval(id) {
+    this.timers = this.timers.filter(t => t.id !== id);
+  }
+  setTimeout(fn, ms) {
+    const id = this.nextId++;
+    this.timers.push({ id, fn, ms, next: this.now + ms, type: 'timeout' });
+    return id;
+  }
+  clearTimeout(id) {
+    this.timers = this.timers.filter(t => t.id !== id);
+  }
+  advance(ms) {
+    const target = this.now + ms;
+    for (;;) {
+      const due = this.timers
+        .filter(t => t.next <= target)
+        .sort((a, b) => a.next - b.next)[0];
+      if (!due) break;
+      this.now = due.next;
+      if (due.type === 'timeout') {
+        this.timers = this.timers.filter(t => t.id !== due.id);
+        due.fn();
+      } else {
+        due.next += due.ms;
+        due.fn();
+      }
+    }
+    this.now = target;
+  }
+}
+
+// ===== 测试夹具：以注入方式加载真实 focus.js =====
+
+const Module = require('module');
+// M0（2026-10-20）：focus.js 经 require 引入 core/ 中立内核——
+// 以 focus.js 真实路径创建 require，加载的仍是产品代码本身（非副本）。
+const focusRequire = Module.createRequire(
+  path.join(__dirname, '..', 'pages', 'focus', 'focus.js'));
+
+function loadFocusPage(clock) {
+  const src = fs.readFileSync(
+    path.join(__dirname, '..', 'pages', 'focus', 'focus.js'), 'utf8');
+
+  const toasts = [];
+  const navs = [];
+  const wxMock = {
+    showToast: (o) => toasts.push(o),
+    navigateTo: (o) => navs.push(o),
+    navigateBack: () => navs.push({ type: 'back' }),
+  };
+
+  let captured = null;
+  // 产品代码把 Page/wx/setInterval/.../require 当全局用——以函数参数注入 mock
+  const load = new Function(
+    'Page', 'wx', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date', 'require',
+    src);
+  load(
+    (cfg) => { captured = cfg; },
+    wxMock,
+    (fn, ms) => clock.setInterval(fn, ms),
+    (id) => clock.clearInterval(id),
+    (fn, ms) => clock.setTimeout(fn, ms),
+    (id) => clock.clearTimeout(id),
+    { now: () => clock.now },
+    focusRequire);
+
+  if (!captured) throw new Error('focus.js 应调用 Page({...}) 注册页面');
+
+  // 构造页面实例（对齐小程序运行时：data 可读写 + setData 合并）
+  const page = Object.assign({}, captured);
+  page.data = Object.assign({}, captured.data);
+  page.setData = (patch) => Object.assign(page.data, patch);
+
+  return { page, toasts, navs };
+}
+
+function fresh() {
+  // M0：runtime 为跨页单例，用例间 reset 防归档/监听残留
+  focusRequire('../../core/session-runtime').runtime.reset();
+  const clock = new Clock();
+  return Object.assign({ clock }, loadFocusPage(clock));
+}
+
+// ===== 迷你断言 =====
+
+function eq(actual, expected, msg) {
+  if (actual !== expected) {
+    throw new Error(`${msg || '断言失败'}: 期望 ${expected}, 实际 ${actual}`);
+  }
+}
+
+function ok(cond, msg) {
+  if (!cond) throw new Error(msg || '断言失败: 期望为真');
+}
+
+// ===== 用例 =====
+
+const tests = [];
+function t(name, fn) { tests.push([name, fn]); }
+
+t('T1 onLoad 启动专注会话：25:00 / focus / 干扰计数 0 / toast 提示', () => {
+  const { page, toasts } = fresh();
+  page.onLoad();
+  eq(page.data.currentState, 'focus', '状态');
+  eq(page.data.timerText, '25:00', '初始倒计时');
+  eq(page.data.disturbCount, 0, '干扰计数');
+  ok(toasts.some(x => x.title.includes('专注开始')), '应弹开始 toast');
+  ok(page.data.timer, 'timer 应已启动');
+});
+
+t('T2 倒计时格式化与阶段状态文本', () => {
+  const { clock, page } = fresh();
+  page.onLoad();
+  clock.advance(1000);
+  eq(page.data.timerText, '24:59', '1 秒后');
+  clock.advance(59000);
+  eq(page.data.timerText, '24:00', '1 分钟后');
+  clock.advance(19 * 60 * 1000 + 2000); // 累计 20:02（前两次共 60s），remaining=4:58 < 5 分钟
+  eq(page.data.timerText, '04:58', '20 分 02 秒后');
+  eq(page.data.statusText, '专注中 (最后5分钟)', '5 分钟阶段文本');
+  clock.advance(3 * 60 * 1000 + 59000); // 累计 24:01，remaining=59s < 1 分钟
+  eq(page.data.timerText, '00:59', '24 分 01 秒后');
+  eq(page.data.statusText, '专注中 (最后1分钟)', '1 分钟阶段文本');
+});
+
+t('T3 专注 25 分钟到点 → 自动切 5 分钟休息', () => {
+  const { clock, page, toasts } = fresh();
+  page.onLoad();
+  clock.advance(25 * 60 * 1000);
+  eq(page.data.currentState, 'break', '状态');
+  eq(page.data.timerText, '05:00', '休息倒计时');
+  eq(page.data.statusText, '休息时间', '状态文本');
+  ok(toasts.some(x => x.title.includes('5分钟休息')), '应弹休息 toast');
+});
+
+t('T4 休息到点 → idle / 00:00 / 清 timer / 计划 navigateBack', () => {
+  const { clock, page, navs } = fresh();
+  page.onLoad();
+  clock.advance(25 * 60 * 1000); // → break
+  clock.advance(5 * 60 * 1000);  // → idle
+  eq(page.data.currentState, 'idle', '状态');
+  eq(page.data.timerText, '00:00', '倒计时归零');
+  eq(page.data.timer, null, 'timer 应已清理');
+  clock.advance(2000); // navigateBack 的 setTimeout
+  ok(navs.some(n => n.type === 'back'), '应计划返回');
+});
+
+t('T5 触摸计数 + 2s 冷却窗口', () => {
+  const { clock, page } = fresh();
+  page.onLoad();
+  page.handleTouch();
+  eq(page.data.disturbCount, 1, '首次触摸计 1');
+  clock.advance(1999);
+  page.handleTouch();
+  eq(page.data.disturbCount, 1, '冷却内不计');
+  clock.advance(1);
+  page.handleTouch();
+  eq(page.data.disturbCount, 2, '冷却后计');
+});
+
+t('T6 非 focus 态触摸不计数', () => {
+  const { page } = fresh();
+  // 未 onLoad（idle）
+  page.handleTouch();
+  eq(page.data.disturbCount, 0, 'idle touch 不计');
+  page.handleTap();
+  eq(page.data.disturbCount, 0, 'idle tap 不计');
+});
+
+t('T7 双触发回归：touchstart 后 tap 立即跟随（微信双绑定旧行为）只计 1 次', () => {
+  const { page } = fresh();
+  page.onLoad();
+  page.handleTouch(); // touchstart
+  page.handleTap();   // 微信紧随其后的 tap（旧 wxml 双绑定）
+  eq(page.data.disturbCount, 1, '一次触摸只计一次');
+  page.handleTap();   // tap 通道同样受冷却约束
+  eq(page.data.disturbCount, 1, 'tap 也受冷却约束');
+});
+
+t('T8 wxml 静态回归：focus 容器只绑一个触摸通道', () => {
+  const wxml = fs.readFileSync(
+    path.join(__dirname, '..', 'pages', 'focus', 'focus.wxml'), 'utf8');
+  const binds = wxml.match(/bind(touchstart|tap|longtap|longpress)=/g) || [];
+  eq(binds.length, 1, `应只有一个触摸绑定，实际: ${binds.join(',')}`);
+});
+
+t('T9 onHide/onShow：切后台冻结、回前台恢复且 remaining 正确', () => {
+  const { clock, page } = fresh();
+  page.onLoad();
+  clock.advance(3 * 60 * 1000);    // 专注过 3 分钟
+  page.onHide();                   // 切后台：清 timer
+  eq(page.data.timer, null, 'onHide 应清 timer');
+  clock.advance(10 * 60 * 1000);   // 后台 10 分钟（旧实现：无 onShow，显示冻结）
+  eq(page.data.timerText, '22:00', '后台期间显示冻结');
+  page.onShow();                   // 回前台：重启 tick
+  ok(page.data.timer, 'onShow 应重启 timer');
+  clock.advance(1000);
+  eq(page.data.timerText, '11:59', '恢复后按绝对 endTime 正确倒数');
+});
+
+t('T10 会话结束后 onShow 不重启已收敛的 timer', () => {
+  const { clock, page } = fresh();
+  page.onLoad();
+  clock.advance(30 * 60 * 1000);   // 走完 focus+break → idle
+  eq(page.data.currentState, 'idle', '状态');
+  page.onShow();
+  eq(page.data.timer, null, 'idle 后 onShow 不得重启');
+});
+
+// ===== 汇总 =====
+
+let pass = 0;
+let fail = 0;
+for (const [name, fn] of tests) {
+  try {
+    fn();
+    pass++;
+    console.log(`ok - ${name}`);
+  } catch (e) {
+    fail++;
+    console.log(`not ok - ${name}`);
+    console.log(`  ${e.message}`);
+  }
+}
+console.log(`\n# pass ${pass} / ${pass + fail}`);
+console.log('# 覆盖：初始化/格式化/阶段文本/focus→break→idle/冷却/非 focus 免疫/');
+console.log('#   双触发回归/wxml 单绑定/后台冻结恢复/终止不重启');
+process.exit(fail ? 1 : 0);

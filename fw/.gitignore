@@ -1,0 +1,24 @@
+# KiCad 大产物（和 tarski 对齐）
+*.kicad_pcb-bak
+*.zip
+*.g1
+*.g2
+*.gbl
+*.gbr
+*.gko
+*.gph
+*.gml
+*.drl
+*.dxf
+*.pdf
+
+# 编译产物
+*.o
+*.exe
+*.dll
+*.bin
+*.elf
+*.hex
+*.pyc
+build/
+.vscode/

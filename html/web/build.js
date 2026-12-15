@@ -1,0 +1,196 @@
+// web/build.js — 把 core/ 中立内核打包为浏览器可用的 UMD bundle（零依赖）
+//
+// 用法：node web/build.js
+// 产出：web/core.bundle.js（勿手改，重新生成）
+// 自检：打包后在 Node 端 require 该 bundle 跑一遍最小会话闭环，
+//       保证「浏览器将加载的同一份产物」在逻辑层可用（不双轨的证据）。
+//
+// 为什么需要打包：core/ 是 CommonJS（小程序 require 直接用），
+// 浏览器无 require——本脚本把 core/*.js 包进一个微型模块注册表，
+// 出口同时支持 Node（module.exports）与浏览器（window.Core）。
+
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const CORE_DIR = path.join(__dirname, '..', 'core');
+const OUT = path.join(__dirname, 'core.bundle.js');
+
+const MODULES = [
+  'schema',
+  'session-model',
+  'session-runtime',
+  'attribution',
+  'mock-source',
+  'output',
+  'efficiency',
+  'cloud',
+  'ble-source',
+  'cognition',
+  'sensor-source',
+  'proc-model',
+  'esp32-habit',
+  'witness-store'
+];
+
+// 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）
+const parts = [];
+parts.push('// web/core.bundle.js — 由 web/build.js 自动生成，勿手改');
+parts.push('// 来源：core/（契约中立内核）；小程序与 Web 测试台共用同一份逻辑。');
+parts.push('(function (root, factory) {');
+parts.push('  const api = factory();');
+parts.push("  if (typeof module !== 'undefined' && module.exports) { module.exports = api; }");
+parts.push('  else { root.Core = api; }');
+parts.push("})(typeof self !== 'undefined' ? self : this, function () {");
+parts.push('  const __mods = {};');
+parts.push('  const __cache = {};');
+parts.push('  function require(name) {');
+parts.push("    const key = name.replace(/^\\.\\//, '').replace(/\\.js$/, '');");
+parts.push('    if (__cache[key]) return __cache[key].exports;');
+parts.push('    const m = { exports: {} };');
+parts.push('    __cache[key] = m;');
+parts.push('    if (!__mods[key]) throw new Error("bundle 缺少模块: " + key);');
+parts.push('    __mods[key](m, m.exports, require);');
+parts.push('    return m.exports;');
+parts.push('  }');
+
+for (const name of MODULES) {
+  const src = fs.readFileSync(path.join(CORE_DIR, name + '.js'), 'utf8');
+  parts.push(`  __mods['${name}'] = function (module, exports, require) {`);
+  parts.push(src);
+  parts.push('  };');
+}
+
+parts.push('  return {');
+parts.push("    schema: require('./schema'),");
+parts.push("    SessionModel: require('./session-model').SessionModel,");
+parts.push("    runtime: require('./session-runtime').runtime,");
+parts.push("    createModel: require('./session-runtime').createModel,");
+parts.push("    attribution: require('./attribution'),");
+parts.push("    createMockSource: require('./mock-source').createMockSource,");
+parts.push("    output: require('./output'),");
+parts.push("    efficiency: require('./efficiency'),");
+parts.push("    createCloud: require('./cloud').createCloud,");
+parts.push("    createBleSource: require('./ble-source').createBleSource,");
+parts.push("    createChannelSwitch: require('./ble-source').createChannelSwitch,");
+parts.push("    CognitionMode: require('./cognition').CognitionMode,");
+parts.push("    createCognition: require('./cognition').createCognition,");
+parts.push("    createManualSource: require('./sensor-source').createManualSource,");
+parts.push("    normalizeEvent: require('./sensor-source').normalizeEvent,");
+parts.push("    createEsp32HabitSource: require('./esp32-habit').createEsp32HabitSource,");
+parts.push("    createEsp32HabitRecorder: require('./esp32-habit').createEsp32HabitRecorder,");
+parts.push("    PROCS: require('./proc-model').PROCS,");
+parts.push("    PROC_REGISTRY_VERSION: require('./proc-model').PROC_REGISTRY_VERSION,");
+parts.push("    TRUST: require('./proc-model').TRUST,");
+parts.push("    normalizeProcEvent: require('./proc-model').normalizeProcEvent,");
+parts.push("    wrapEvent: require('./proc-model').wrapEvent,");
+parts.push("    createProc: require('./proc-model').createProc,");
+parts.push("    isKnownProc: require('./proc-model').isKnownProc,");
+parts.push("    getProc: require('./proc-model').getProc,");
+parts.push("    listProcs: require('./proc-model').listProcs,");
+parts.push("    procForSource: require('./proc-model').procForSource,");
+parts.push("    createWitnessStore: require('./witness-store').createWitnessStore");
+parts.push('  };');
+parts.push('});');
+
+fs.writeFileSync(OUT, parts.join('\n') + '\n', 'utf8');
+console.log('built: ' + OUT + ' (' + MODULES.length + ' modules)');
+
+// ===== 自检：Node 端 require 同一 bundle，跑最小闭环 =====
+
+const Core = require(OUT);
+const { schema, SessionModel, runtime, efficiency, createCognition, CognitionMode } = Core;
+
+let now = 1700000000000;
+const m = new SessionModel({ now: () => now });
+m.beginSession({ id: 'smoke' });
+if (m.state !== 'focus') throw new Error('smoke: 会话未进入 focus');
+now += 3 * 60 * 1000;
+m.recordBreak(schema.BREAK_SOURCES.TOUCH);
+now += schema.FOCUS_MS;
+if (m.onTick() !== 'toBreak') throw new Error('smoke: tick 决策异常');
+m.enterBreak();
+now += schema.BREAK_MS;
+const done = m.enterIdle();
+runtime.finish(done);
+runtime.markOutput(schema.createOutputMark({
+  todo_items: [{ id: 't1', text: '整理错题', done: true }],
+  knowledge: [{ subject: '数学', topic: '一元二次方程求根' }]
+}));
+const rows = efficiency.assessSessions(runtime.sessions());
+if (rows.length !== 1 || rows[0].verdict.grade !== 'A') {
+  throw new Error('smoke: ABC 裁定异常 ' + JSON.stringify(rows));
+}
+console.log('smoke: ok（focus → 打断 → break → idle → 产出 → ABC=' + rows[0].verdict.grade + '）');
+
+// 认知接口统一 smoke：EDGE 模式零云依赖即可裁定（与 efficiency 同口径）
+const cog = createCognition({ mode: CognitionMode.EDGE });
+const cv = cog.verdict(runtime.sessions()[0]);
+if (cv.grade !== 'A' || cv.cognition_mode !== CognitionMode.EDGE) {
+  throw new Error('smoke: 认知 verdict 异常 ' + JSON.stringify(cv));
+}
+console.log('smoke-cog: ok（EDGE 认知 verdict=' + cv.grade + '，离线本我照常）');
+
+// M7 传感器通讯层 smoke：手动注入源 + ESP32 习惯记录器闭环（保证 bundle 导出可用）
+const { createManualSource, createEsp32HabitSource, createEsp32HabitRecorder } = Core;
+const rec = createEsp32HabitRecorder({ now: () => now });
+const eh = createEsp32HabitSource({
+  now: () => now, emit: rec.onSensor, seed: 7,
+  setInterval: () => 0, clearInterval: () => {}
+});
+rec.onFocusStart('smoke_esp32');
+eh.start();
+rec.onSensor({ source: schema.BREAK_SOURCES.BUTTON, t: 0, duration_s: 5, recover_s: 20 });
+eh.stop();
+const rh = rec.getHabits();
+if (!rh.some(h => h.kind === 'focus_start') || !rh.some(h => h.kind === 'sensor')) {
+  throw new Error('smoke-m7: ESP32 习惯记录异常 ' + JSON.stringify(rh));
+}
+const ms2 = createManualSource({ now: () => now, emit: () => {} });
+ms2.start();
+ms2.push(schema.BREAK_SOURCES.TOUCH);
+ms2.stop();
+console.log('smoke-m7: ok（manualSource 注入 + ESP32 习惯记录闭环）');
+
+// S1 见证链落档 smoke：封印链 seal/all/verify/reset + runtime bootstrap 重载（跨「重启」持久化）
+const { createWitnessStore } = Core;
+function memBackend() {
+  const map = {};
+  return { getItem: (k) => (k in map ? map[k] : null), setItem: (k, v) => { map[k] = String(v); } };
+}
+const ws = createWitnessStore({ storage: memBackend() });
+ws.seal({ id: 'a', n: 1 });
+ws.seal({ id: 'b', n: 2 });
+if (ws.all().length !== 2 || !ws.verify().ok) throw new Error('smoke-s1: 链式封印/校验异常');
+ws.reset();
+if (ws.all().length !== 0) throw new Error('smoke-s1: reset 未清空链');
+// 运行时刻：finish 封印进链 → detach → 再 attach（模拟应用重启）→ bootstrap 重载
+const backend = memBackend();
+runtime.attachStorage(backend);
+runtime.clearHistory();
+const sm = new SessionModel({ now: () => now });
+sm.beginSession({ id: 's1_persist' });
+sm.recordBreak(schema.BREAK_SOURCES.TOUCH);
+sm.enterBreak();                 // focus → break（enterIdle 前置）
+const persisted = sm.enterIdle();
+runtime.finish(persisted);
+runtime.detachStorage();
+runtime.attachStorage(backend);
+if (runtime.sessions().length !== 1 || runtime.sessions()[0].id !== 's1_persist') {
+  throw new Error('smoke-s1: 重启后 bootstrap 重载失败 ' + JSON.stringify(runtime.sessions()));
+}
+console.log('smoke-s1: ok（封印链 seal/all/verify/reset + runtime bootstrap 重载）');
+
+// M8 S-A proc 契约层 smoke：注册表白名单 + 封套归一化 + createProc 自动编号 + wrapEvent 派生
+const { PROCS, TRUST, createProc, wrapEvent } = Core;
+if (Object.keys(PROCS).length !== 5) throw new Error('smoke-proc: 注册表应有 5 个 proc');
+const procGot = [];
+const pp = createProc({ id: 'proc_pir', now: () => now, emit: (e) => procGot.push(e) });
+const penv = pp.emit({ source: schema.BREAK_SOURCES.PIR_ENTER, t: 1, duration_s: 2, recover_s: 3 });
+if (penv.proc_id !== 'proc_pir' || penv.seq !== 1 || penv.trust !== TRUST.UNKNOWN || procGot.length !== 1) {
+  throw new Error('smoke-proc: 封套异常 ' + JSON.stringify(penv));
+}
+const wenv = wrapEvent({ source: schema.BREAK_SOURCES.BUTTON });
+if (wenv.proc_id !== 'proc_button') throw new Error('smoke-proc: wrapEvent 派生异常');
+console.log('smoke-proc: ok（注册表 5 proc + 封套归一化 + createProc 自动编号 + wrapEvent 派生）');

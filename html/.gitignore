@@ -1,0 +1,9 @@
+# 微信小程序自动生成文件
+project.config.json
+miniprogram_npm/
+node_modules/
+*.log
+.DS_Store
+
+# Web 测试台生成物（core/ 打包产物，改 core/ 后须重跑 node web/build.js）
+web/core.bundle.js

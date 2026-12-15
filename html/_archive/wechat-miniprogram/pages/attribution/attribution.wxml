@@ -1,0 +1,69 @@
+<!--pages/attribution/attribution.wxml — P1 打断归因面板-->
+<view class="container">
+  <view class="breathing-layer layer-1"></view>
+  <view class="breathing-layer layer-2"></view>
+  <view class="breathing-layer layer-3"></view>
+
+  <view class="panel">
+    <view class="panel-title">🔍 打断归因档案</view>
+    <view class="panel-sub">来源 × 次数 × 时刻 · 恢复时长 · 同源复发 · 时间线</view>
+
+    <!-- 软件模拟事件源开关（M1：无 C6 硬件全流程开发测试） -->
+    <view class="mock-bar">
+      <text class="mock-label">软件模拟事件源（{{mockMode === 'script' ? '脚本' : '随机'}}模式）</text>
+      <view class="mock-btn {{mockRunning ? 'on' : ''}}" bindtap="toggleMock">
+        {{mockRunning ? '运行中 · 点击关闭' : '已关闭 · 点击开启'}}
+      </view>
+    </view>
+
+    <!-- 当前展示档案 -->
+    <block wx:if="{{selected}}">
+      <view class="section-title">{{selectedTitle}} · 共 {{selected.total}} 次打断</view>
+
+      <!-- 来源 × 次数 × 时刻 -->
+      <view class="card" wx:for="{{selected.stats}}" wx:key="source">
+        <view class="card-head">
+          <text class="source-name">{{item.label}}</text>
+          <text class="source-count">× {{item.count}}</text>
+        </view>
+        <view class="card-row">时刻：{{item.times_text}}</view>
+        <view class="card-row">
+          平均恢复：{{item.avg_recover_s === null ? '—' : item.avg_recover_s + 's'}} ·
+          同源复发：{{item.recur_text}}
+        </view>
+      </view>
+
+      <!-- 汇总 -->
+      <view class="card summary">
+        <view class="card-row">打断总计：{{selected.total}} 次</view>
+        <view class="card-row">
+          恢复总时长：{{selected.total_recover_s}}s ·
+          平均：{{selected.avg_recover_s === null ? '—' : selected.avg_recover_s + 's'}}
+        </view>
+        <view class="card-row" wx:if="{{selected.top_source}}">
+          主要来源：{{selected.top_source.label}}（{{selected.top_source.count}} 次）
+        </view>
+      </view>
+
+      <!-- 时间线 -->
+      <view class="section-title">时间线</view>
+      <view class="card timeline" wx:for="{{selected.timeline}}" wx:key="index">
+        <text class="tl-time">{{item.t_text}}</text>
+        <text class="tl-source">{{item.label}}</text>
+        <text class="tl-meta">
+          持续 {{item.duration_s}}s · 恢复 {{item.recover_text}}
+          <text wx:if="{{item.same_source_recur > 0}}"> · 第{{item.same_source_recur + 1}}次同源</text>
+        </text>
+      </view>
+    </block>
+
+    <view class="empty" wx:elif="{{!selected}}">暂无打断记录——开始一次专注，或开启软件模拟事件源</view>
+
+    <!-- 归档会话 -->
+    <view class="section-title" wx:if="{{history.length > 0}}">归档会话</view>
+    <view class="card history-item" wx:for="{{history}}" wx:key="index"
+          data-index="{{item.index}}" bindtap="selectSession">
+      <text>{{item.startText}} · {{item.rounds}} 轮 · {{item.total}} 次打断 · {{item.duration_s}}s</text>
+    </view>
+  </view>
+</view>

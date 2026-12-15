@@ -1,0 +1,23 @@
+# 构建产物
+*.o
+*.obj
+*.exe
+*.out
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*~
+*.tmp
+*.bak
+
+# 本地临时
+vc_tmp/
+build/

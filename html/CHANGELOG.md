@@ -1,0 +1,311 @@
+# CHANGELOG · TheTomatoLight4Wechat
+
+本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
+
+## 2026-10-20 全新构架改造 M0–M8
+
+小程序从「测专注的番茄钟」重构为「算效率的工作法」：`core/` 契约中立内核 + 页面适配器，P0 番茄骨架 / P1 归因 / P2 产出 / P3 效率，M4 云对比池、M5 蓝牙接 C6、M6 认知分级、M7 传感器通讯层、M8 PC 侧 proc 进程，S1 见证链本地落档。当前状态见 [README](README.md)「状态」表；阶段明细与测试矩阵（十二套 179/179）见 README 与各模块测试。
+
+## 6. 2026-10-19 交互逻辑修复与单测（原 README §6）
+
+> 本轮目的：验证小程序侧交互逻辑（番茄钟计时、干扰检测、状态流转），修复通读+测试中发现的真实缺陷，并建立零依赖 node 单测。
+
+### 修复的真实缺陷（focus.js / focus.wxml）
+
+| # | 缺陷 | 根因 | 修复 |
+|---|---|---|---|
+| B1 | **一次触摸计 2 次干扰** | wxml 同时绑 `bindtouchstart` + `bindtap`，微信中一次触摸双触发 | wxml 只保留 `bindtouchstart` 单通道 |
+| B2 | **tap 通道无冷却** | `handleTap` 直调 `handleDisturbance`，绕过 2s 冷却窗口（README 原称"触摸计数 + 2s 冷却"名不副实） | 统一入口 `registerTouch()`，touch/tap 均走冷却 |
+| B3 | **切后台回前台倒计时冻结** | 只有 `onHide`（清 timer）无 `onShow`，`endTime` 绝对时间设计本可自愈但缺重启入口 | 新增 `onShow`：会话未结束且 timer 已停时重启 tick |
+| B4 | 切休息时 `timerText` 停留 `00:00` 约 1 秒 | `switchToBreak` 未重置显示文本 | `switchToBreak` 即设 `timerText: '05:00'` |
+| B5 | 结束后 `data.timer` 残留旧 id | `switchToIdle` 清了 interval 未清 data，污染 `onShow` 的 `!timer` 判断 | `switchToIdle` 置 `timer: null` |
+
+### 测试（零依赖，node 直接跑）
+
+```bash
+node tests/test_focus.js
+```
+
+- 方案：虚拟时钟（`setInterval`/`Date.now`/`setTimeout` 可控）+ mock `wx`/`Page`，用 `new Function` 注入加载**真实产品代码**（测的是产品本身而非副本）；runner 手写，对齐 ss-sim C 测试框架风格。
+- **10/10 通过**：初始化 / 倒计时格式化 / 阶段状态文本 / focus→break→idle 全流转 / 2s 冷却 / 非 focus 免疫 / 双触发回归 / wxml 单绑定静态检查 / 后台冻结恢复 / 终止不重启。
+- 本测试同时印证：小程序侧交互逻辑可在无硬件、无微信开发者工具的条件下完整验证——这是小程序相对固件/硬件的验证优势。
+
+### 与原 README「改进建议」的呼应
+
+- 建议 1（阈值配置化）、建议 2（数据持久化）仍开放，待产品决策；本轮聚焦正确性（B1–B5）与可验证性（单测）。
+
+***
+
+## 1. 高层摘要（TL;DR）
+
+**影响范围：** 🟢 中等 - 对番茄钟应用进行沉浸式体验升级，新增干扰检测和呼吸灯视觉效果
+
+**核心变更：**
+
+- ✨ 新增触摸干扰检测功能，记录用户触摸次数并显示警告
+- 🎨 重构背景动画系统，从单色切换升级为三层呼吸灯效果
+- 📜 添加完整的 Apache 2.0 开源许可证弹窗
+- 🎯 优化专注状态提示，增加最后5分钟和1分钟的时间提醒
+- ⚙️ 新增项目配置文件，定义基础运行参数
+
+***
+
+## 2. 可视化概览（代码与逻辑映射）
+
+```mermaid
+graph TD
+    subgraph "专注页面 - pages/focus/focus.js"
+        A["onLoad()"] --> B["startFocusSession()"]
+        B --> C["startTimer()"]
+        C --> D["updateTimer()"]
+        D --> E{时间检查}
+        E -->|剩余<1分钟| F["显示最后1分钟提示"]
+        E -->|剩余<5分钟| G["显示最后5分钟提示"]
+        E -->|时间到| H["switchToBreak()"]
+        
+        subgraph "干扰检测系统"
+            I["handleTouch()"] --> J["handleDisturbance()"]
+            K["handleTap()"] --> J
+            J --> L["disturbCount++"]
+            J --> M["showAlert=true"]
+            J --> N["显示Toast警告"]
+        end
+    end
+    
+    subgraph "首页 - pages/index/index.js"
+        O["onLoad()"] --> P["显示使用提示"]
+        Q["openLicenseModal()"] --> R["showLicense=true"]
+        S["closeLicenseModal()"] --> T["showLicense=false"]
+    end
+    
+    subgraph "视觉系统 - pages/focus/focus.wxss"
+        U["layer-1"] --> V["breathe1动画"]
+        W["layer-2"] --> X["breathe2动画"]
+        Y["layer-3"] --> Z["breathe3动画"]
+    end
+```
+
+```mermaid
+sequenceDiagram
+    participant User as 用户
+    participant FocusPage as 专注页面
+    participant Timer as 计时器
+    participant Alert as 警告系统
+    
+    User->>FocusPage: 触摸屏幕
+    FocusPage->>FocusPage: handleTouch()
+    FocusPage->>FocusPage: 检查冷却时间(2s)
+    alt 冷却时间已过
+        FocusPage->>Alert: handleDisturbance()
+        Alert->>Alert: disturbCount++
+        Alert->>Alert: showAlert=true (1秒)
+        Alert->>User: 显示警告Toast
+    end
+    
+    FocusPage->>Timer: 每秒更新
+    Timer->>FocusPage: updateTimer()
+    alt 剩余<5分钟
+        FocusPage->>User: 显示"专注中 (最后5分钟)"
+    else 剩余<1分钟
+        FocusPage->>User: 显示"专注中 (最后1分钟)"
+    end
+```
+
+***
+
+## 3. 详细变更分析
+
+### 🎯 专注页面逻辑增强（pages/focus/focus.js）
+
+**变更说明：** 新增完整的干扰检测机制，提升专注体验
+
+**新增数据字段：**
+
+| 字段名              | 类型      | 默认值   | 说明         |
+| :--------------- | :------ | :---- | :--------- |
+| `disturbCount`   | Number  | 0     | 干扰次数计数器    |
+| `showAlert`      | Boolean | false | 是否显示警告覆盖层  |
+| `lastTouchTime`  | Number  | 0     | 上次触摸时间戳    |
+| `TOUCH_COOLDOWN` | Number  | 2000  | 触摸冷却时间（毫秒） |
+
+**核心方法变更：**
+
+1. **`handleTouch()`** - 处理触摸开始事件
+   - 检查当前状态是否为专注模式
+   - 验证触摸冷却时间（2秒防抖）
+   - 触发干扰处理逻辑
+2. **`handleTap()`** - 处理点击事件
+   - 直接触发干扰处理（无冷却限制）
+3. **`handleDisturbance()`** - 统一干扰处理逻辑
+   ```javascript
+   // 核心逻辑
+   const newCount = this.data.disturbCount + 1
+   this.setData({ disturbCount: newCount })
+   this.setData({ showAlert: true })
+   setTimeout(() => {
+     this.setData({ showAlert: false })
+   }, 1000)
+   ```
+4. **`updateTimer()`** - 增强计时器更新
+   - 新增时间提醒逻辑：
+     - 剩余 < 1分钟：显示"专注中 (最后1分钟)"
+     - 剩余 < 5分钟：显示"专注中 (最后5分钟)"
+     - 其他：显示"专注中"
+
+***
+
+### 🎨 专注页面视觉重构（pages/focus/focus.wxml + .wxss）
+
+**变更说明：** 从单色背景升级为多层呼吸灯动画系统
+
+**模板结构变更：**
+
+```xml
+<!-- 新增三层呼吸灯背景 -->
+<view class="breathing-layer layer-1"></view>
+<view class="breathing-layer layer-2"></view>
+<view class="breathing-layer layer-3"></view>
+
+<!-- 新增干扰计数显示 -->
+<view class="disturb-count">干扰: {{disturbCount}}次</view>
+
+<!-- 新增警告覆盖层 -->
+<view class="alert-overlay {{showAlert ? 'active' : ''}}"></view>
+```
+
+**动画系统重构：**
+
+| 动画名称       | 持续时间 | 延迟 | 缩放范围      | 透明度范围      |
+| :--------- | :--- | :- | :-------- | :--------- |
+| `breathe1` | 5s   | 0s | 0.6 → 1.5 | 0.3 → 1.0  |
+| `breathe2` | 6s   | 1s | 0.4 → 1.8 | 0.2 → 0.7  |
+| `breathe3` | 7s   | 2s | 0.3 → 2.0 | 0.15 → 0.5 |
+
+**状态颜色方案：**
+
+| 状态   | 主色调             | 渐变效果      |
+| :--- | :-------------- | :-------- |
+| 专注模式 | `#00b894` (绿色)  | 三层绿色径向渐变  |
+| 休整模式 | `#fdcb6e` (黄色)  | 三层黄色径向渐变  |
+| 警告状态 | `#e17055` (橙红色) | 80%透明度覆盖层 |
+
+***
+
+### 📄 首页功能扩展（pages/index/index.js + .wxml + .wxss）
+
+**变更说明：** 新增许可证弹窗功能和呼吸灯背景
+
+**新增方法：**
+
+| 方法名                   | 功能                               |
+| :-------------------- | :------------------------------- |
+| `openLicenseModal()`  | 打开许可证弹窗（设置 `showLicense: true`）  |
+| `closeLicenseModal()` | 关闭许可证弹窗（设置 `showLicense: false`） |
+
+**许可证弹窗结构：**
+
+```xml
+<view class="license-modal" wx:if="{{showLicense}}">
+  <view class="license-mask" bindtap="closeLicenseModal"></view>
+  <view class="license-content">
+    <view class="license-header">
+      <text class="license-title">Apache License</text>
+      <view class="license-close" bindtap="closeLicenseModal">×</view>
+    </view>
+    <scroll-view scroll-y class="license-body">
+      <!-- 完整的 Apache 2.0 许可证文本 -->
+    </scroll-view>
+  </view>
+</view>
+```
+
+**首页呼吸灯动画：**
+与专注页面类似，首页也添加了三层呼吸灯背景，但使用统一的绿色主题（`#00b894`），营造一致的视觉体验。
+
+***
+
+### ⚙️ 项目配置新增（project.private.config.json）
+
+**新增配置文件：**
+
+```json
+{
+  "libVersion": "3.15.2",
+  "projectname": "TheTomatoLight4Wechat",
+  "setting": {
+    "urlCheck": true,
+    "coverView": true,
+    "lazyloadPlaceholderEnable": false,
+    "skylineRenderEnable": false,
+    "preloadBackgroundData": false,
+    "autoAudits": false,
+    "showShadowRootInWxmlPanel": true,
+    "compileHotReLoad": true
+  }
+}
+```
+
+**配置说明：**
+
+- **libVersion**: 微信小程序基础库版本 3.15.2
+- **compileHotReLoad**: 启用热重载，提升开发效率
+- **urlCheck**: 启用 URL 安全检查
+- **skylineRenderEnable**: 禁用 Skyline 渲染引擎（使用 WebView）
+
+***
+
+## 4. 影响与风险评估
+
+### ⚠️ 破坏性变更
+
+无破坏性变更，所有修改为新增功能或视觉优化。
+
+### 🔍 测试建议
+
+**功能测试：**
+
+1. ✅ **干扰检测功能**
+   - 在专注模式下触摸屏幕，验证干扰计数增加
+   - 验证警告覆盖层显示1秒后自动消失
+   - 验证2秒冷却时间内重复触摸不会增加计数
+2. ✅ **时间提醒功能**
+   - 验证剩余5分钟时显示"专注中 (最后5分钟)"
+   - 验证剩余1分钟时显示"专注中 (最后1分钟)"
+3. ✅ **状态切换**
+   - 验证专注模式（绿色呼吸灯）
+   - 验证休整模式（黄色呼吸灯）
+   - 验证番茄周期完成后自动返回首页
+4. ✅ **许可证弹窗**
+   - 点击"查看开源许可证"按钮打开弹窗
+   - 点击遮罩层或关闭按钮关闭弹窗
+   - 验证弹窗内容可滚动
+
+**性能测试：**
+
+- ⚡ 验证三层呼吸灯动画流畅度（60fps）
+- ⚡ 验证计时器精度（±1秒误差内）
+- ⚡ 验证长时间运行无内存泄漏
+
+**兼容性测试：**
+
+- 📱 验证在不同屏幕尺寸下的显示效果
+- 📱 验证在微信小程序基础库 3.15.2 上的兼容性
+
+***
+
+## 5. 代码质量观察
+
+### ✅ 优点
+
+- **用户体验优化：** 干扰检测功能有效提升专注效果
+- **视觉一致性：** 呼吸灯动画在首页和专注页面保持一致
+- **代码结构清晰：** 干扰检测逻辑独立封装，易于维护
+- **合规性：** 添加完整的开源许可证，符合开源规范
+
+### 💡 改进建议
+
+1. **干扰阈值配置：** 考虑将干扰警告阈值（如3次后显示更强烈警告）配置化
+2. **数据持久化：** 考虑将干扰次数保存到本地存储，用于统计分析
+3. **动画性能优化：** 对于低端设备，可考虑减少呼吸灯层数或降低动画复杂度
+
+***

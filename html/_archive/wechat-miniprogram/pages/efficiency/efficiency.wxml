@@ -1,0 +1,34 @@
+<!--pages/efficiency/efficiency.wxml — P3 效率面板（只给 A/B/C，不给百分比/分值/排名）-->
+<view class="container">
+  <view class="breathing-layer layer-1"></view>
+  <view class="breathing-layer layer-2"></view>
+  <view class="breathing-layer layer-3"></view>
+
+  <view class="panel">
+    <view class="panel-title">📊 效率面板</view>
+    <view class="panel-sub">按知识点独立分档 · {{bandNote}}</view>
+
+    <view class="empty" wx:if="{{empty}}">
+      暂无数据——完成专注会话并在「产出关联」打勾知识点后，这里给出 A/B/C
+    </view>
+
+    <view class="card anchor-card" wx:for="{{rows}}" wx:key="anchor">
+      <view class="anchor-head">
+        <text class="anchor-name">📌 {{item.anchor}}</text>
+        <view class="grade grade-{{item.grade}}">{{item.grade}}</view>
+      </view>
+      <view class="grade-label">{{item.grade_label}}</view>
+
+      <view class="card-row">
+        {{item.rounds}} 轮 · 打断 {{item.breaks}} 次 · 产出打勾 {{item.output_done}} 项
+      </view>
+
+      <view class="weak" wx:if="{{item.weak_points.length > 0}}">
+        <view class="weak-title">薄弱点</view>
+        <view class="weak-item" wx:for="{{item.weak_points}}" wx:key="index">· {{item}}</view>
+      </view>
+
+      <view class="rest" wx:if="{{item.rest_reminder}}">☕ {{item.rest_reminder}}</view>
+    </view>
+  </view>
+</view>

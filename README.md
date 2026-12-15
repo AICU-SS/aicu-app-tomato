@@ -1,0 +1,49 @@
+# aicu-app-tomato — 番茄灯应用仓（app 级子仓）
+
+> 结构规约：**app 目录本身就是 git 根**。本仓包含该 app 的全部代码，不再拆成
+> `-fw` / `-wechat` 多个独立仓。
+> 立档：2026-12-15（文档治理 Phase B 前置 · 仓结构归并）。
+
+## 1. 目录分工
+
+| 目录 | 内容 |
+|---|---|
+| `fw/` | 番茄灯固件 + C6 通用固件（Level 1 起步），含 `Firmware/now/v2.0.0/` 与 PC 模拟器 |
+| `html/` | HTML 调试台 + 协议级 mock（无硬件可开发）|
+| `wechat/` | 预留（当前为空目录；小程序侧未落地）|
+
+## 2. 仓结构变更说明（2026-12-15）
+
+本仓由两个独立仓合并而来：
+
+| 原仓 | 原远端 | 并入位置 | 历史 |
+|---|---|---|---|
+| aicu-app-tomato-fw | `gitee.com/aicu-ss/aicu-app-tomato-fw` | `fw/` | 旧仓保留只读档案 |
+| aicu-app-tomato-wechat | `gitee.com/aicu-ss/aicu-app-tomato-wechat` | `html/` | 同上 |
+
+两处历史遗留问题在此一并记录：
+
+1. **命名错位**：本地目录一直叫 `html/`，远端仓却叫 `aicu-app-tomato-wechat`。合并后以**本地目录名 `html/` 为准**（它装的是 HTML 调试台，不是小程序）。
+2. **`wechat/` 是空目录**：git 不跟踪空目录，它不会进入版本库，只是文件系统残留。小程序侧真正动工时再决定是复用它还是另起。
+
+**代价**：合并采用"重开初始提交"而非 subtree（CONSTRAINTS §一.1 禁 subtree/submodule），逐行历史不连续。旧仓 `.git` 已完整备份至
+`AICU-SS/_archive/merged-repos-2026-12-15/`。
+
+## 3. 常用入口
+
+```powershell
+# 固件模拟器（PC，无需 ESP32 工具链）
+cd fw/Firmware/now/v2.0.0/sim
+make test          # 6 场景 + 断言测试
+make test-api      # 45 断言，含 SHA-256 KAT v1 12 向量
+
+# 无硬件调试台
+cd html
+node web/serve.js  # 选 mock 通道
+```
+
+## 4. 与主仓的关系
+
+- `specs/`（主仓）只读：`aicu_bus_protocol.h` 等契约头文件，本仓只消费不改。
+- `impl/`（主仓）是公共实现母版：`fw/Firmware/now/v2.0.0/sim/sha256.c/h` 是它的抄本，由 `vendor_impl.ps1` 同步。
+- `sim/stub_sha256.h` 保留为 **mbedtls 签名适配层**（转调 vendored `sha256.h`），算法不再在本仓存第二份；真机走 ESP32 自带 mbedtls。
