@@ -2,7 +2,7 @@
 //
 // 依据：apps/CUSTOM-SPEC.md §13（字段表）§14（capability）§15（协议）§16（覆盖层）§19（断言表）
 //
-// 覆盖：M 声明（11） / P 协议（4） / O 覆盖层（3）
+// 覆盖：M 声明（16，含生理数据红档） / P 协议（4） / O 覆盖层（3）
 
 'use strict';
 
@@ -169,15 +169,57 @@ t('M10 record.write / gpio.1 是"格式上不存在"→ E_FORBIDDEN，不是 E_C
   });
 });
 
-t('M11 sensor.declare 不蕴含 sensor.read；逐类授权才算能读', () => {
+t('M11 sensor.declare 不蕴含 sensor.read；sensor.read 声明即得非红档全部类型', () => {
   const caps = ['sensor.declare'];
   ok(A.opAllowed(caps, 'sensor.list'), 'declare 能 list');
   notOk(A.opAllowed(caps, 'sensor.subscribe'), 'declare 不能 subscribe');
-  notOk(A.canRead(caps, 'hr'));
-  ok(A.canRead(['sensor.read.hr'], 'hr'), '逐类声明后可读');
-  notOk(A.canRead(['sensor.read.hr'], 'spo2'), '不能顺带读 spo2');
-  // sensor.read 整体声明但不分类型：subscribe 允许，具体类型由运行期再核
+  notOk(A.canRead(caps, 'pir'), '只 declare 读不到数值');
+  // 2026-12-16 定：默认给，声明一条即可，不再逐类申请
+  ok(A.canRead(['sensor.read'], 'pir'), '声明 sensor.read 就能读非红档');
+  ok(A.canRead(['sensor.read.pir'], 'pir'), '精确声明仍然有效（便于审计）');
+  notOk(A.canRead(['sensor.read.pir'], 'light'), '精确声明不顺带别的类型');
   ok(A.opAllowed(['sensor.read'], 'sensor.subscribe'));
+});
+
+t('M12 生理数据红档：基名不覆盖，只有签名 App 能读', () => {
+  ok(A.VITAL_TYPES.length >= 4, '红档清单不该为空');
+  for (const ty of A.VITAL_TYPES) {
+    notOk(A.canRead(['sensor.read'], ty), ty + ' 不许被基名带出去');
+    notOk(A.canRead(['sensor.read.' + ty], ty), ty + ' 逐类声明同样不够');
+    ok(A.canRead(['sensor.read'], ty, A.TRUST.SIGNED), ty + ' 签名后可读');
+  }
+});
+
+t('M13 非签名 App 点名要红档 → 整份拒收，且码必须真是 E_CAP（不能是 undefined）', () => {
+  const m = clone(A.sample());
+  m.capabilities = ['sensor.read.spo2'];
+  const res = A.validate(m);
+  notOk(res.ok, '红档必须装不进去');
+  ok(res.errors.some((e) => e.code === A.MERR.CAP && e.path === 'capabilities'),
+    '必须是 E_CAP 且指向 capabilities，实际：' + JSON.stringify(res.errors));
+});
+
+t('M14 trust 只认 user / signed，自封别的值拒收', () => {
+  const m = clone(A.sample());
+  m.trust = 'admin';
+  const res = A.validate(m);
+  notOk(res.ok);
+  ok(hasCode(res, A.MERR.ARG));
+  eq(pathOf(res, A.MERR.ARG), 'trust');
+});
+
+t('M15 trust=signed 的 App 才能声明红档（正例：不该误伤）', () => {
+  const m = clone(A.sample());
+  m.trust = A.TRUST.SIGNED;
+  m.capabilities = ['sensor.read', 'sensor.read.hr'];
+  m.requires = ['hr'];
+  const res = A.validate(m);
+  ok(res.ok, '签名 App 声明红档应通过：' + JSON.stringify(res.errors));
+});
+
+t('M16 码表完整性：MERR / ERR 的每个值都是非空字符串（防 undefined 恒等假绿）', () => {
+  for (const k of Object.keys(A.MERR)) ok(typeof A.MERR[k] === 'string' && A.MERR[k].length > 0, 'MERR.' + k + ' 不是有效码');
+  for (const k of Object.keys(A.ERR)) ok(typeof A.ERR[k] === 'string' && A.ERR[k].length > 0, 'ERR.' + k + ' 不是有效码');
 });
 
 // ── P. 页面协议 ───────────────────────────────────────────────────────

@@ -40,9 +40,17 @@ const CAP = {
   'sensor.declare': { level: 'green', desc: '知道设备声明支持哪些传感器（不含数值）' },
   'consent.state': { level: 'green', desc: '读同意状态' },
   'config.snapshot': { level: 'yellow', desc: '读配置快照' },
-  'sensor.read': { level: 'yellow', desc: '按类订阅数值（逐类授权）' }
+  'sensor.read': { level: 'yellow', desc: '读传感器数值（声明即得非红档全部类型）' }
 };
 const CAP_LIST = Object.keys(CAP);
+
+// ── 生理数据红档（§14.2，2026-12-16 定）──────────────────────────────
+// 默认给不等于全给：这四个类型只有签名 App 能读，**基名 sensor.read 一律不覆盖**。
+// 理由不是"更安全"，是责任：这些数值一旦流出，出事时说不清它被拿去做了什么。
+const VITAL_TYPES = ['hr', 'spo2', 'bp', 'ecg'];
+
+// 信任级别：缺省 user。signed 由签名流程写入，页面不可自证。
+const TRUST = { USER: 'user', SIGNED: 'signed' };
 
 // 格式上不存在的三类：出现即整份拒收，不是 E_CAP
 const FORBIDDEN_CAP_PREFIX = ['record.', 'gpio.', 'firmware.', 'flash.', 'bus.'];
@@ -73,7 +81,10 @@ const MERR = {
   ARG: 'E_ARG',
   REQUIRED: 'E_REQUIRED',
   FORBIDDEN: 'E_FORBIDDEN',
-  TYPE: 'E_TYPE'
+  TYPE: 'E_TYPE',
+  // 校验期也需要 E_CAP：白名单外声明与红档越权都归这一码。
+  // 早先只把它定义在运行期 ERR 表里，导致 checkCaps 产出的 code 是 undefined。
+  CAP: 'E_CAP'
 };
 
 // 限流上限（条/秒）。页面只能把 limits 改得更严，不能更宽。
@@ -267,6 +278,19 @@ function checkCaps(m, errors) {
     const base = c.indexOf('sensor.read.') === 0 ? 'sensor.read' : c;
     if (CAP_LIST.indexOf(base) < 0) errors.push(err(MERR.CAP, p, c + ' 不在白名单，缺声明即无权'));
   });
+
+  // trust 只认两个字面量，且页面不能自封 signed（写入权在签名流程，不在 manifest 作者）
+  if (m.trust !== undefined && m.trust !== TRUST.USER && m.trust !== TRUST.SIGNED) {
+    errors.push(err(MERR.ARG, 'trust', '只能是 user / signed，收到 ' + JSON.stringify(m.trust)));
+  }
+  const trust = m.trust === TRUST.SIGNED ? TRUST.SIGNED : TRUST.USER;
+
+  // 红档：非签名 App 只要点名要就整份拒收，不给"装了才发现读不到"的假界面
+  const asked = caps.filter((c) => typeof c === 'string' && c.indexOf('sensor.read.') === 0 &&
+    VITAL_TYPES.indexOf(c.slice('sensor.read.'.length)) >= 0);
+  if (asked.length && trust !== TRUST.SIGNED) {
+    errors.push(err(MERR.CAP, 'capabilities', asked.join(',') + ' 属生理数据红档（' + VITAL_TYPES.join('/') + '），只有签名 App 可读；声明 sensor.read 也不覆盖'));
+  }
 }
 
 function checkLimits(m, errors) {
@@ -321,16 +345,25 @@ function validate(manifest) {
       (!Array.isArray(manifest.requires) || !manifest.requires.length)) {
     warnings.push(err(MERR.ARG, 'requires', '声明了 sensor.read 但没写 requires：运行期按空集处理'));
   }
+  if (manifest.trust !== TRUST.SIGNED && Array.isArray(manifest.requires)) {
+    const wanted = manifest.requires.filter((t) => VITAL_TYPES.indexOf(t) >= 0);
+    if (wanted.length) warnings.push(err(MERR.ARG, 'requires', wanted.join(',') + ' 属红档，非签名 App 运行期永远拿不到值'));
+  }
 
   return { ok: errors.length === 0, errors: errors, warnings: warnings };
 }
 
 // ── 派生查询 ─────────────────────────────────────────────────────────
-// sensor.declare 不蕴含 sensor.read（§14）：这两件事是两个授权
-function canRead(capabilities, type) {
+// sensor.declare 不蕴含 sensor.read（§14）：这两件事是两个授权。
+// 2026-12-16 起默认给：声明 sensor.read 即可读**非红档**的全部类型，不再逐类申请；
+// 精确声明 sensor.read.<type> 仍然有效（写出来便于审计）。
+// 红档是唯一硬例外：生理数据即使声明了基名也不放行，必须 trust=signed。
+function canRead(capabilities, type, trust) {
   const caps = capabilities || [];
-  if (caps.indexOf('sensor.read.' + type) >= 0) return true;
-  return false;
+  const vital = VITAL_TYPES.indexOf(type) >= 0;
+  if (vital && (trust || TRUST.USER) !== TRUST.SIGNED) return false;
+  if (caps.indexOf('sensor.read') >= 0) return true;
+  return caps.indexOf('sensor.read.' + type) >= 0;
 }
 
 function isDeclared(capabilities, cap) {
@@ -432,6 +465,8 @@ module.exports = {
   KINDS,
   CAP,
   CAP_LIST,
+  VITAL_TYPES,
+  TRUST,
   FORBIDDEN_CAP_PREFIX,
   L3_KEYS,
   OPS,

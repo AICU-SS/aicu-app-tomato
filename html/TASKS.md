@@ -287,3 +287,9 @@
   `ctx_hash` 明确**不是密码学摘要**（16 字节稳定指纹 + 版本字节），要抗碰撞换固件侧 SHA-256。
   新增错误只改 catalog 一行 + 一个谓词 + 一条测试，不改 `dual-control.js`（08 §5 T6）。
   08 号文档状态由「规约（未落码）」改为「已落码 v1.1」，并补 §1.1 落码时定下的四条。
+- **2026-12-16**：**CUSTOM-SPEC §20 三问拍板并落码**（豆包AI，S9 轮）。
+  ① `sensor.read` 默认给（声明一条即得非红档全部类型）；② 生理数据红档 `hr/spo2/bp/ecg` 只有签名 App 可读，
+  基名不覆盖 + 点名即整份拒收（`E_CAP`）+ `trust` 只认 `user`/`signed`；③ 声音三通道字段暂不加，但演进路径定死
+  （可选字段 + 缺省 `'buzzer'` + `schemaVersion` 升 2，前提是校验器对未知顶层字段不报错）。
+  顺手修：`MERR` 缺 `CAP` 导致 `checkCaps` 长期产出 `code: undefined`，而测试两边同为 undefined 恒真、把 bug 藏住 →
+  补 `MERR.CAP='E_CAP'` + 加 M16「码表每个值必须是非空字符串」。`test_app_manifest.js` 24→29，全仓 **537/537（25 套）**。
