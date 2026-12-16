@@ -52,12 +52,14 @@ function createMixer(opts) {
   // 依据 RECORD-SPEC.md §6：先 mul 后 ceil。
   //   ceil 是"最终值不许超过多少"，必须先做完所有缩放再钳；
   //   反过来先钳再乘，等于允许任意值通过乘系数越过上限。
-  const MOD_TYPE = { MUL: 'mul', CEIL: 'ceil' };
+  // warm 不参与亮度求值，只透传给灯端调色温——但它必须是同一套 modifier 机制里的一等公民，
+  // 否则色温就只能走另一条通道，断连之后必然和亮度对不上（一个 0.3 的包络、一个 0.7 的色温，谁也没记住谁）。
+  const MOD_TYPE = { MUL: 'mul', CEIL: 'ceil', WARM: 'warm' };
 
   function setModifier(id, spec, t) {
     const s = spec || {};
-    if (s.type !== MOD_TYPE.MUL && s.type !== MOD_TYPE.CEIL) {
-      throw new Error('setModifier: type 只能是 mul / ceil，实际 ' + JSON.stringify(s.type));
+    if (s.type !== MOD_TYPE.MUL && s.type !== MOD_TYPE.CEIL && s.type !== MOD_TYPE.WARM) {
+      throw new Error('setModifier: type 只能是 mul / ceil / warm，实际 ' + JSON.stringify(s.type));
     }
     const v = Number(s.value);
     if (!Number.isFinite(v)) throw new Error('setModifier: value 必须是有限数');
@@ -96,6 +98,7 @@ function createMixer(opts) {
     for (const m of list) {
       if (m.applied && m.type === MOD_TYPE.CEIL) v = Math.min(v, m.value);
     }
+    // warm 不钳值：它是颜色，不是亮度。硬塞进亮度链会让"夜里偏暖"变成"夜里变暗"。
     return clamp01(v / 100) * 100;
   }
 

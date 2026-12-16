@@ -32,6 +32,7 @@
 //   test_err_channel.js S8 错误目录与通道：三档/入口条件/I1不丢I2不重I3不乱序/背压/下行不解除保护（31 项，B38 + decision 08）
 //   test_config_layers.js   S12 覆盖层：编辑闸门/diff 可表达/更严者合流/编辑日志（20 项，§16）
 //   test_idle_window.js S13 空闲窗口：静默段识别/借位不推迟主 App/借不到就给时刻（11 项，§14）
+//   test_daylight.js    S14 环境光包络：日出日落/天气系数/降级显式/上限+色温（15 项，§23）
 //   test_config_snapshot.js S12 配置留痕：先封印后生效/hash 链/重放/容量（16 项，§16 判定 2）
 //   test_app_trust.js   S9 信任根：包字节确定/真 ECDSA 验签/两级信任合成/红档联动（20 项，§14.2 + §21）
 //   test_pairing.js     S6 设备标签：8段量化/亮度曲线/循环调档/霍尔一次性凭证/户内扁平控制（25 项，decision 07）
@@ -71,7 +72,8 @@ const suites = [
   'test_app_trust.js',
   'test_config_layers.js',
   'test_config_snapshot.js',
-  'test_idle_window.js'
+  'test_idle_window.js',
+  'test_daylight.js'
 ];
 
 // 套件注释里带着「测什么」，用它自动生成文档表格——

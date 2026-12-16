@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ 29 个 Node 测试全绿（617 项）**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ 30 个 Node 测试全绿（632 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -52,6 +52,7 @@
 | 同意 | `core/consent-gate.js` | 只能由数据主体授权；物理撤回独立入口；未同意记 `NOT_MEASURED + NO_CONSENT` |
 | 时序 | `core/sample-arbiter.js` | 采样窗口与调光窗口统一分配（`B11 §3.4` 代码化）+ 让路钳制 `superpose()` |
 | **覆盖层** | `core/config-layers.js` | 谁能改什么（`SEALED` 清单）/ 单条 `diff` / 数值取更严者 / 叶子级合流（嵌套与点路径两种写法）/ 编辑日志带 `layer`+`seq`；宿主 `configOf()` 已接线 |
+| **环境光包络** | `core/daylight.js` | 日出日落（NOAA 简化式，离线可算）+ 天气系数 → `ceil` 压上限、`mul` 整体收、`warm` 偏暖；拿不到天气显式标降级 |
 | **空闲窗口** | `core/idle-window.js` | 主 App 长占用期间，副 App 借它暗下去的静默段；不推迟主 App 结束、不改主 App 曲线、借不到就给时刻 |
 | **配置留痕** | `core/config-snapshot.js` | 先封印后生效、hash 链 + `seq` 连续校验、从留痕重放、容量截断显式标记 |
 | **信任** | `core/app-trust.js` | 包字节布局 + 真 ECDSA 验签 + 两级信任（claimed 只提示、verified 才授权）；红档的唯一入口 |
@@ -89,7 +90,7 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 29 个 Node 测试（617 项断言全绿）
+# 3. 跑 30 个 Node 测试（632 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
@@ -102,12 +103,12 @@ node web/build.js
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核（36 个 .js，零 wx.* 依赖）
+├── core/           ← 🔵🟠🟣 三层中立内核（37 个 .js，零 wx.* 依赖）
 ├── tools/          ← check-app.js：自制 App 离线校验（CUSTOM-SPEC §17 步骤 3）
 ├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格 + 改造边界（README.md / RECORD-SPEC.md / CUSTOM-SPEC.md）
 ├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 29 个 Node 测试套件（617 项全绿）
+├── tests/          ← 30 个 Node 测试套件（632 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）
