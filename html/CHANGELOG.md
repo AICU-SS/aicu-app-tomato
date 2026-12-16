@@ -8,7 +8,12 @@
 
 - **`core/config-layers.js`**（20 项）：`SEALED` 路径清单在**编辑入口**就挡住语义/授权字段（`id`/`version`/`kind`/`entry`/`capabilities`/`trust`/`requires`/`limits`，子树写法同样拒）；`diffOf` 把两份配置的差异列成 `{path, from, to}`；`editsToDiffs` 换算成**净变化**（改了又改回原值 → 不产生 diff）；`resolveAll` 全量合流并记每一项的出处；`createEditLog` 带 `layer` + `seq`，被拒的编辑不占号。
 - **`core/config-snapshot.js`**（16 项）：`record()` **先落账本再返回 ok**，账本写不进去就 `{ok:false, reason:'ledger-unavailable'}`，编辑不该生效；`session` 层明确拒收而非静默跳过；`verifyChain()` 查三条——`prevHash` 接连、内容与摘要相符、**`seq` 连续**；`current()` 从留痕重放配置；容量 512 条，丢最旧并给链首打 `chainTruncated`。
-- 全仓 **598/598（28 套）**，bundle 29 模块（这两个纯 JS 能进 bundle，改造台要在页面里算 diff）。
+- **宿主接线（同日补）**：`install(manifest, {layers})` 装载时就把覆盖层合流算成 `effective`，`configOf(id)` 取用，`run()` 改读 `effective` 而不是 `manifest`。三个新断言 G6–G9 守着；宿主从 33 项到 **37 项**，全仓 **603/603**。
+  - 接线当场炸出一个真 bug：`mergeLayer` 是**叶子级**函数（看路径最后一段决定取 min 还是取高），而 `resolveAll` 只遍历**顶层键**。用户只想改 `phases.focus.duration`，传进去的 path 却是 `'phases'`，命中兜底分支 `return b`——**整个 phases 被替换，curve 一起没了**，`run()` 直接报"没有可执行的曲线"。修法是把一层 values 展开成叶子路径再合流（`leafPaths`）。
+  - 展开还要认**两种写法**：改造台表单产出嵌套对象，编辑日志产出点路径（`'phases.focus.duration'`）。只认前者的话，从日志重放会读出一堆 `undefined`——"在界面上改"和"从日志重放"会得到两种灯。M7 断言守着两者等价。
+  - 往 `id` 这类字段写：**不拒绝整个 App**（灯不该停在一个说不清的状态），但报 `E_SEALED` 告警 + `install.sealed-ignored` 留痕，`effective.id` 保持原值。
+
+- 全仓 **603/603（28 套）**，bundle 29 模块（这两个纯 JS 能进 bundle，改造台要在页面里算 diff）。
 
 **四个踩出来的坑，都是「两套表示法在交界处撞」**：
 

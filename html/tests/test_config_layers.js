@@ -202,5 +202,18 @@ t('L3 日志直接喂给合流，得到的就是"这份配置凭什么是这样"
   eq(r.sources['phases.focus.duration'], 'l1');
 });
 
+
+t('M7 嵌套对象与点路径两种写法，合流出同一结果', () => {
+  // 改造台的表单产出嵌套对象；编辑日志产出点路径。两条路必须汇到同一份配置，
+  // 否则「在界面上改」和「从日志重放」会得到两种灯。
+  const base = { phases: { focus: { duration: 1500000, curve: { type: 'ramp', from: 40, to: 0 } } }, sound: { repeat: 3 } };
+  const nested = L.resolveAll(base, [{ layer: 'l0', values: { phases: { focus: { duration: 600000 } } } }]);
+  const dotted = L.resolveAll(base, [{ layer: 'l0', values: { 'phases.focus.duration': 600000 } }]);
+  eq(JSON.stringify(nested.config), JSON.stringify(dotted.config));
+  eq(nested.config.phases.focus.duration, 600000);
+  // 关键：只改 duration，curve 必须还在（mergeLayer 是叶子级的，整对象替换会把它吃掉）
+  eq(nested.config.phases.focus.curve.type, 'ramp');
+});
+
 console.log('\n# pass ' + pass + ' / ' + (pass + fail));
 if (fail) process.exit(1);

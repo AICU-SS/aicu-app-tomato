@@ -370,5 +370,44 @@ t('C4 tick 输出是灯端能直接吃的命令形状', () => {
 
 // ── 汇总 ──────────────────────────────────────────────────────────────
 
+
+t('G6 不带覆盖层：effective 与 manifest 同值（接线不改变原行为）', () => {
+  const { host } = mkHost();
+  const r = host.install(clone(NIGHT));
+  ok(r.ok);
+  const cfg = host.configOf(NIGHT.id);
+  eq(cfg.phases.focus.duration, NIGHT.phases.focus.duration);
+  eq(cfg.priority, NIGHT.priority);
+});
+
+t('G7 用户把 25 分钟改成 1 小时：effective 仍取更严者（手抄更松不生效，但会进 sources）', () => {
+  const { host } = mkHost();
+  const r = host.install(clone(NIGHT), { layers: [{ layer: 'l0', values: { phases: { focus: { duration: 3600000 } } } }] });
+  ok(r.ok);
+  const cfg = host.configOf(NIGHT.id);
+  eq(cfg.phases.focus.duration, NIGHT.phases.focus.duration, '还是要 25 分钟');
+  eq(r.configSources['phases.focus.duration'], 'l0', '但要知道这条被用户碰过');
+});
+
+t('G8 往 id 里写：不拒绝整个 App，但要报 E_SEALED 且 id 不变', () => {
+  const { host } = mkHost();
+  const r = host.install(clone(NIGHT), { layers: [{ layer: 'l1', values: { id: 'user.evil@9' } }] });
+  ok(r.ok, '不该因为一个脏字段就装不上');
+  eq(host.configOf(NIGHT.id).id, NIGHT.id, '身份字段不许被改写');
+  const w = (r.warnings || []).filter((x) => x.code === 'E_SEALED');
+  eq(w.length, 1, '必须留一条告警：' + JSON.stringify(r.warnings));
+  ok(w[0].msg.indexOf('id') >= 0);
+});
+
+t('G9 run 读的是 effective，不是 manifest：覆盖层真能改到灯', () => {
+  const { host } = mkHost();
+  // 用更短的 duration 试更严者：l0 改短 → 该生效
+  const shortMs = 600000;
+  host.install(clone(NIGHT), { layers: [{ layer: 'l0', values: { phases: { focus: { duration: shortMs } } } }] });
+  const r = host.run(NIGHT.id, 'focus');
+  ok(r.ok, JSON.stringify(r));
+  eq(r.duration, shortMs, '宿主跑的是合流后的 duration');
+});
+
 console.log('\n# pass ' + pass + ' / ' + (pass + fail));
 if (fail) process.exit(1);

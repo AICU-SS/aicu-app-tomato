@@ -149,6 +149,31 @@ function editsToDiffs(base, edits) {
 // ── 合流：给出最终配置 + 每一项的出处 ────────────────────────────────
 // 与 resolveLayers 的区别：那个是"一条路径问最终值"，这个是"整份配置一起算并记来源"。
 // 后者是快照与改造台真正需要的东西——只算一条，就说不清"这份配置凭什么是这样"。
+// 把一层 values 展开成叶子路径。
+// 为什么必须展开：mergeLayer 是**叶子级**函数（它看路径最后一段决定取 min 还是取高）。
+// 只传顶层键的话，path='phases' 会命中 mergeLayer 的兜底分支 `return b`——整个 phases 被替换，
+// 用户只想改 duration，curve 就一起没了。这个 bug 在宿主接线的 G9 上当场炸出来。
+// 数组与标量都算叶子：数组要整体替换，不能按下标合流。
+// 返回 [{path, value}]。**两种写法都要认**：嵌套对象（改造台表单产出的）与点路径（编辑日志产出的）。
+// 键名自带「.」就整条当路径，不再拼前缀也不下钻——否则 'phases.focus.duration' 会被当成
+// 一个名叫 "phases.focus.duration" 的字面键，合流时读出来是 undefined。
+function leafPaths(obj, prefix) {
+  const out = [];
+  for (const k of Object.keys(obj)) {
+    const v = obj[k];
+    if (k.indexOf('.') >= 0) { out.push({ path: k, value: v }); continue; }
+    const p = prefix ? prefix + '.' + k : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const sub = leafPaths(v, p);
+      if (sub.length === 0) out.push({ path: p, value: v });   // 空对象本身当叶子
+      for (const x of sub) out.push(x);
+    } else {
+      out.push({ path: p, value: v });
+    }
+  }
+  return out;
+}
+
 function resolveAll(base, stack) {
   const layers = Array.isArray(stack) ? stack : [];
   const config = JSON.parse(JSON.stringify(base));
@@ -157,10 +182,11 @@ function resolveAll(base, stack) {
   for (const layer of layers) {
     if (LAYERS.indexOf(layer.layer) < 0) throw new Error('未知覆盖层：' + layer.layer);
     const values = layer.values || {};
-    for (const path of Object.keys(values)) {
-      if (isSealed(path)) continue;            // 静默跳过？不。见下
+    for (const leaf of leafPaths(values)) {
+      const path = leaf.path;
+      if (isSealed(path)) continue;            // 这里静默跳过，由 sealedViolations() 单独报出来
       const prev = getPath(config, path);
-      let next = values[path];
+      let next = leaf.value;
 
       if (path === 'priority') {
         const a = prioNum(prev);
@@ -232,6 +258,7 @@ function createEditLog() {
 }
 
 module.exports = {
+  leafPaths,
   LAYERS,
   USER_PRIO_MAX,
   SEALED,

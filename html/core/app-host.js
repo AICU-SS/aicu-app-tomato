@@ -22,6 +22,7 @@
 const manifestApi = require('./app-manifest');
 const lightLib = require('./light');
 const palette = require('./palette');
+const layersApi = require('./config-layers');
 
 const { ABI, ERR, OPS, PRIO, VITAL_TYPES } = manifestApi;
 
@@ -140,7 +141,15 @@ function createAppHost(opts) {
       };
     }
 
+    // 装载时把覆盖层合流算一次，存成 effective —— 宿主从此只认这一份，
+    // 不再各处直接读 manifest.phases/ramp。否则同一条配置在宿主、页面、改造台三处
+    // 各有各的读法，迟早出现「界面显示 25 分钟，灯跑 150 分钟」。
     const id = manifest.id;
+    const resolved = layersApi.resolveAll(manifest, Array.isArray(opts && opts.layers) ? opts.layers : []);
+    const sealedBad = layersApi.sealedViolations
+      ? layersApi.sealedViolations((opts && opts.layers) || [])
+      : [];
+
     const old = apps.get(id);
     const wasDisabled = !!(old && old.disabled);
 
@@ -150,7 +159,9 @@ function createAppHost(opts) {
       failCount: wasDisabled ? old.failCount : 0,
       disabled: wasDisabled,
       trust: tr.verified,
-      claimedTrust: tr.claimed
+      claimedTrust: tr.claimed,
+      effective: resolved.config,
+      configSources: resolved.sources
     });
     note('install', id, (old ? 'replaced' : 'first') + ' trust=' + tr.verified);
 
@@ -169,7 +180,29 @@ function createAppHost(opts) {
         msg: 'manifest 自称 signed，但设备没有验过这个包，实际按 user 授权（红档不可读）'
       });
     }
-    return { ok: true, warnings: warnings, trust: tr.verified, claimedTrust: tr.claimed, downgraded: tr.downgraded };
+    if (sealedBad.length) {
+      // 有人往不可改的字段里写了东西。**不因为它脏就拒绝整个 App**（灯不该停在一个说不清的状态），
+      // 但也绝不能当没发生：逐条报出来，让改造台能指着说「这条你没资格改」。
+      note('install.sealed-ignored', id, sealedBad.map((x) => x.path).join(','));
+      warnings.push({
+        code: 'E_SEALED',
+        path: 'layers',
+        msg: '这些字段不接受覆盖，已忽略：' + sealedBad.map((x) => x.path).join(', ')
+      });
+    }
+
+    return {
+      ok: true, warnings: warnings, trust: tr.verified, claimedTrust: tr.claimed,
+      downgraded: tr.downgraded,
+      effective: resolved.config, configSources: resolved.sources
+    };
+  }
+
+  // 这台机器上某个 App 实际生效的配置（覆盖层合流结果）。
+  // 取不到就返回 null——调用方该退回 manifest，而不是猜一个。
+  function configOf(id) {
+    const a = apps.get(id);
+    return a ? a.effective : null;
   }
 
   function uninstall(id) {
@@ -213,7 +246,9 @@ function createAppHost(opts) {
     if (abortUntil > t) return fail(ERR.BUSY, '宿主中断中，剩余 ' + (abortUntil - t) + 'ms');
 
     const mf = entry.manifest;
-    const phases = mf.phases || {};
+    // 生效配置优先：没有覆盖层时 effective 就是 manifest 的等价深拷贝，行为不变
+    const cfg = entry.effective || mf;
+    const phases = cfg.phases || {};
     const phaseName = phase || (phases.focus ? 'focus' : Object.keys(phases)[0]);
     const ph = phases[phaseName];
 
@@ -424,6 +459,7 @@ function createAppHost(opts) {
 
   return {
     install,
+    configOf,
     uninstall,
     list,
     run,
