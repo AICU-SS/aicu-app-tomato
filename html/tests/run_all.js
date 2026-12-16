@@ -17,6 +17,7 @@
 //   test_witness_store.js S1 见证链落档：封印链/篡改检测/bootstrap 重载/reset/markOutput 链尾重写（6 项）
 //   test_proc_model.js  M8 S-A proc 契约层：注册表/封套归一化/派生/生命周期/at 预约/双消费对拍（41 项）
 //   test_proc_daemon.js M8 S-B PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE（40 项）
+//   test_write_arbiter.js W 写权仲裁：单写者/租约过期/CAS by seq/HTTP 协商通道（33 项）
 
 'use strict';
 
@@ -36,7 +37,8 @@ const suites = [
   'test_sensor_flow.js',
   'test_witness_store.js',
   'test_proc_model.js',
-  'test_proc_daemon.js'
+  'test_proc_daemon.js',
+  'test_write_arbiter.js'
 ];
 
 let totalPass = 0;

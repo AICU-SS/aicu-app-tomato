@@ -26,6 +26,7 @@ const fs = require('fs');
 const http = require('http');
 const { PROCS, normalizeProcEvent } = require('../core/proc-model');
 const { createWitnessStore } = require('../core/witness-store');
+const { createWriteArbiter } = require('../core/write-arbiter');
 
 const DEFAULT_BACKOFF_BASE_MS = 100;
 const DEFAULT_BACKOFF_CAP_MS = 5000;
@@ -76,11 +77,16 @@ function realSpawn(procId, storePath, logger) {
 }
 
 // ===== 默认 SSE 服务（零外部依赖，内置 http） =====
+// 读：GET /status（每 proc 快照，契约不变）+ GET /events（SSE 封印广播）+ GET /writer（写权快照）
+// 写：POST /claim /renew /release /write —— 多前端协商写权的唯一入口（03 §5 / 02 §10）
+//     两个前端同时要写时，只有一个能拿到 token；被拒方收到明确 reason，不静默失败。
 function createSSEServer(opts) {
   const o = opts || {};
   const logger = o.logger || _noop;
   const port = (o.port === undefined ? 0 : o.port);
   const statusProvider = (typeof o.statusProvider === 'function') ? o.statusProvider : null;
+  const arbiter = o.arbiter || null;
+  const MAX_BODY = 8192;
   let server = null;
   const clients = new Set();
 
@@ -89,13 +95,64 @@ function createSSEServer(opts) {
     clients.forEach(res => { try { res.write(data); } catch (e) { clients.delete(res); } });
   }
 
+  // POST 写权通道：{ client, token, ttlMs, expectedSeq } → arbiter.* 的返回值原样回吐
+  // 拒绝必须有回执（reason），这是 02 §10.4 第 3 条：不许静默降级成「我以为成功了」。
+  function handleWrite(req, res, cors) {
+    if (!arbiter) {
+      res.writeHead(503, Object.assign({ 'Content-Type': 'application/json' }, cors));
+      res.end(JSON.stringify({ ok: false, reason: 'no-arbiter' }));
+      return;
+    }
+    let body = '';
+    let overflow = false;
+    req.on('data', (d) => {
+      if (overflow) return;
+      body += d;
+      if (body.length > MAX_BODY) overflow = true;   // 防大包打爆内存（本接口只收几个字段）
+    });
+    req.on('end', () => {
+      let p = {};
+      let parsed = true;
+      if (overflow) parsed = false;
+      else if (body.trim()) { try { p = JSON.parse(body); } catch (e) { parsed = false; } }
+      let out;
+      if (!parsed) out = { ok: false, reason: 'bad-body' };
+      else if (req.url === '/claim') out = arbiter.claim(p.client, { ttlMs: p.ttlMs });
+      else if (req.url === '/renew') out = arbiter.renew(p.token, { ttlMs: p.ttlMs });
+      else if (req.url === '/release') out = arbiter.release(p.token);
+      else out = arbiter.write(p.client, p.token, { expectedSeq: p.expectedSeq });
+      if (out && out.ok) broadcast({ writer: arbiter.status() });   // 写权变更即广播，所有前端同步看到「现在谁能写」
+      res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
+      res.end(JSON.stringify(out));
+    });
+  }
+
   function start(p) {
     return new Promise((resolve) => {
       server = http.createServer((req, res) => {
         const cors = { 'Access-Control-Allow-Origin': '*' };
+        // 预检：浏览器 fetch(JSON) 会先发 OPTIONS（跨端口时）
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, Object.assign({
+            'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type'
+          }, cors));
+          res.end();
+          return;
+        }
+        // 写权通道：唯一入口，四路线性分派
+        if (req.method === 'POST' && /^\/(claim|renew|release|write)$/.test(req.url)) {
+          handleWrite(req, res, cors);
+          return;
+        }
         if (req.url === '/status') {
           res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
           res.end(JSON.stringify(statusProvider ? statusProvider() : {}));
+          return;
+        }
+        if (req.url === '/writer') {
+          res.writeHead(200, Object.assign({ 'Content-Type': 'application/json' }, cors));
+          res.end(JSON.stringify(arbiter ? arbiter.status() : { mode: null, writer: null, seq: 0, writable: false }));
           return;
         }
         if (req.url === '/events' || req.url === '/stream') {
@@ -317,6 +374,11 @@ function createProcDaemon(opts) {
       : createTransport(o.transportName || 'mock-replay', o));
   const serverFactory = o.serverFactory;   // null = 不启用服务（测试用）
   const port = (o.port === undefined ? 0 : o.port);
+  // 写权仲裁：默认 W1 单写者；opts.arbiterMode='lease' 升 W2（02 §10.3）
+  const arbiter = o.arbiter || createWriteArbiter({
+    mode: o.arbiterMode, now: now, defaultTtlMs: o.writeTtlMs,
+    logger: (m) => logger(m)
+  });
 
   const storePathFor = (procId, role) =>
     path.join(dataDir, 'proc_' + procId + (role === 'verifier' ? '_ctrl' : '') + '.json');
@@ -354,7 +416,7 @@ function createProcDaemon(opts) {
     }
     transport.start(_dispatch);
     if (serverFactory) {
-      server = serverFactory({ port: port, logger: logger, statusProvider: () => stats() });
+      server = serverFactory({ port: port, logger: logger, statusProvider: () => stats(), arbiter: arbiter });
       server.start(port);
     }
     return true;
@@ -428,6 +490,13 @@ function createProcDaemon(opts) {
   return {
     start, stop, isRunning, feed, awaitDrain,
     getChain, getControlChain, crossCheck, crossCheckAll, stats, onSeal,
+    // 写权（W1/W2）：daemon 是唯一裁决点；前端走 HTTP /claim /renew /release /write
+    arbiter: arbiter,
+    claimWrite: (client, claimOpts) => arbiter.claim(client, claimOpts),
+    renewWrite: (token, renewOpts) => arbiter.renew(token, renewOpts),
+    releaseWrite: (token) => arbiter.release(token),
+    writeCommand: (client, token, writeOpts) => arbiter.write(client, token, writeOpts),
+    writerStatus: () => arbiter.status(),
     get transportName() { return transport.name; },
     get procIds() { return procIds.slice(); }
   };

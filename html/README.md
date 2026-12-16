@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + 12 个 Node 测试全绿**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + 13 个 Node 测试全绿（212 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -33,7 +33,7 @@
 | 层 | 职责 | core/ 模块 |
 |---|---|---|
 | 🔵 基础层 | 传感器数据契约 + 多源统一输入 | schema.js · sensor-source.js · ble-source.js · mock-source.js · esp32-habit.js |
-| 🟠 业务层 | 会话生命周期 + 确定性执行 + 见证封印 | session-model.js · session-runtime.js · proc-model.js · witness-store.js · attribution.js |
+| 🟠 业务层 | 会话生命周期 + 确定性执行 + 见证封印 | session-model.js · session-runtime.js · proc-model.js · witness-store.js · write-arbiter.js · attribution.js |
 | 🟣 认知层 | 效率 ABC 分档 + 认知分级 + 联网对比 | efficiency.js · output.js · cognition.js · cloud.js |
 
 ## 📚 关联知识教案
@@ -59,7 +59,7 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 12 个 Node 测试（179 项断言全绿）
+# 3. 跑 13 个 Node 测试（212 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
@@ -72,10 +72,10 @@ node web/build.js
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核（13 个 .js，零 wx.* 依赖）
+├── core/           ← 🔵🟠🟣 三层中立内核（14 个 .js，零 wx.* 依赖）
 ├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 12 个 Node 测试套件（179 项全绿）
+├── tests/          ← 13 个 Node 测试套件（212 项全绿）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）
 └── CHANGELOG.md / README.md / TASKS.md / LICENSE / .gitignore

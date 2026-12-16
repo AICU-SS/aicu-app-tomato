@@ -31,7 +31,8 @@ const MODULES = [
   'sensor-source',
   'proc-model',
   'esp32-habit',
-  'witness-store'
+  'witness-store',
+  'write-arbiter'
 ];
 
 // 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）
@@ -90,7 +91,10 @@ parts.push("    isKnownProc: require('./proc-model').isKnownProc,");
 parts.push("    getProc: require('./proc-model').getProc,");
 parts.push("    listProcs: require('./proc-model').listProcs,");
 parts.push("    procForSource: require('./proc-model').procForSource,");
-parts.push("    createWitnessStore: require('./witness-store').createWitnessStore");
+parts.push("    createWitnessStore: require('./witness-store').createWitnessStore,");
+parts.push("    createWriteArbiter: require('./write-arbiter').createWriteArbiter,");
+parts.push("    WRITE_MODE: require('./write-arbiter').MODE,");
+parts.push("    WRITE_REASON: require('./write-arbiter').REASON");
 parts.push('  };');
 parts.push('});');
 
@@ -194,3 +198,13 @@ if (penv.proc_id !== 'proc_pir' || penv.seq !== 1 || penv.trust !== TRUST.UNKNOW
 const wenv = wrapEvent({ source: schema.BREAK_SOURCES.BUTTON });
 if (wenv.proc_id !== 'proc_button') throw new Error('smoke-proc: wrapEvent 派生异常');
 console.log('smoke-proc: ok（注册表 5 proc + 封套归一化 + createProc 自动编号 + wrapEvent 派生）');
+
+// W 写权仲裁 smoke：两个前端只能有一个拿到写权；CAS 检测覆盖
+const { createWriteArbiter } = Core;
+const wa = createWriteArbiter({ now: () => now });
+const wc1 = wa.claim('tab1');
+const wc2 = wa.claim('tab2');
+if (!wc1.ok || wc2.ok) throw new Error('smoke-write: 单写者未生效 ' + JSON.stringify([wc1, wc2]));
+const wv = wa.write('tab1', wc1.token, { expectedSeq: 0 });
+if (!wv.ok || wv.seq !== 1) throw new Error('smoke-write: CAS 写入异常 ' + JSON.stringify(wv));
+console.log('smoke-write: ok（第二前端被拒 reason=' + wc2.reason + ' + CAS seq=' + wv.seq + '）');

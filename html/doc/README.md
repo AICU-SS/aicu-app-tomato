@@ -10,7 +10,7 @@
 | 层 | 职责 | 核心模块 |
 |---|---|---|
 | 🔵 基础层 | 传感器数据契约 + 多源统一输入 | schema.js · sensor-source.js · ble-source.js · mock-source.js · esp32-habit.js |
-| 🟠 业务层 | 会话生命周期 + 确定性执行 + 见证封印 | session-model.js · session-runtime.js · proc-model.js · witness-store.js · attribution.js |
+| 🟠 业务层 | 会话生命周期 + 确定性执行 + 见证封印 + 写权仲裁 | session-model.js · session-runtime.js · proc-model.js · witness-store.js · write-arbiter.js · attribution.js |
 | 🟣 认知层 | 效率 ABC 分档 + 认知分级 + 联网对比 | efficiency.js · output.js · cognition.js · cloud.js |
 
 ## 📚 关联知识教案
