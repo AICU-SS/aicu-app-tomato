@@ -8,10 +8,7 @@ RCIntegrator::RCIntegrator()
     : _count(0), _config(nullptr), _seal(nullptr) {
     memset(_states, 0, sizeof(_states));
     memset(_sensors, 0, sizeof(_sensors));
-<<<<<<< HEAD
     for (int i = 0; i < 8; i++) _weights[i] = 1.0f;  // Phase 3: 默认全 1.0
-=======
->>>>>>> origin/master
 }
 
 void RCIntegrator::registerSensors(ISensor** sensors, uint16_t count) {
@@ -21,13 +18,10 @@ void RCIntegrator::registerSensors(ISensor** sensors, uint16_t count) {
         _states[i].v = 0.0f;
         _states[i].rc_tau_ms = RC_DEFAULT_TAU_MS;
         _states[i].enabled = true;
-<<<<<<< HEAD
         // Phase 3: 按 source_id 自动设默认权重
         // 硬件渠道 0x01-0x1F 默认 1.0，通信渠道 0x20-0x2F 默认 0.7
         uint8_t src = (uint8_t)sensors[i]->sourceId();
         _weights[i] = (src >= 0x20 && src <= 0x2F) ? 0.7f : 1.0f;
-=======
->>>>>>> origin/master
     }
     _count = n;
 }
@@ -65,12 +59,9 @@ void RCIntegrator::tick(uint32_t device_ts) {
         // 1. 读传感器（快系统调用，必须 < 10µs）
         float raw = _sensors[i]->read();
 
-<<<<<<< HEAD
         // 1.5 Phase 3: source 渠道加权（硬件 1.0 / 通信 0.7）
         raw *= _weights[i];
 
-=======
->>>>>>> origin/master
         // 2. RC 积分（v = v*decay + raw*gain）
         _states[i].v = _states[i].v * decay + raw * gain;
 
@@ -106,7 +97,6 @@ void RCIntegrator::enable(uint16_t sensor_index, bool on) {
     if (!on) _states[sensor_index].v = 0.0f;  // 停用时膜电位归零
 }
 
-<<<<<<< HEAD
 // Phase 3: source 权重设置（允许显式覆盖自动默认值）
 void RCIntegrator::setSourceWeight(uint16_t sensor_index, float weight) {
     if (sensor_index >= _count) return;
@@ -120,8 +110,6 @@ float RCIntegrator::getSourceWeight(uint16_t sensor_index) const {
     return _weights[sensor_index];
 }
 
-=======
->>>>>>> origin/master
 float RCIntegrator::_dtFactor(float tau_ms, float dt_ms) const {
     // RC 低通滤波：v(t+dt) = v(t)*exp(-dt/τ) + input*(1-exp(-dt/τ))
     // dt=1ms, τ=100ms → decay≈0.99, gain≈0.01

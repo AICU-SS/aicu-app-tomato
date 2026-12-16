@@ -78,7 +78,6 @@ public:
     // 启用/停用（SET_THRESHOLD / ARM / DISARM 指令会调）
     void enable(uint16_t sensor_index, bool on);
 
-<<<<<<< HEAD
     // 2026-12-15 Phase 3：设置传感器 source 权重（多源融合加权）
     // 默认权重 1.0；硬件渠道通常 1.0，通信渠道通常 0.7
     void setSourceWeight(uint16_t sensor_index, float weight);
@@ -86,17 +85,12 @@ public:
     // 查询当前权重（调试用）
     float getSourceWeight(uint16_t sensor_index) const;
 
-=======
->>>>>>> origin/master
     uint16_t sensorCount() const { return _count; }
 
 private:
     IntegratorState _states[8];  // 最多 8 个传感器
     ISensor*        _sensors[8]; // 已注册传感器（跨平台抽象）
-<<<<<<< HEAD
     float           _weights[8]; // 2026-12-15 Phase 3：source 权重表
-=======
->>>>>>> origin/master
     uint16_t        _count;      // 已注册数量
     ConfigManager*  _config;
     EventSeal*      _seal;
