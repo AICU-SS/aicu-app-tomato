@@ -477,3 +477,37 @@ keyring 是 `{ version:1, slots:[{ fp, pub }] }`，`fp = SHA-256(SPKI DER)` 前 
 
 - HTML/Node 侧：**已落**。`core/app-trust.js`（pack / parse / pkgHash / sign / fpOf / verifyTrust / resolveTrust / keyring），`tests/test_app_trust.js` 20 项用**真 ECDSA P-256** 验签（不 mock——假签名测不出"覆盖范围"和"DER 编码"这两处最容易错的地方）；宿主 `install(manifest, {trust})` 是红档的唯一入口，另有 5 项闸门断言。
 - 固件侧：**待硬件**。接口已固定（同一份 keyring 结构、同一套算法），固件到位后接 `verifyTrust` 同一语义，ABI 不动。
+
+### 16.1 落码状态（2026-12-16）
+
+三条判定与那条推论都已有代码，分两个文件：
+
+| 关注点 | 落点 | 断言 |
+|---|---|---|
+| 谁能改什么 · 合流取谁 · 改动怎么一句话说清 | `core/config-layers.js` | 20 项（`tests/test_config_layers.js`） |
+| 改完留痕 · 从留痕重放 · 链完整性 | `core/config-snapshot.js` | 16 项（`tests/test_config_snapshot.js`） |
+
+**三条判定各自落在哪**：
+
+1. **语义不可被下层改写** → `SEALED` 路径清单（`id` / `version` / `kind` / `entry` / `capabilities` / `trust` / `requires` / `limits`），在**编辑入口**就挡（`checkEdit`），不靠解析时补救。子树写法也挡：`capabilities.0` 与 `capabilities` 同样拒。校验器与覆盖层是两道门，不是一道门的两种写法。
+2. **数值取"更严者"** → 复用 `app-manifest` 的 `mergeLayer`（`duration`/`interval` 取短、`priority` 取高并封顶 `active`）。**但 `priority` 必须走单独分支**，见下。
+3. **同层后写覆盖先写，且带 `layer` 与 `seq`** → `createEditLog()`。被拒的编辑不占号——否则历史里会留空号，让人以为"有一条被藏起来了"。
+
+**那条推论**：`diffOf(from, to)` 是一等公民，`editsToDiffs(base, edits)` 负责把一串编辑换算成**净变化**（改了又改回原值 → 不产生 diff）。测试 D4 守着这条：来回改不该留一条"改过"。
+
+**两个踩出来的坑，都是"两套表示法在交界处撞"**：
+
+- **`priority` 有两套表示法。** manifest 里写名字（`'ambient'/'notice'/'active'/'alarm'`），`mergeLayer` 里算数值（10/20/50/100）。直接把名字丢进 `Math.max` 得到 `NaN`，而 `NaN` 一旦写进配置，灯就停在一个说不清的状态。所以 `priority` 不走 `mergeLayer`：先按数值比，再转回名字。
+- **`diffOf` 必须按值比较数组。** `capabilities`、`phases` 名字列表这类字段是数组，两个内容相同的数组引用不等，直接用 `===` 会把"没有差异"判成有差异。这个坑不修，`diffOf(x, x)` 会返回非空——改造台会立刻显示"你改了一个东西"，而用户什么都没动。
+
+**留痕的顺序，与错误通道同构**：`record()` **先落账本，再返回 `ok`**。账本写不进去就返回 `{ok:false, reason:'ledger-unavailable'}`，调用方必须放弃这次编辑。
+
+这里要纠正一个容易误读的地方：§16 判定 2 说"生效但留痕，不取拒绝"，讲的是**不因用户改得更松而拒绝**（25 分钟改成 3 小时照生效，但必须留痕）。它**不是**"先生效、有空再记"。留痕本身是生效的前提——一件事如果只在生效之后才可能被记录，那它在记录里就是不存在的，事后所有举证都失去依据。这与错误通道的"先封印后发送"是同一条。
+
+**`session` 层不进快照**（§16 顶部已写）。`record()` 对 `layer:'session'` 直接返回 `volatile-layer`，不是静默跳过——静默跳过会让调用方以为记下了。
+
+**链完整性用非密码学摘要**（FNV-1a 64 位 + `prevHash` 串联）。它挡不住有意伪造，只能让"删一条"或"改一条"显出断裂——`verifyChain()` 同时查 `prevHash` 接连、内容与摘要相符、**`seq` 连续**三条。第三条必须有：只查 `prevHash` 的话，删掉中间一条再重算后面那条的 hash，就看不出来了。
+
+`verifyChain()` 是**导出函数**，不塞在闭包里：固件侧把记录从存储读回来时，验的必须是"读回来那份"，不是内存里的缓存；否则验的永远是自己的副本，等于没验。
+
+**容量**：单 App 上限 512 条，满了丢最旧并计数；链首打 `chainTruncated` 标记——**不留"看起来完整"的假象**。这是§16 推论的性质在容量上的延伸：一份被截断过但没标记的留痕，比没有留痕更糟。

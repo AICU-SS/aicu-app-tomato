@@ -46,7 +46,10 @@ const MODULES = [
   'app-host',
   // 错误通道（B38）：目录是数据、通道是搬运。两者都不依赖 DOM 与网络
   'err-catalog',
-  'err-channel'
+  'err-channel',
+  // 覆盖层与配置留痕：纯 JS，无 node 内置依赖，可以进 bundle（改造台要在页面里算 diff）
+  'config-layers',
+  'config-snapshot'
   // 刻意不含 app-trust：它用同步 node:crypto 验签，打包进浏览器会直接炸；
   // 更要紧的是**验签不能发生在被验的一方**。安装入口（Node 侧/设备侧）验完，
   // 只把 resolveTrust().effective 这个字符串交给宿主，前端拿不到也不该拿到验签能力。
@@ -122,7 +125,12 @@ parts.push("    APP_HOST_ABORT: require('./app-host').HOST_ABORT,");
 parts.push("    ERR_CODES: require('./err-catalog').CODES,");
 parts.push("    ERR_SEV: require('./err-catalog').SEV,");
 parts.push("    evaluateErrors: require('./err-catalog').evaluate,");
-parts.push("    createErrChannel: require('./err-channel').createErrChannel");
+parts.push("    createErrChannel: require('./err-channel').createErrChannel,");
+parts.push("    CONFIG_SEALED: require('./config-layers').SEALED,");
+parts.push("    configDiff: require('./config-layers').diffOf,");
+parts.push("    resolveConfig: require('./config-layers').resolveAll,");
+parts.push("    createConfigSnapshot: require('./config-snapshot').createConfigSnapshot,");
+parts.push("    verifyConfigChain: require('./config-snapshot').verifyChain");
 parts.push('  };');
 parts.push('});');
 

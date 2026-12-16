@@ -15,12 +15,12 @@
 |---|---|---|
 | [01-pinout.md](🔵-physical/01-pinout.md) | GPIO 引脚分配 | `Firmware/now/v2.0.0/c6/config.h` |
 | [02-ESP32-C6-IO规划.md](🔵-physical/02-ESP32-C6-IO规划.md) | **ESP32-C6 物理 GPIO 总数/可用数/片选规则/strapping 坑/满配 IO 预算** | 所有 ESP32-C6 硬件规划 |
-| [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：C 侧 `test_api.cpp` / HTML 侧 **562 断言（26 套件）** / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
+| [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：C 侧 `test_api.cpp` / HTML 侧 **598 断言（28 套件）** / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
 | [03-资源占用与共享模型.md](🔵-physical/03-资源占用与共享模型.md) | **电/引脚/数据三分类 · 单写多读 · 写权仲裁归哪层 · push/pull 分工 · 唤醒占空比功耗账** | 不改引脚，无需同步 `config.h`；写权协议落地时同步 `HttpEventsApi.*` 与 `html/pc/*` |
 | [04-IO占用与复用清单.md](🔵-physical/04-IO占用与复用清单.md) | **已占 6 根脚各在产出什么 · 逐传感器能做什么/做不到什么 · 复用判定表 · 长占用 App 的副 App 四条通道与场景清单** | 不改引脚，无需同步 `config.h` |
 | [05-接收通道增补.md](🔵-physical/05-接收通道增补.md) | **数字脚富裕但 ADC 不富裕 · 四类引脚账目 · 接收通道候选与贡献排序 · 最小增补包 4 根（I2C + 第二键 + 旋钮）· 三个不加（触摸/NFC/麦克风录音）· 按键不走移位寄存器 · 每通道必进记录** | 5 根最小包已定；落地时回写 `02-ESP32-C6-IO规划.md` |
-| [05-双灯无缝接续.md](🟠-decision/05-双灯无缝接续.md) | **两盏灯两台设备：迁移 vs 复制呈现 · session/intent/presentation 三分 · 幂等键 + epoch 围栏 + remaining 重锚 · 8 行失效模式表 · 书房→走廊→工作室时间线** | `html/core/handoff.js`（23 项断言）+ `html/core/dual-control.js`（36 项断言）；教案化：主仓 `knowledge/H26`（复制呈现）· `H27`（目标态双控） |
-| [06-家人群广播与免打扰.md](🟠-decision/06-家人群广播与免打扰.md) | **第三个面 observe · 广播键是"人"不是"灯" · 四档 dnd/maybe/free/unknown · 5 分钟向上量化 · 跨档才发 + 30s 防抖 · 未知不等于空闲 · 家人脱敏视图 · 灯上只用缀点** | `html/core/broadcast.js`（32 项断言） |
+| [05-双灯无缝接续.md](🟠-decision/05-双灯无缝接续.md) | **两盏灯两台设备：迁移 vs 复制呈现 · session/intent/presentation 三分 · 幂等键 + epoch 围栏 + remaining 重锚 · 8 行失效模式表 · 书房→走廊→工作室时间线** | `html/core/handoff.js`（23 项断言）+ `html/core/dual-control.js`（45 项断言）；教案化：主仓 `knowledge/H26`（复制呈现）· `H27`（目标态双控） |
+| [06-家人群广播与免打扰.md](🟠-decision/06-家人群广播与免打扰.md) | **第三个面 observe · 广播键是"人"不是"灯" · 四档 dnd/maybe/free/unknown · 5 分钟向上量化 · 跨档才发 + 30s 防抖 · 未知不等于空闲 · 家人脱敏视图 · 灯上只用缀点** | `html/core/broadcast.js`（35 项断言） |
 | [08-错误通道与错误模块.md](🟠-decision/08-错误通道与错误模块.md) | **错误通道本仓落点**：错误=会话/协作失配 · `REASON`/`TAP_REASON`/`mustRecord` 是 catalog 雏形要收拢 · APP 级 HTTP 三端 · 三端下行冲突复刻"离线更严者胜" · 上报前必须先有账本记录 · 私有码段 `0x1xxx` | ✅ 已落 `html/core/err-catalog.js`（27 条码，五段）+ `err-channel.js`（31 项断言）；不改 `dual-control.js` |
 | [07-设备标签与一灯一会话.md](🟠-decision/07-设备标签与一灯一会话.md) | **作废 5 档位号 · 三样东西各归各位（会话/昵称/一次性在场凭证）· 广播键下沉到 session · 临时码两个方向与容差/时效 · 一灯一会话写成"不可达"（动作枚举里没有 takeover）· 物理键与 TTL 双兜底** | `html/core/pairing.js`（25 项）+ `dual-control.js`（45 项，含 slot-busy/TTL）+ `broadcast.js`（35 项，键已改 session） |
 | [pinout-C6.json](🔵-physical/pinout-C6.json) | **L2 pinout 数据** — Level 分配 + 芯片事实 + 预期违规标注 | `fw/tools/check_l2.py` 静态校验 |

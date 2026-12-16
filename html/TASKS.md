@@ -312,3 +312,14 @@
   一个路径塞两文件名 1（`sim/sha256.c/h`，两文件均真实存在）；`02-模拟器说明书.md` 的「179 断言分布」整表按实测
   重写为 **26 套件 / 562 断言**（旧表 12 套件 / 179，逐套件数字全错）。剩 3 项（DHT11/DHT22 术语歧义、两组并列数字）
   判读写进 `doc/待决事项一览.md` §4，不改文档——检查器价值是报告不是清零。
+- **2026-12-16**：**S1+S2 覆盖层与配置留痕落码**（豆包AI，S12 轮）。
+  `core/config-layers.js`（20 项）：`SEALED` 清单在编辑入口挡语义/授权字段（含子树写法）、`diffOf` 单条 diff、
+  `editsToDiffs` 净变化、`resolveAll` 全量合流 + 出处、`createEditLog` 带 layer+seq（被拒不占号）。
+  `core/config-snapshot.js`（16 项）：`record()` 先落账本再返回 ok（账本挂了就 `ledger-unavailable`，编辑不生效）、
+  `session` 层明确拒收、`verifyChain()` 查 prevHash + 内容摘要 + **seq 连续**、`current()` 从留痕重放、
+  容量 512 丢最旧并给链首打 `chainTruncated`。全仓 **598/598（28 套）**，bundle 29 模块。
+  四个坑：① `priority` 两套表示法（名字 vs 数值），名字进 `Math.max` 得 NaN → 单独分支先比数值再转名字，
+  断言也得断名字不是断 50；② `diffOf` 必须按值比数组，否则 `diffOf(x,x)` 非空；③ `chainOf()` 返回新数组
+  push 完就丢（R 全过、C/P/L 全挂，暴露"只测返回值"盲区）；④ `history()` 返回副本 → `verifyChain()` 抽成导出函数
+  （固件侧验的必须是读回来那份，不是内存缓存）。
+  口径纠正：§16「生效但留痕」= 不因改得更松而拒绝，**不是**"先生效有空再记"；留痕是生效前提，与「先封印后发送」同构。
