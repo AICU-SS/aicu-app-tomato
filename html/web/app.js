@@ -510,6 +510,10 @@ function renderP6() {
         '<div class="app-row' + (a.disabled ? ' off' : '') + '">' +
         '<b>' + esc(a.name) + '</b> ' +
         '<span class="tag">' + esc(a.kind) + '</span> ' +
+        // 信任级别必须可见：用户得能看出自己装的是不是验过签的版本。
+        // 不显示的话，"自称 signed"与"真验过"在界面上长得一样。
+        '<span class="tag' + (a.trust === 'signed' ? ' on' : '') + '">' +
+          (a.trust === 'signed' ? '已签名' : '未签名') + '</span> ' +
         '<span class="tag">' + a.priorityName + '</span> ' +
         '<span class="tag">' + a.phases.join('/') + '</span> ' +
         (a.running ? '<span class="tag on">正在跑</span>' : '') +

@@ -3,6 +3,12 @@
 本目录是 **aicu-app-tomato**（番茄灯 v2.0.0）所有参考文档的权威集中地。
 参考 cane（aicu-app-cane）的三层截断模式，按 CONTROL 规约 / 产品手册 / 历史参考 分组。
 
+## 🧾 治理（跨三层，不属某一份规约）
+
+| 文件 | 内容 | 维护约定 |
+|---|---|---|
+| [待决事项一览.md](待决事项一览.md) | **按阻塞类型重排全部未决项**：🧩 软件现在就能做（S1–S7）· 🔌 在等硬件（H1–H6）· 已闭环备查 | 只放前两类；❓ 需拍板的取舍不落文档，逐轮对话处理。做完删行，不堆"已完成" |
+
 ## 🔵 物理层（CONTROL：改此章 = 必须同步改 fw）
 
 | 文件 | 内容 | 改动需同步 |
@@ -15,7 +21,7 @@
 | [05-接收通道增补.md](🔵-physical/05-接收通道增补.md) | **数字脚富裕但 ADC 不富裕 · 四类引脚账目 · 接收通道候选与贡献排序 · 最小增补包 4 根（I2C + 第二键 + 旋钮）· 三个不加（触摸/NFC/麦克风录音）· 按键不走移位寄存器 · 每通道必进记录** | 5 根最小包已定；落地时回写 `02-ESP32-C6-IO规划.md` |
 | [05-双灯无缝接续.md](🟠-decision/05-双灯无缝接续.md) | **两盏灯两台设备：迁移 vs 复制呈现 · session/intent/presentation 三分 · 幂等键 + epoch 围栏 + remaining 重锚 · 8 行失效模式表 · 书房→走廊→工作室时间线** | `html/core/handoff.js`（23 项断言）+ `html/core/dual-control.js`（36 项断言）；教案化：主仓 `knowledge/H26`（复制呈现）· `H27`（目标态双控） |
 | [06-家人群广播与免打扰.md](🟠-decision/06-家人群广播与免打扰.md) | **第三个面 observe · 广播键是"人"不是"灯" · 四档 dnd/maybe/free/unknown · 5 分钟向上量化 · 跨档才发 + 30s 防抖 · 未知不等于空闲 · 家人脱敏视图 · 灯上只用缀点** | `html/core/broadcast.js`（32 项断言） |
-| [08-错误通道与错误模块.md](🟠-decision/08-错误通道与错误模块.md) | **错误通道本仓落点**：错误=会话/协作失配 · `REASON`/`TAP_REASON`/`mustRecord` 是 catalog 雏形要收拢 · APP 级 HTTP 三端 · 三端下行冲突复刻"离线更严者胜" · 上报前必须先有账本记录 · 私有码段 `0x1xxx` | 待建 `html/core/err-catalog.js` + `err-channel.js`；不改 `dual-control.js` |
+| [08-错误通道与错误模块.md](🟠-decision/08-错误通道与错误模块.md) | **错误通道本仓落点**：错误=会话/协作失配 · `REASON`/`TAP_REASON`/`mustRecord` 是 catalog 雏形要收拢 · APP 级 HTTP 三端 · 三端下行冲突复刻"离线更严者胜" · 上报前必须先有账本记录 · 私有码段 `0x1xxx` | ✅ 已落 `html/core/err-catalog.js`（27 条码，五段）+ `err-channel.js`（31 项断言）；不改 `dual-control.js` |
 | [07-设备标签与一灯一会话.md](🟠-decision/07-设备标签与一灯一会话.md) | **作废 5 档位号 · 三样东西各归各位（会话/昵称/一次性在场凭证）· 广播键下沉到 session · 临时码两个方向与容差/时效 · 一灯一会话写成"不可达"（动作枚举里没有 takeover）· 物理键与 TTL 双兜底** | `html/core/pairing.js`（25 项）+ `dual-control.js`（45 项，含 slot-busy/TTL）+ `broadcast.js`（35 项，键已改 session） |
 | [pinout-C6.json](🔵-physical/pinout-C6.json) | **L2 pinout 数据** — Level 分配 + 芯片事实 + 预期违规标注 | `fw/tools/check_l2.py` 静态校验 |
 | [pinout-S3.json](🔵-physical/pinout-S3.json) | **跨芯片占位** — ESP32-S3 对应 pinout（验证换芯片重跑） | `fw/tools/check_l2.py` 静态校验 |
