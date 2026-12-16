@@ -16,6 +16,8 @@
 
 **当前条目**：
 
+> 📌 待做事项统一看仓根 [NEXT-STEPS.md](../NEXT-STEPS.md)（P0 固件冲突标记 / 协议定 curve / 限流 → P1 SDK / 沙箱 / 配置快照 / T9 → P2 文档修正）。本区只登记「正在做」，计划看那份。
+
 - [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/write-arbiter.js`（新增）· `tests/test_write_arbiter.js`（新增）· `pc/proc-daemon.js` · `web/build.js` · `web/core.bundle.js`（再生成）· `tests/run_all.js` · `README.md` · `doc/README.md` · `TASKS.md` · **W 轮：写权仲裁落地（W1 单写者 / W2 租约 / CAS by seq + HTTP /claim /renew /release /write + /writer），依据 tomato `doc/🔵-physical/03` 与 `doc/🟠-decision/02` §10；不改 W1 既有读通道契约**
 - [进行中] 豆包AI(Doubao) · 2026-12-15 · `doc/🔵-physical/pinout-C6.json`、`doc/🔵-physical/01-pinout.md`（仅加告警块）· 按 `aicu-ss/knowledge` E11/E12/E14 修正 C6 引脚口径并重排满配 pinout（不含 fw 改动）
 - （历史）扩展 Web 测试台回归（P4/P5 面板 DOM 回归）——web_glue 4→6，已推送 `d9e0a89`；S1 已推送 `2ffc7fc`；M4~M6/M7 均已推送。P4 小程序页 / 真云池部署 / 硬件蓝牙 bench 留作后续接线点。（该轮基线 95/95；现行基线 136/136 见 §2）

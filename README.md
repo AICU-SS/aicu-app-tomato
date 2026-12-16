@@ -15,6 +15,8 @@
 
 ## 📚 文档入口
 
+> 🧭 **待做事项**：[NEXT-STEPS.md](NEXT-STEPS.md)（P0 阻塞 → P1 功能 → P2 文档修正，含验收判据）
+
 所有参考文档统一在 [doc/](./doc/) 三层截断目录：
 - [🔵-physical/pinout](doc/🔵-physical/01-pinout.md) · 物理层 GPIO 分配
 - [🟠-decision/设计决策](doc/🟠-decision/02-设计决策规约.md) · 架构决策规约（含 §9 多源融合：同量纲异源渠道分区，2026-12-15 新增）
