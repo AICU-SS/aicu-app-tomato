@@ -357,3 +357,6 @@
   ④ 顺手修 `core/mock-bus.js` 既有缺陷：`clockScale` 误声明 `const` 导致 `setClockScale` 赋值抛「Assignment to constant variable」，改为 `let`。
   验证：`node tests/run_all.js` = **683/683 全绿（32 套）**（基线 662/662，31 套）；`node web/build.js` 33 模块 + 6 项 smoke 全过；`node web/build.js --check` 一致通过（篡改 bundle 负向用例 exit 1，重生成后恢复）。
   遗留：`fw/.vendor/impl.lock` 与主仓 `impl/MANIFEST.txt` 记录的母版哈希 6278e587… 为 93ae601 之前旧版口径；当前母版 LF 归一化 sha256=637f54e8…，待主仓侧另一个 agent 更新 MANIFEST 后统一 `vendor_impl.ps1 -Command sync` 重写各仓 lock（本仓未手改 lock）。
+- **2026-12-17**：**msys2 实机编译验证 sim 模拟器**（doubao-subagent-tomato）。工具链 g++ 16.2.0 / GNU make 4.4.1（UCRT64）；`make clean && make` 编译链接零错误零警告；`make test-api` = **PASS 47 / FAIL 0**（exit 0，12 条 SHA-256 KAT 全过：empty/abc/quickbrownfox/aicu-ss/55/56/63/64/65/119/120/1000）；`./aicu-sim --test --duration 10 --clock 60` 10 秒场景正常退出无崩溃。
+  本轮冲突修复后的 `shared/RCIntegrator.{h,cpp}`、`shared/ISensor.h`、`fw/.vendor/specs/aicu_bus_protocol.h` 均通过真实编译；**无源码修复**（未发现真实编译/链接/运行错误）。产物已 `make clean` 清理。
+  口径回灌：`fw/README.md` 快速验证段 45/45 → 47/47，并补 2026-12-17 实机复跑记录；`fw/doc/sim-test-report.md` 为 2026-12-14 第二轮历史报告（当时 45 断言），按历史记录保留未改。

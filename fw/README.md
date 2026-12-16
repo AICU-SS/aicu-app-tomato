@@ -143,6 +143,8 @@ Firmware/
 **结论先行**：`make test-api` = **47/47**，6 场景 = **6/6**，编译零警告。
 实际运行覆盖已从初测 ~50-60% 提升到 **~85%**——缺口已补齐，非设计目标空话。
 
+> **2026-12-17 实机复跑（msys2 UCRT64）**：g++ 16.2.0 / GNU make 4.4.1，`make sim` 编译链接零错误零警告；`make test-api` = **PASS 47 / FAIL 0**（exit 0，12 条 SHA-256 KAT 全过）；`./aicu-sim --test --duration 10 --clock 60` 10 秒场景正常退出无崩溃。本轮无源码修复（冲突修复后的 RCIntegrator / ISensor / vendored 协议头均通过编译验证）。
+
 ### Phase 2/3 多源融合现状（2026-12-15 新增）
 
 | # | 内容 | 文件 | 实测 |
@@ -158,7 +160,7 @@ Firmware/
 cd Firmware/now/v2.0.0/sim
 mingw32-make sim          # Windows；Linux/macOS 用 make
 ./aicu-sim.exe --duration 10
-mingw32-make test-api     # 断言测试 45/45
+mingw32-make test-api     # 断言测试 47/47
 mingw32-make sanity-check # shared/ 零平台耦合
 mingw32-make syntax-check # shared/ 跨平台语法
 ```
