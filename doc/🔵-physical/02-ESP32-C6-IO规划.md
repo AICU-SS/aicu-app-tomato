@@ -209,6 +209,7 @@ watchdog 的 ESP32-C6 只做 **BLE Central 订阅 MAX30102 + WiFi GET Open-Meteo
 
 **项目文档**：
 - tomato 硬件引脚分配表：[01-pinout.md](01-pinout.md)
+- 占用后的可复用清单与长占用 App 副 App 插入位：[04-IO占用与复用清单.md](04-IO占用与复用清单.md)
 - tomato 模拟器说明书：[02-模拟器说明书.md](02-模拟器说明书.md)
 - watchdog 硬件规格：[watchdog 01-硬件规格与协议.md](../../aicu-app-watchdog/doc/🔵-physical/01-硬件规格与协议.md)
 

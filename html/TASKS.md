@@ -18,6 +18,7 @@
 
 > 📌 待做事项统一看仓根 [NEXT-STEPS.md](../NEXT-STEPS.md)（P0 固件冲突标记 / 协议定 curve / 限流 → P1 SDK / 沙箱 / 配置快照 / T9 → P2 文档修正）。本区只登记「正在做」，计划看那份。
 
+- [进行中] 豆包AI(Doubao) · 2026-12-16 · `doc/🔵-physical/04-IO占用与复用清单.md`（新增）· `doc/README.md` · `doc/🔵-physical/02`/`03`（仅加交叉引用）· `html/apps/README.md` §14 · **IO 占用后的可复用清单 + 长占用 App 的副 App 插入位：已占 6 脚各在产出什么 / 逐传感器可做与不可做 / 三资源复用判定 / 四条非视觉通道 / 场景清单（学习 L1–L6、生活 H1–H8）；不改引脚、不触发 config.h 同步**
 - [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/app-manifest.js`（新增）· `tests/test_app_manifest.js`（新增）· `tools/check-app.js`（新增）· `apps/user/`（两个样例 + README，新增）· `apps/CUSTOM-SPEC.md`（§12–§20）· `apps/README.md` §13 · `apps/user/README.md` · `tests/run_all.js` · `README.md` · **改造台二版：用户自制 App 的包结构 / manifest 校验 / capability 白名单 / 页面协议 / 覆盖层 / 回滚，把"用户能不能改自己买的设备"从结论落到可执行闸门（未改固件、未接线沙箱）**
 - [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/write-arbiter.js`（新增）· `tests/test_write_arbiter.js`（新增）· `pc/proc-daemon.js` · `web/build.js` · `web/core.bundle.js`（再生成）· `tests/run_all.js` · `README.md` · `doc/README.md` · `TASKS.md` · **W 轮：写权仲裁落地（W1 单写者 / W2 租约 / CAS by seq + HTTP /claim /renew /release /write + /writer），依据 tomato `doc/🔵-physical/03` 与 `doc/🟠-decision/02` §10；不改 W1 既有读通道契约**
 - [进行中] 豆包AI(Doubao) · 2026-12-15 · `doc/🔵-physical/pinout-C6.json`、`doc/🔵-physical/01-pinout.md`（仅加告警块）· 按 `aicu-ss/knowledge` E11/E12/E14 修正 C6 引脚口径并重排满配 pinout（不含 fw 改动）
