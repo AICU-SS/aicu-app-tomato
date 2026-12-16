@@ -62,8 +62,9 @@
 
 ## 🔗 主仓 knowledge/
 
-- [TW-HTML01-Tomato从微信小程序到HTMLcore中立内核的架构演进](../../aicu-ss/knowledge/I-项目专题/TW-番茄灯/TW-HTML01-Tomato从微信小程序到HTMLcore中立内核的架构演进.md)
-- [TW-FW01-TomatoRC积分器阈值检测与硬件绑定的解耦点](../../aicu-ss/knowledge/I-项目专题/TW-番茄灯/TW-FW01-TomatoRC积分器阈值检测与硬件绑定的解耦点.md)
+- [TM-04-硬件能力三级模型](../../aicu-ss/knowledge/I-项目专题/TM-番茄灯/TM-04-硬件能力三级模型.md)
+- [TM-05-EventSeal封印层与NVS容量规划](../../aicu-ss/knowledge/I-项目专题/TM-番茄灯/TM-05-EventSeal封印层与NVS容量规划.md)
+- ~~TW-HTML01 / TW-FW01~~ **（2026-12-16 移除：本目录曾引用主仓 `TW-番茄灯/TW-HTML01`、`TW-FW01` 两份教案，经查该目录与两份文件从未落库；知识库现有的是 `TM-番茄灯/TM-04`、`TM-05`。）** 如需补教案，走主仓 `knowledge/` 新建流程，不在本索引挂悬空链接。
 - [H21-N请求1执行器的合流与仲裁](../../aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md)（2026-12-16 新增：`apps/` 层的原理篇）
 - [H22-状态外化与一状态多渲染](../../aicu-ss/knowledge/H-架构与组织/H22-状态外化与一状态多渲染.md)（2026-12-16 新增：「提醒别人我在专注」的正确做法）
 - [CUSTOM-SPEC 用户改造台与个人化覆盖层](../html/apps/CUSTOM-SPEC.md)（2026-12-16 新增：L0–L3 四档改造、三条不可越的线、色盲换维度、配置即证据）

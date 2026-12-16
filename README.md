@@ -53,7 +53,9 @@ cd fw/Firmware/now/v2.0.0/sim
 make test          # 6 场景 + 断言测试
 make test-api      # 47 断言，含 SHA-256 KAT v1 12 向量 + RC 积分自然触发
 
-# Phase 2：CSV 双源（硬件 DHT22 + WiFi Open-Meteo）喂入
+# Phase 2：CSV 双源（硬件 DHT11 单总线 + WiFi Open-Meteo）喂入
+#   注：实物 DHT11 只出整数温湿度；CSV 喂的是浮点（15.0/14.8），
+#   即仿真按 DHT22 精度建模。输出串里的 "DHT22=" 是仿真标签，不代表实物型号。
 mingw32-make sim
 ./aicu-sim.exe --inject-csv data/shanghai_temp_2026-11-12.csv --clock 10x --duration 5
 
