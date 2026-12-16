@@ -10,6 +10,7 @@
 | [01-pinout.md](🔵-physical/01-pinout.md) | GPIO 引脚分配 | `Firmware/now/v2.0.0/c6/config.h` |
 | [02-ESP32-C6-IO规划.md](🔵-physical/02-ESP32-C6-IO规划.md) | **ESP32-C6 物理 GPIO 总数/可用数/片选规则/strapping 坑/满配 IO 预算** | 所有 ESP32-C6 硬件规划 |
 | [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：47 断言 / 179 断言 / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
+| [03-资源占用与共享模型.md](🔵-physical/03-资源占用与共享模型.md) | **电/引脚/数据三分类 · 单写多读 · 写权仲裁归哪层 · push/pull 分工 · 唤醒占空比功耗账** | 不改引脚，无需同步 `config.h`；写权协议落地时同步 `HttpEventsApi.*` 与 `html/pc/*` |
 | [pinout-C6.json](🔵-physical/pinout-C6.json) | **L2 pinout 数据** — Level 分配 + 芯片事实 + 预期违规标注 | `fw/tools/check_l2.py` 静态校验 |
 | [pinout-S3.json](🔵-physical/pinout-S3.json) | **跨芯片占位** — ESP32-S3 对应 pinout（验证换芯片重跑） | `fw/tools/check_l2.py` 静态校验 |
 
