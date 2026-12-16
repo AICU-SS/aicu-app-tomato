@@ -51,7 +51,10 @@ const MODULES = [
   'config-layers',
   'config-snapshot',
   'idle-window',
-  'daylight'
+  'daylight',
+  // 旋钮档位表与绑定曲线：纯 JS，改造台要在页面里算"这一档多亮"，必须进 bundle
+  'knob',
+  'knob-binding'
   // 刻意不含 app-trust：它用同步 node:crypto 验签，打包进浏览器会直接炸；
   // 更要紧的是**验签不能发生在被验的一方**。安装入口（Node 侧/设备侧）验完，
   // 只把 resolveTrust().effective 这个字符串交给宿主，前端拿不到也不该拿到验签能力。
@@ -135,7 +138,11 @@ parts.push("    createConfigSnapshot: require('./config-snapshot').createConfigS
 parts.push("    verifyConfigChain: require('./config-snapshot').verifyChain,");
 parts.push("    createIdleWindow: require('./idle-window').createIdleWindow,");
 parts.push("    daylightEnvelopeAt: require('./daylight').envelopeAt,");
-parts.push("    sunTimes: require('./daylight').sunTimes");
+parts.push("    sunTimes: require('./daylight').sunTimes,");
+parts.push("    createKnob: require('./knob').createKnob,");
+parts.push("    evenDetents: require('./knob').evenDetents,");
+parts.push("    validateKnobTable: require('./knob').validateTable,");
+parts.push("    knobResolve: require('./knob-binding').resolveOf");
 parts.push('  };');
 parts.push('});');
 

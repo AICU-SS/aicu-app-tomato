@@ -13,6 +13,8 @@
 
 'use strict';
 
+const knobApi = require('./knob');
+
 const light = require('./light');
 const palette = require('./palette');
 
@@ -58,7 +60,7 @@ const FORBIDDEN_CAP_PREFIX = ['record.', 'gpio.', 'firmware.', 'flash.', 'bus.']
 const L3_KEYS = ['gpio', 'pin', 'pins', 'pwm', 'freq', 'frequency', 'duty_raw', 'flash', 'baud', 'i2c', 'spi', 'adc'];
 
 // ── 页面协议（§15）──────────────────────────────────────────────────
-const OPS = ['light.intent', 'sensor.list', 'sensor.subscribe', 'sensor.unsubscribe', 'consent.get', 'config.get', 'log'];
+const OPS = ['light.intent', 'sensor.list', 'sensor.subscribe', 'sensor.unsubscribe', 'consent.get', 'config.get', 'knob.set', 'knob.release', 'log'];
 
 const ERR = {
   CAP: 'E_CAP',
@@ -313,6 +315,27 @@ function checkLimits(m, errors) {
   }
 }
 
+// 旋钮档位表（可选字段）。表空 = 无极；表满 = 分段。
+// 这里只验"表本身合不合法"，不验"这个 App 配不配拥有旋钮"——那是宿主的事。
+function checkKnob(m, errors) {
+  const k = m.knob;
+  if (k === undefined) return;
+  if (!isPlainObj(k)) {
+    errors.push(err(MERR.TYPE, 'knob', 'knob 必须是对象'));
+    return;
+  }
+  if (k.detents !== undefined) {
+    const v = knobApi.validateTable(k.detents);
+    if (!v.ok) errors.push(err(MERR.ARG, 'knob.detents', '档位表非法：' + v.reason));
+  }
+  if (k.hysteresis !== undefined && !(k.hysteresis >= 0 && k.hysteresis <= 1)) {
+    errors.push(err(MERR.ARG, 'knob.hysteresis', '滞回比例必须在 0..1'));
+  }
+  if (k.defaultT !== undefined && !(k.defaultT >= 0 && k.defaultT <= 1)) {
+    errors.push(err(MERR.ARG, 'knob.defaultT', 'defaultT 必须在 0..1'));
+  }
+}
+
 // ── 主入口 ───────────────────────────────────────────────────────────
 // 返回 { ok, errors[], warnings[] }；errors 非空即整份拒收（§18 原子替换）
 function validate(manifest) {
@@ -340,6 +363,7 @@ function validate(manifest) {
   checkSound(manifest, errors);
   checkCaps(manifest, errors, warnings);
   checkLimits(manifest, errors);
+  checkKnob(manifest, errors);
 
   // L3 语法残留：放在最后，命中就是硬错
   const l3 = scanL3(manifest, '', []);
@@ -384,6 +408,10 @@ const OP_CAP = {
   'sensor.unsubscribe': 'sensor.read',
   'consent.get': 'consent.state',
   'config.get': 'config.snapshot',
+  // 调档和"下发光意图"是同一个权限域：都是在改这盏灯现在多亮。
+  // 不新开 capability，免得白名单里多一个几乎同义的名字。
+  'knob.set': 'light.intent',
+  'knob.release': 'light.intent',
   'log': null
 };
 

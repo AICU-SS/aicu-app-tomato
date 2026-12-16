@@ -6,14 +6,18 @@
 
 用户拍板：**先不考虑硬件旋钮调无极，先在软件上给一个可能性（APP 级），固件上留一个接入口。**
 
-- **`core/knob.js`**（18 项）：`createKnob()` 把"值从哪来"和"档在哪定"分开——驱动/抽象/绑定三层，`detents` 表空即无极、表满即吸附；`bind('discrete')` 强制要求档位表，否则抛 `E_KNOB_DISCRETE_NEEDS_DETENTS`；`set({t, ttl})` 带租期，过期回落 `ambientT`。
-- `tests/test_knob.js` 18 项；全仓 **650/650（31 套）**，bundle 31 模块（`core/` 未进 bundle）。
+- **`core/knob.js`**（24 项）：`createKnob()` 把"值从哪来"和"档在哪定"分开——驱动/抽象/绑定三层，`detents` 表空即无极、表满即吸附；`bind('discrete')` 强制要求档位表，否则抛 `E_KNOB_DISCRETE_NEEDS_DETENTS`；`set({t, ttl})` 带租期，过期回落 `ambientT`。
+- **`core/knob-binding.js`**（6 项）：`levelOf / brightnessOf / warmthOf / volumeOf / resolveOf`，三种量都从同一个 `level` 派生（离散 = `index/(count-1)`，连续 = `t`），所以"无极还是分段"对绑定层透明；亮度曲线与 `pairing.brightnessOf` 逐档对拍。
+- **宿主接入**（6 项）：manifest 新增可选 `knob` 字段（校验器验表合法性）；`host.knobOf(id)`；页面协议 `knob.set` / `knob.release`，归 `light.intent` 权限域；未声明即 `null`，调档报 `E_ARG` 而非静默丢弃；卸载连带清实例。
+- `tests/test_knob.js` 30 项；全仓 **662/662（31 套）**，bundle **33 模块**。
 
-**三个判断**：
+**五个判断**：
 
 1. **不做两个模块。** 无极与 8 段是同一张链上"档位表填什么"的差别，做成两个模块，滞回、容差、掉电默认值各写一遍，永远对不齐。
 2. **滞回死区按"段距"算，不按"整圈"算。** 初版按整圈 4%，8 段时死区占段距 82%，手要转过一多半才换档——`S2` 断言当场抓出。改为段距 20%，边界稳定且手感可接受。
 3. **无极值必须带租期。** APP 有天然的"松手/关页"边界，硬件旋钮没有；不设租期，用户拖一次就把日光包络永久静默关掉了，且无痕迹。
+4. **`hardwareDetent` 未接时是 `null` 不是 `false`。** `false` 的语义是"我确认这是顺滑旋钮"，会被拿去决定"要不要自己吸附"。将来接上带咔哒的旋钮若沿用 `false`，行为和器件反着来——器件事实不能当配置项。
+5. **吸附点取段中心，初始档位是"未定位"。** 初版取段边界 `i/n`，与 `pairing.quantize` 的段划分对不上；初版 `index=0` 会把 `defaultT=0` 误判成"已在第 0 档"，第一次调档被滞回拦下。改 `(i+0.5)/n` 与 `index=-1` 后才对。
 
 ## 2026-12-16 环境光包络：夜里灯不该太亮，也不该太冷
 

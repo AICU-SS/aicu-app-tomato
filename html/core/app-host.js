@@ -23,6 +23,8 @@ const manifestApi = require('./app-manifest');
 const lightLib = require('./light');
 const palette = require('./palette');
 const layersApi = require('./config-layers');
+const knobApi = require('./knob');
+const knobBind = require('./knob-binding');
 const idleLib = require('./idle-window');
 
 const { ABI, ERR, OPS, PRIO, VITAL_TYPES } = manifestApi;
@@ -90,6 +92,9 @@ function createAppHost(opts) {
   let abortUntil = 0;       // 宿主中断覆盖到期时间（0 = 无中断）
   let abortLight = null;
   const windows = new Map(); // id -> { intent: [], sub: [], req: [] } 滚动 1 秒窗口
+  // 每台设备/每个 App 的旋钮实例。表空=无极，表满=分段（decision 10）。
+  // 装在宿主而不是页面里：档位是**硬件事实**，不该让每个页面各算一套。
+  const knobs = new Map();
 
   function note(kind, appId, detail) {
     const rec = { t: now(), kind: kind, app: appId || null, detail: detail || null };
@@ -166,6 +171,24 @@ function createAppHost(opts) {
     });
     note('install', id, (old ? 'replaced' : 'first') + ' trust=' + tr.verified);
 
+    // 声明了 knob 才建实例；没声明就是 null，页面调 knob.set 会被明确拒掉。
+    if (manifest.knob) {
+      try {
+        knobs.set(id, knobApi.createKnob({
+          detents: (manifest.knob.detents || []).slice(),
+          hysteresis: manifest.knob.hysteresis,
+          defaultT: manifest.knob.defaultT,
+          ambientT: manifest.knob.ambientT
+        }));
+      } catch (e) {
+        // 校验器已经拦过非法表；走到这里说明是宿主自己的问题，不能让 App 装上一个坏旋钮
+        note('install.knob-rejected', id, e.code || e.message);
+        knobs.delete(id);
+      }
+    } else {
+      knobs.delete(id);
+    }
+
     // 正在跑旧版 → 停掉它，避免「新版装上了、灯还按旧曲线跑」
     if (current && current.appId === id) {
       stop('replaced');
@@ -234,6 +257,7 @@ function createAppHost(opts) {
     if (current && current.appId === id) stop('uninstalled');
     apps.delete(id);
     windows.delete(id);
+    knobs.delete(id);
     note('uninstall', id);
     return { ok: true };
   }
@@ -248,6 +272,7 @@ function createAppHost(opts) {
         priority: prioOf(a.manifest),
         priorityName: a.manifest.priority,
         phases: Object.keys(a.manifest.phases || {}),
+        knob: !!a.manifest.knob,
         disabled: a.disabled,
         failCount: a.failCount,
         installedAt: a.installedAt,
@@ -406,8 +431,20 @@ function createAppHost(opts) {
     return windows.get(id);
   }
 
+  // 一次给前端"这一档等于多少"：状态 + 绑定量，省得页面自己再算一遍曲线
+  function _knobData(kn) {
+    const st = kn.state();
+    return Object.assign({}, st, knobBind.resolveOf(st));
+  }
+
+  function knobOf(id) {
+    const kn = knobs.get(id);
+    return kn ? _knobData(kn) : null;
+  }
+
   function _rateKind(op) {
     if (op === 'light.intent') return 'intent';
+    if (op === 'knob.set' || op === 'knob.release') return 'intent';
     if (op === 'sensor.subscribe' || op === 'sensor.unsubscribe') return 'subscribe';
     return 'req';
   }
@@ -447,6 +484,22 @@ function createAppHost(opts) {
 
     const args = isPlainObj(msg.args) ? msg.args : {};
 
+    if (op === 'knob.set' || op === 'knob.release') {
+      const kn = knobs.get(appId);
+      if (!kn) return fail(ERR.ARG, '这个 App 没有声明 knob，不能调档');
+      if (op === 'knob.release') {
+        kn.release();
+        note('knob.release', appId, '');
+        return { ok: true, data: _knobData(kn) };
+      }
+      const hasT = typeof args.t === 'number' && isFinite(args.t);
+      const hasD = typeof args.delta === 'number' && isFinite(args.delta);
+      if (!hasT && !hasD) return fail(ERR.ARG, 'knob.set 需要 t 或 delta');
+      if (hasT) kn.set({ t: args.t, ttl: args.ttl, source: 'app', id: appId });
+      else kn.nudge({ delta: args.delta, ttl: args.ttl, source: 'app', id: appId });
+      note('knob.set', appId, String(hasT ? args.t : 'd' + args.delta));
+      return { ok: true, data: _knobData(kn) };
+    }
     if (op === 'light.intent') {
       const r = run(appId, args.phase, { curve: args.curve, duration: args.duration, color: args.color });
       if (!r.ok) return r;
@@ -506,6 +559,7 @@ function createAppHost(opts) {
   return {
     install,
     configOf,
+    knobOf,
     idleSegmentsOf,
     planAgainstCurrent,
     uninstall,

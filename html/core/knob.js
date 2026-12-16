@@ -90,7 +90,9 @@ function createKnob(spec) {
 
   let kind = 'continuous';                 // 消费者语义：continuous | discrete
   let rawT = defaultT;
-  let index = detents.length ? nearestIndex(defaultT, detents) : -1;
+  // index = -1 表示"还没有被定位过"。第一次 set 必须直接吸附，不能被滞回拦住——
+  // 否则 defaultT=0 会被当成"你已经在第 0 档"，第一次转动要越过一整个死区才动。
+  let index = -1;
   let source = { go: 'default', id: null };
   let expiresAt = null;
 
@@ -140,7 +142,7 @@ function createKnob(spec) {
     // 松手 / 关页面：结束租期，回落到 ambient 或默认
     release() {
       rawT = fallbackT();
-      index = detents.length ? nearestIndex(rawT, detents) : -1;
+      index = -1;
       source = { go: 'default', id: null };
       expiresAt = null;
       return knob.state();
@@ -149,11 +151,9 @@ function createKnob(spec) {
     valueAt(nowMs) {
       const now = typeof nowMs === 'number' ? nowMs : clock();
       const expired = expiresAt !== null && now > expiresAt;
-      if (expired) {
-        const t = fallbackT();
-        return { t, index: detents.length ? nearestIndex(t, detents) : -1, expired: true };
-      }
-      return { t: detents.length ? detents[index] : rawT, index, expired: false };
+      const t = expired ? fallbackT() : rawT;
+      const idx = detents.length ? (expired || index < 0 ? nearestIndex(t, detents) : index) : -1;
+      return { t: detents.length ? detents[idx] : t, index: idx, expired };
     },
 
     state() {
@@ -162,6 +162,7 @@ function createKnob(spec) {
       return {
         mode,
         kind,
+        count: detents.length,
         hardwareDetent,
         t: val.t,
         rawT,                                  // 吸附前的原始值：离散消费者不该读它
@@ -182,11 +183,13 @@ function createKnob(spec) {
   return knob;
 }
 
-// 8 段：与 07 的 pairing.quantize 同一套刻度（整圈等分，落在段内任意位置都算命中）
+// 8 段：与 07 的 pairing.quantize 同一套划分（第 i 段覆盖 [i/n,(i+1)/n)）。
+// **吸附点取段中心而不是段边界**——边界是两段的公共点，拿它当代表值会让第 0 段
+// 的代表位置变成 0、第 1 段变成 1/n，落码时和 pairing 的段号对不上（见 CHANGELOG）。
 function evenDetents(n) {
   if (!Number.isInteger(n) || n < 2) throw fail('E_KNOB_BAD_TABLE', '段数至少为 2：' + n);
   const out = [];
-  for (let i = 0; i < n; i++) out.push(Number((i / n).toFixed(6)));
+  for (let i = 0; i < n; i++) out.push(Number(((i + 0.5) / n).toFixed(6)));
   return out;
 }
 
