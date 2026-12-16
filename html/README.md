@@ -97,6 +97,7 @@ tomato/html/
 ├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
 ├── tests/          ← 21 个 Node 测试套件（404 项全绿）
+│                       └ dual-control / handoff 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）
 └── CHANGELOG.md / README.md / TASKS.md / LICENSE / .gitignore
