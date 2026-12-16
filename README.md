@@ -67,7 +67,7 @@ node web/serve.js  # 选 mock 通道
 ## 4. 与主仓的关系
 
 - `specs/`（主仓）只读：`aicu_bus_protocol.h` 等契约头文件，本仓只消费不改。
-- `impl/`（主仓）是公共实现母版：`fw/Firmware/now/v2.0.0/sim/sha256.c/h` 是它的抄本，由 `vendor_impl.ps1` 同步。
+- `impl/`（主仓）是公共实现母版：`fw/Firmware/now/v2.0.0/sim/sha256.c` 与 `sim/sha256.h` 是它的抄本，由 `vendor_impl.ps1` 同步。
 - `sim/stub_sha256.h` 保留为 **mbedtls 签名适配层**（转调 vendored `sha256.h`），算法不再在本仓存第二份；真机走 ESP32 自带 mbedtls。
 - `sim/Makefile` 的 `SPECS_DIR` 默认指向本仓 `fw/.vendor/specs/`（协议头抄本），母版在主仓 `specs/`，由 `vendor_impl.ps1` 同步与校验；CI 因此不依赖主仓路径。
 

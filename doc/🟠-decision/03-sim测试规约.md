@@ -213,7 +213,7 @@ Windows `Sleep(1)` 实测 **15.8ms**，远超 2ms 降级阈值 → **无 jitter 
 
 ### 最终改动文件
 sim/ 层：`main_sim.cpp` / `MockTimeProvider.cpp` / `MockConfigStorage.cpp` / `stub_sha256.h` /
-`Makefile` / `tests/test_api.cpp` / `tests/sha256-v1.txt`（判据副本）；
+`Makefile` / `fw/Firmware/now/v2.0.0/sim/tests/test_api.cpp` / `fw/Firmware/now/v2.0.0/sim/tests/sha256-v1.txt`（判据副本）；
 shared/ 层仅 1 处：`RCIntegrator.cpp`（真机受益）。
 
 ### 结论（修正版）
