@@ -106,13 +106,57 @@ function presenceOf(p) {
   // ETA 只在 dnd 有意义；maybe/free 给 null（给个数字会变成"还剩几分钟可以聊"，很怪）
   const etaMin = band === BAND.DND ? coarseRemaining(o.remainingMs) : null;
 
+  // 键是 session（decision 07 §2）：双灯场景两盏灯播同一条会话，广播只能出一条。
+  // displayName 只是"让人看懂是哪一盏"，不参与任何判定，也不对外泄露 sessionId。
   return {
-    person: isStr(o.person) ? o.person : null,
+    session: isStr(o.session) ? o.session : null,
+    displayName: isStr(o.displayName) ? o.displayName : null,
     band: band,
     etaMin: etaMin,
     why: why,
     treatAsFree: band === BAND.FREE,   // unknown 恒 false —— 这是本模块最重要的一行
     at: now
+  };
+}
+
+// 户内聚合：多条会话（父亲工作 + 孩子作业）只出一句话，不并列展示。
+// 理由（06 §11.5 / 07 §2）：并列就会变成比较，而"专注多久"一旦可比较就成了绩效。
+function aggregateHousehold(list, opts) {
+  const o = opts || {};
+  const arr = Array.isArray(list) ? list.filter(function (p) { return isObj(p) && isStr(p.band); }) : [];
+  if (!arr.length) {
+    return { count: 0, nextFreeMin: null, band: BAND.UNKNOWN, summary: '没有在专注的会话' };
+  }
+  let dnd = 0;
+  let unknown = 0;
+  let nextFree = null;
+  arr.forEach(function (p) {
+    if (p.band === BAND.DND) {
+      dnd++;
+      if (isNum(p.etaMin)) nextFree = nextFree === null ? p.etaMin : Math.min(nextFree, p.etaMin);
+    }
+    if (p.band === BAND.UNKNOWN) unknown++;
+  });
+  // 有一条不知道 → 整句不许断言"没人专注"（未知不等于空闲）
+  if (unknown > 0) {
+    return {
+      count: dnd,
+      nextFreeMin: null,
+      band: BAND.UNKNOWN,
+      summary: dnd > 0
+        ? dnd + ' 处在专注，另有 ' + unknown + ' 处状态未知'
+        : unknown + ' 处状态未知，可能有人正在专注'
+    };
+  }
+  if (dnd === 0) {
+    return { count: 0, nextFreeMin: null, band: BAND.FREE, summary: '都不在专注，可以说话' };
+  }
+  const tail = nextFree === null ? '' : '，约 ' + nextFree + ' 分钟后有人空出来';
+  return {
+    count: dnd,
+    nextFreeMin: nextFree,
+    band: BAND.DND,
+    summary: dnd + ' 处在专注' + tail
   };
 }
 
@@ -157,7 +201,8 @@ function redact(presence, viewer) {
   if (!isObj(presence)) return null;
   if (viewer === VIEWER.OWNER) {
     return {
-      person: presence.person,
+      session: presence.session,
+      displayName: presence.displayName,
       band: presence.band,
       etaMin: presence.etaMin,
       why: presence.why,
@@ -166,7 +211,7 @@ function redact(presence, viewer) {
   }
   if (viewer === VIEWER.FAMILY) {
     return {
-      person: presence.person,
+      displayName: presence.displayName,   // 家人只看到"哪盏灯"，看不到 sessionId
       band: presence.band,
       etaMin: presence.etaMin,
       // 未知必须给原因，否则家人第一反应是"是不是坏了"
@@ -223,6 +268,7 @@ module.exports = {
   coarseRemaining,
   componentOf,
   presenceOf,
+  aggregateHousehold,
   shouldPublish,
   textOf,
   redact,

@@ -9,6 +9,23 @@
 - **手机是第三个控制点**（`canControlPoint`）：物理键与同账号手机 = `control`；跨账号（家人代办）= `request`，由设备侧确认；匿名/未知 kind 一律拒。
 - `test_dual_control.js` 20 → 36 项。全仓 **404/404（21 套）**。
 
+## 2026-12-16 设备标签、8 段亮度与一灯一会话（用户拍板 B / 霍尔 / 8 段）
+
+三条拍板落地：
+
+- **控制面走户内扁平**（`canControlPoint` 新实现，`core/pairing.js`）：物理键与同户手机都是 `control`，不再分账号；未加入户 / 别的户只能 `request`；未知来源 `deny`。这条覆盖 `05` §16.3 的"跨账号只给 request"——户内不再分主客。
+- **配对凭证改为霍尔"贴一下"**：`createTap / verifyTap / consumeTap`，6 位码、5 分钟有效、一次一用、错 3 次作废。放弃旋钮做码的理由：贴一下更短、不用看闪码、不用容差带，且同样证明"有人站在灯前"。
+- **旋钮 8 段只做手动亮度**：`quantize` 段边界留 6% 不稳带（落在边界报 `stable=false`，不猜最近段）、`brightnessOf` 用平方曲线（0 段也不全灭，最小 6%）、`nextLevel` 环绕（按键调档也能用，零引脚可替换载体）。
+
+另补两条强约束（`07` §4）：
+
+- **一灯一会话写成"不可达"**：`press` 加 `newSession` 判定，非空闲态显式开新一段 → `forbidden/slot-busy`，并返回 `audit{point,op,reason,state,at}` 供落记录。动作枚举里**没有** takeover 类动词，换人必须两步。
+- **TTL 到期自动结束**：`expire()` → `ended` + `reason=ttl-timeout` + `mustRecord`。这是"忘按结束"不会把灯锁一整天的唯一解；暂停同样吃 TTL。
+
+落码时暴露的一条约束：**一段负载就是一段会话**——ended 之后不许在同一条负载上"复活"，开新一段必须新建负载（新 sessionId + epoch 递增）。
+
+测试：`dual_control` 36 → 45（+S 组 5 / +X 组 4）、`broadcast` 32 → 35（键改 session + 户内聚合）、新增 `pairing` 25。全仓 **473/473（23 套）**。
+
 ## 2026-12-16 家人群广播：把"别打扰我"变成一条可读的信号
 
 需求原话："家人群内，应该看到 app 的广播，在番茄灯中起到免打扰的提醒。"

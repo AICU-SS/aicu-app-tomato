@@ -21,7 +21,8 @@
 //   test_app_manifest.js S2 自制 App 闸门：manifest 校验/capability/页面协议/覆盖层（24 项，CUSTOM-SPEC §19）
 //   test_handoff.js     S3 双灯无缝接续：幂等/epoch 围栏/remaining 重锚/TTL/扇出同步（23 项，decision 05）
 //   test_dual_control.js S4 双开双控：目标状态语义/禁 toggle/CAS/回显过滤/离线合并/断电恢复/一键静音/第三控制点（36 项，decision 05 §11–§17）
-//   test_broadcast.js   S5 家人群广播：四档/一人多灯取最严/5分钟向上量化/跨档才发/脱敏/未知不等于空闲（32 项，decision 06）
+//   test_broadcast.js   S5 家人群广播：四档/键是 session/户内一句话聚合/5分钟向上量化/跨档才发/脱敏/未知不等于空闲（35 项，decision 06+07）
+//   test_pairing.js     S6 设备标签：8段量化/亮度曲线/循环调档/霍尔一次性凭证/户内扁平控制（25 项，decision 07）
 
 'use strict';
 
@@ -51,7 +52,8 @@ const suites = [
   'test_app_manifest.js',
   'test_handoff.js',
   'test_dual_control.js',
-  'test_broadcast.js'
+  'test_broadcast.js',
+  'test_pairing.js'
 ];
 
 let totalPass = 0;

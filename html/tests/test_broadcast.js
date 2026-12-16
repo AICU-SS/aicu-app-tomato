@@ -2,7 +2,7 @@
 //
 // 依据：doc/🟠-decision/06-家人群广播与免打扰.md §9 判据表
 //
-// 覆盖：B 档语义（5） / A 聚合（5） / Q 量化（5） / E 事件（5） / P 隐私（5） / U 未知（4） / L 灯缀点（3）
+// 覆盖：B 档语义（5） / A 聚合（5） / Q 量化（5） / E 事件（5） / P 隐私（5） / U 未知（4） / L 灯缀点（3） / H 户聚合（3）
 
 'use strict';
 
@@ -50,10 +50,10 @@ t('B5 没有 maybe 档会导致家人永远找不到开口时机（档位齐全�
 });
 
 // ── A. 一人多灯：取最严 ───────────────────────────────────────────────
-t('A1 工作室 running + 书房 idle → dnd（不按设备广播）', () => {
-  const p = X.presenceOf({ person: 'dad', now: NOW, devices: [lamp('running', 'studio'), lamp('idle', 'study')], remainingMs: 12 * 60000 });
+t('A1 两盏灯播同一条会话 → 只出一条 dnd（键是 session，不是设备）', () => {
+  const p = X.presenceOf({ session: 's1', displayName: '工作室灯', now: NOW, devices: [lamp('running', 'studio'), lamp('idle', 'study')], remainingMs: 12 * 60000 });
   eq(p.band, X.BAND.DND);
-  eq(p.person, 'dad');
+  eq(p.session, 's1'); eq(p.displayName, '工作室灯');
 });
 
 t('A2 一盏 maybe + 一盏 unknown → maybe（unknown 不压过 maybe）', () => {
@@ -137,19 +137,20 @@ t('E5 unknown 立即发，不等防抖（安全侧优先）', () => {
 
 // ── P. 隐私分级 ───────────────────────────────────────────────────────
 t('P1 主人视图：可看精确剩余与原因', () => {
-  const p = X.presenceOf({ person: 'me', now: NOW, devices: [lamp('running')], remainingMs: 12 * 60000 });
+  const p = X.presenceOf({ session: 's1', displayName: '工作室灯', now: NOW, devices: [lamp('running')], remainingMs: 12 * 60000 });
   const r = X.redact(p, X.VIEWER.OWNER);
   eq(r.etaMin, 15);
   ok('treatAsFree' in r);
 });
 
 t('P2 家人视图：没有 sessionId / muted / 历史 / 位置', () => {
-  const p = X.presenceOf({ person: 'dad', now: NOW, devices: [lamp('running', 'studio')], remainingMs: 12 * 60000 });
-  p.sessionId = 's-secret'; p.muted = true;
+  const p = X.presenceOf({ session: 's1', displayName: '工作室灯', now: NOW, devices: [lamp('running', 'studio')], remainingMs: 12 * 60000 });
+  p.muted = true;
   const r = X.redact(p, X.VIEWER.FAMILY);
-  notOk('sessionId' in r);
+  notOk('session' in r);        // 会话键不出户
   notOk('muted' in r);
   notOk('devices' in r);
+  eq(r.displayName, '工作室灯');  // 家人只知道"哪盏灯"，不知道是哪一段
   eq(r.etaMin, 15);
   ok(typeof r.text === 'string' && r.text.length > 0);
 });
@@ -213,6 +214,38 @@ t('L3 广播永不返回"整条灯带"模式（红线：主人的显示不被改
   ['dnd', 'maybe', 'free', 'unknown'].forEach(b => {
     notOk(X.lightHint({ band: b }).mode === 'whole');
   });
+});
+
+// ── H. 户内聚合：多条会话只出一句话 ───────────────────────────────────
+t('H1 两人各在专注 → 一句话说总数与最早空出的时间，不并列', () => {
+  const dad = X.presenceOf({ session: 's1', displayName: '工作室灯', now: NOW, devices: [lamp('running')], remainingMs: 12 * 60000 });
+  const kid = X.presenceOf({ session: 's2', displayName: '孩子桌', now: NOW, devices: [lamp('running')], remainingMs: 20 * 60000 });
+  const a = X.aggregateHousehold([dad, kid]);
+  eq(a.count, 2);
+  eq(a.nextFreeMin, 15);        // 取较早的那个（12 分钟向上量化为 15）
+  ok(a.summary.indexOf('2 处') >= 0);
+});
+
+t('H2 有一条 unknown → 整句不许断言"没人专注"', () => {
+  const dad = X.presenceOf({ session: 's1', now: NOW, devices: [lamp('running')], remainingMs: 12 * 60000 });
+  const kid = X.presenceOf({ session: 's2', now: NOW, devices: [] });
+  const a = X.aggregateHousehold([dad, kid]);
+  eq(a.band, X.BAND.UNKNOWN);
+  eq(a.nextFreeMin, null);
+  ok(a.summary.indexOf('未知') >= 0);
+});
+
+t('H3 都没在专注 → 明说可以说话（空列表也不算"空闲"，算没有会话）', () => {
+  const a = X.aggregateHousehold([
+    X.presenceOf({ session: 's1', now: NOW, devices: [lamp('idle')] }),
+    X.presenceOf({ session: 's2', now: NOW, devices: [lamp('ended')] })
+  ]);
+  eq(a.band, X.BAND.FREE);
+  eq(a.count, 0);
+  ok(a.summary.indexOf('可以说话') >= 0);
+  const e = X.aggregateHousehold([]);
+  eq(e.count, 0);
+  ok(e.summary.indexOf('没有在专注') >= 0);
 });
 
 console.log('# pass ' + pass + ' / ' + (pass + fail));

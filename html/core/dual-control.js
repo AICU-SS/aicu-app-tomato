@@ -67,7 +67,11 @@ const REASON = Object.freeze({
   BAD_POINT: 'bad-point',
   ENDED_LOCKED: 'ended-locked',
   MUTE_CONFLICT: 'mute-conflict',   // 静音 CAS 失败（另一侧刚改过）
-  BAD_CHANNEL: 'bad-channel'
+  BAD_CHANNEL: 'bad-channel',
+  // 一灯一会话（decision 07 §4）：想开"新的一段"而当前不是空闲态 → 硬拒。
+  // 不是"要不要覆盖"的询问，是这条路根本不存在：换人必须两步（先结束、再开始）。
+  SLOT_BUSY: 'slot-busy',
+  TTL_TIMEOUT: 'ttl-timeout'
 });
 
 // 静音通道：只有"提醒类"能被静音，"告警类"永远不能被静音（CUSTOM-SPEC §1 线三）
@@ -106,6 +110,19 @@ function press(load, p) {
   }
   const target = OP_STATE[p.op];
   if (!target) return { disposition: DISP.FORBIDDEN, reason: REASON.BAD_OP, load: load };
+
+  // ── 一灯一会话：显式"开新一段"而非空闲态 → 硬拒（decision 07 §4）─────────
+  // 判据：newSession=true 表示调用方想开始**另一段**，不是重发当前这段。
+  // 若此时仍有会话在跑/暂停，就说明"有人想接替另一个人"——设备不许替人做这个决定。
+  // 返回 audit 是为了让调用方落一条记录：否则"按了没反应"事后无从解释。
+  if (p.newSession === true && load.state !== STATE.IDLE && load.state !== STATE.ENDED) {
+    return {
+      disposition: DISP.FORBIDDEN,
+      reason: REASON.SLOT_BUSY,
+      audit: { point: p.point, op: p.op, reason: REASON.SLOT_BUSY, state: load.state, at: isNum(p.at) ? p.at : null },
+      load: load
+    };
+  }
 
   // 结束态是终态：再按开始要新会话，不许在同一条负载上"复活"
   if (load.state === STATE.ENDED && target !== STATE.ENDED) {
@@ -252,6 +269,33 @@ function mergeOffline(a, b) {
   };
 }
 
+// ── 会话超时到期：自动结束，但必须留原因 ──────────────────────────────
+// 为什么需要：一灯一会话是强约束（上面 SLOT_BUSY）。如果前一个人忘了按结束，
+// 这盏灯就被锁死。TTL 到期自动 ended 是唯一不需要人回来的解，代价是记录里
+// 必须能区分"正常结束"与"超时结束"——否则事后看两条一模一样。
+function expire(load, now, opts) {
+  const o = opts || {};
+  if (!isObj(load)) return { load: load, changed: false, reason: REASON.BAD_OP };
+  if (load.state !== STATE.RUNNING && load.state !== STATE.PAUSED) {
+    return { load: load, changed: false, reason: null };
+  }
+  const notAfter = isNum(o.notAfterMs) ? o.notAfterMs : (isNum(load.notAfterMs) ? load.notAfterMs : null);
+  if (notAfter === null || !isNum(now) || now < notAfter) {
+    return { load: load, changed: false, reason: null };
+  }
+  return {
+    load: Object.assign({}, load, {
+      state: STATE.ENDED,
+      seq: load.seq + 1,
+      lastOp: 'expire',
+      lastPoint: null
+    }),
+    changed: true,
+    reason: REASON.TTL_TIMEOUT,
+    mustRecord: true
+  };
+}
+
 // 是不是"可逆动作"：断电/断连期间允不允许继续执行（与 apps/README §10 续跑边界一致）
 function isReversible(op) {
   return OP_STATE[op] === STATE.RUNNING || OP_STATE[op] === STATE.PAUSED;
@@ -283,5 +327,6 @@ module.exports = {
   acceptEcho,
   mergeOffline,
   isReversible,
+  expire,
   pointId
 };

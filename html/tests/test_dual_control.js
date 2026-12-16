@@ -3,7 +3,8 @@
 // 依据：doc/🟠-decision/05-双灯无缝接续.md §11–§14
 //
 // 覆盖：D 双控基本（5） / C CAS 冲突（4） / E 回显（3） / O 离线合并（4） / B 禁止项（4）
-//       P 断电恢复（4） / M 一键静音（7） / K 第三控制点（4）
+//       P 断电恢复（4） / M 一键静音（8） / K 第三控制点（4）
+//       S 一灯一会话（5） / X 超时到期（4）
 
 'use strict';
 
@@ -304,6 +305,74 @@ t('K4 未知来源一律拒（匿名/未知 kind），不默认放行', () => {
   eq(D.canControlPoint({ kind: 'app', id: 'app@x' }, {}).mode, 'request');
   eq(D.canControlPoint({ kind: 'cloud', id: 'x' }, {}).ok, false);
   eq(D.canControlPoint(null, {}).ok, false);
+});
+
+// ── S. 一灯一会话：显式开新一段而非空闲 → 硬拒（decision 07 §4）──────
+t('S1 空闲态开新一段是允许的', () => {
+  const ld = D.createLoad({ sessionId: 's1' });
+  const r = D.press(ld, { op: 'start', point: A, newSession: true });
+  eq(r.disposition, 'applied');
+  eq(r.load.state, 'running');
+});
+
+t('S2 有人正在跑时，另一个人想开新一段 → slot-busy（不是"要不要覆盖"）', () => {
+  const ld = D.createLoad({ sessionId: 's1', state: 'running' });
+  const r = D.press(ld, { op: 'start', point: B, newSession: true });
+  eq(r.disposition, 'forbidden');
+  eq(r.reason, 'slot-busy');
+  eq(r.load, ld, '被拒时负载一点都不许动');
+});
+
+t('S3 暂停中也一样拒：暂停不是"让位"，换人必须显式结束', () => {
+  const ld = D.createLoad({ sessionId: 's1', state: 'paused' });
+  eq(D.press(ld, { op: 'start', point: B, newSession: true }).reason, 'slot-busy');
+});
+
+t('S4 一段负载就是一段会话：ended 上不许复活，开新一段必须换新负载', () => {
+  // 这条把"换人必须两步"落实到数据模型：先结束这一段，再新建一段。
+  // 在已结束的负载上按开始 = 想让旧会话复活 → 拒（ended-locked）。
+  const ld = D.createLoad({ sessionId: 's1', state: 'ended' });
+  eq(D.press(ld, { op: 'start', point: B, newSession: true }).reason, 'ended-locked');
+  // 新建一段（新 sessionId + epoch 递增）才合法
+  const ld2 = D.createLoad({ sessionId: 's2', epoch: 2 });
+  eq(D.press(ld2, { op: 'start', point: B, newSession: true }).disposition, 'applied');
+});
+
+t('S5 被拒必须留痕（audit），否则"按了没反应"事后无从解释', () => {
+  const ld = D.createLoad({ sessionId: 's1', state: 'running' });
+  const r = D.press(ld, { op: 'start', point: B, newSession: true, at: 123456 });
+  ok(r.audit, '缺 audit 字段');
+  eq(r.audit.point, B);
+  eq(r.audit.reason, 'slot-busy');
+  eq(r.audit.state, 'running');
+  eq(r.audit.at, 123456);
+});
+
+// ── X. 超时到期：自动结束，但要留原因 ────────────────────────────────
+t('X1 没到点不结束（正常跑完的番茄不能被误判超时）', () => {
+  const ld = Object.assign(D.createLoad({ sessionId: 's1', state: 'running' }), { notAfterMs: 9000 });
+  const r = D.expire(ld, 8000);
+  eq(r.changed, false);
+  eq(r.load.state, 'running');
+});
+
+t('X2 到点自动 ended，且必须留一条记录', () => {
+  const ld = Object.assign(D.createLoad({ sessionId: 's1', state: 'running' }), { notAfterMs: 9000 });
+  const r = D.expire(ld, 9001);
+  eq(r.changed, true);
+  eq(r.load.state, 'ended');
+  eq(r.reason, 'ttl-timeout');
+  eq(r.mustRecord, true);
+});
+
+t('X3 空闲/已结束的负载过期无动作（不重复写记录）', () => {
+  eq(D.expire(D.createLoad({ sessionId: 's1' }), 99999).changed, false);
+  eq(D.expire(D.createLoad({ sessionId: 's1', state: 'ended' }), 99999).changed, false);
+});
+
+t('X4 暂停也吃 TTL：暂停不是免死金牌，否则忘关的会话会锁一整天', () => {
+  const ld = Object.assign(D.createLoad({ sessionId: 's1', state: 'paused' }), { notAfterMs: 100 });
+  eq(D.expire(ld, 200).load.state, 'ended');
 });
 
 console.log('# pass ' + pass + ' / ' + (pass + fail));
