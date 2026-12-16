@@ -2,6 +2,27 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-16 信任根：让"签名 App"成为技术约束，而不是流程约定
+
+上一条落完红档后，有一句必须承认的话：`trust` 只是 manifest 里的一个字段，任何人手写 `"trust":"signed"` 就能读心率。红档那时只是流程约束。这轮把它变成技术约束。
+
+选了**设备端白名单指纹**（三条路里唯一离线可验、且不需发版通道的那条）。
+
+- **`core/app-trust.js`**：包布局 `AICUPKG`（magic·version·fileCount·每文件 pathLen/path/dataLen/data·sigLen·sig，文件按 **utf8 字节序**排序），签名覆盖**整包减去签名段**；`pack / parse / pkgHash / sign / fpOf / verifyTrust / resolveTrust / keyring`。
+- **两级信任**：`claimed`（作者自称）只用来提示，`verified`（验签结论）才授权，`effective ≡ verified`。未签名、包坏、keyring 空、压根没验，四种情况全落 `user`——失败方向永远朝"更没权限"。
+- **宿主闸门**：`install(manifest, {trust})` 是红档唯一入口。要红档但没验过 → **整份拒收**（`E_CAP@capabilities`）；自称 signed 但没验过 → 能装，但必须给 `E_TRUST` 告警并记 `install.trust-downgraded`。
+- **计数**：`tests/test_app_trust.js` 20 项用**真 ECDSA P-256**（不 mock——假签名测不出"覆盖范围"和"DER 编码"这两处最容易错的地方）；宿主加 5 项闸门断言；错误表加 `app-trust-downgraded`（27 条）。全仓 **562/562（26 套）**。
+
+三条写代码才暴露的判断：
+
+1. **签字节流，不签对象序列化结果。** 键序、空白、数字表示法、Unicode 规范化任一不同就让同一语义映射到两个字节串。`err-channel` 的 `stableStringify`（键序无关）在这里恰好是反的，不能复用。
+2. **验签不能放进浏览器。** 第一版把它加进 `web/build.js` 的 MODULES，bundle 直接炸（同步 `node:crypto`）。但真理由不是"跑不起来"：把验签放前端等于让包自己决定自己能不能读心率。已从 MODULES 移除并写明原因。
+3. **红档要在 `install` 再核一次。** 校验器已经拦了，但 `install` 是公开入口，有人传绕过 `validate` 的对象进来、或校验器将来放宽某条，闸门都不该跟着松。
+
+顺手修的：`checkCaps` 只收 `errors` 参数，往里推 warning 会 ReferenceError——加 `warnings` 形参并同步调用处。
+
+**天花板写进文档了**：物理接触设备 = 能刷固件 = 能改白名单。本地方案防的是远程诱导安装和手改 json，不防拆机。
+
 ## 2026-12-16 capability 三问拍板：sensor.read 默认给 + 生理数据红档
 
 CUSTOM-SPEC §20 挂了三条"不定就写不下去"的产品决策，本轮全部定下并落码。

@@ -24,6 +24,7 @@
 //   test_broadcast.js   S5 家人群广播：四档/键是 session/户内一句话聚合/5分钟向上量化/跨档才发/脱敏/未知不等于空闲（35 项，decision 06+07）
 //   test_app_host.js    S7 App 宿主：装载/原子替换/单写者仲裁/宿主中断/页面协议限流/回滚/占空比（28 项，CUSTOM-SPEC §12–§18）
 //   test_err_channel.js S8 错误目录与通道：三档/入口条件/I1不丢I2不重I3不乱序/背压/下行不解除保护（31 项，B38 + decision 08）
+//   test_app_trust.js   S9 信任根：包字节确定/真 ECDSA 验签/两级信任合成/红档联动（20 项，§14.2 + §21）
 //   test_pairing.js     S6 设备标签：8段量化/亮度曲线/循环调档/霍尔一次性凭证/户内扁平控制（25 项，decision 07）
 
 'use strict';
@@ -57,7 +58,8 @@ const suites = [
   'test_broadcast.js',
   'test_pairing.js',
   'test_app_host.js',
-  'test_err_channel.js'
+  'test_err_channel.js',
+  'test_app_trust.js'
 ];
 
 let totalPass = 0;

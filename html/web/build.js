@@ -47,6 +47,9 @@ const MODULES = [
   // 错误通道（B38）：目录是数据、通道是搬运。两者都不依赖 DOM 与网络
   'err-catalog',
   'err-channel'
+  // 刻意不含 app-trust：它用同步 node:crypto 验签，打包进浏览器会直接炸；
+  // 更要紧的是**验签不能发生在被验的一方**。安装入口（Node 侧/设备侧）验完，
+  // 只把 resolveTrust().effective 这个字符串交给宿主，前端拿不到也不该拿到验签能力。
 ];
 
 // 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）

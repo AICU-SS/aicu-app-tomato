@@ -2,7 +2,7 @@
 //
 // 依据：apps/CUSTOM-SPEC.md §12–§16（装载/仲裁/协议/覆盖层）§18（三道兜底 + 反向纪律）
 //
-// 覆盖：H 装载（5） / A 仲裁（5） / T 中断与到期（4） / F 页面协议与限流（7） / R 回滚（3） / C 颜色与声音（4）
+// 覆盖：H 装载（5） / G 信任闸门（5） / A 仲裁（5） / T 中断与到期（4） / F 页面协议与限流（7） / R 回滚（3） / C 颜色与声音（4）
 
 'use strict';
 
@@ -81,6 +81,63 @@ t('H4 重装同 id：替换成功，并用 trace 留痕', () => {
 t('H5 未安装的 id 不能跑', () => {
   const { host } = mkHost();
   eq(code(host.run('user.nobody@1', 'focus')), 'E_ARG');
+});
+
+// ── G. 信任闸门（CUSTOM-SPEC §14.2）─────────────────────────────────
+// host.install 的第二个参数是**验签结论**，不是 manifest 自评。不传就等于没验过。
+
+t('G1 普通包不传 trust 也能装，且记为 user', () => {
+  const { host } = mkHost();
+  const r = host.install(clone(NIGHT));
+  ok(r.ok);
+  eq(r.trust, 'user');
+  const row = host.list().find((x) => x.id === NIGHT.id);
+  eq(row.trust, 'user', '列表里要能看出它没签名');
+});
+
+t('G2 自称 signed 但没验过 → 能装（它没要红档），但必须给出降级告警', () => {
+  const { host } = mkHost();
+  const m = clone(NIGHT);
+  m.trust = 'signed';
+  const r = host.install(m);
+  ok(r.ok, '普通能力不该因为降级就装不上');
+  eq(r.trust, 'user');
+  eq(r.downgraded, true);
+  ok(r.warnings.some((w) => w.code === 'E_TRUST'), '降级必须出现在 warnings 里，不只是日志');
+  ok(traceHas(host, 'install.trust-downgraded'));
+});
+
+t('G3 要红档但没验过 → 整份拒收，且不落进 apps', () => {
+  const { host } = mkHost();
+  const m = clone(NIGHT);
+  m.trust = 'signed';
+  m.capabilities = ['sensor.read', 'sensor.read.hr'];
+  const r = host.install(m);
+  eq(r.ok, false);
+  eq(r.errors[0].code, H.APP_ERR.CAP);
+  eq(r.errors[0].path, 'capabilities');
+  eq(host.list().length, 0, '被拒的包不许出现在已装列表里');
+});
+
+t('G4 要红档且真的验过 → 放行，并记为 signed', () => {
+  const { host } = mkHost();
+  const m = clone(NIGHT);
+  m.trust = 'signed';
+  m.capabilities = ['sensor.read', 'sensor.read.hr'];
+  const r = host.install(m, { trust: 'signed' });
+  ok(r.ok, JSON.stringify(r.errors));
+  eq(r.trust, 'signed');
+  eq(r.downgraded, false);
+});
+
+t('G5 传进来的 trust 只认字面量 signed：true / "SIGNED" / {} 一律按 user', () => {
+  for (const bad of [true, 'SIGNED', {}, 1]) {
+    const { host } = mkHost();
+    const m = clone(NIGHT);
+    m.capabilities = ['sensor.read', 'sensor.read.spo2'];
+    const r = host.install(m, { trust: bad });
+    eq(r.ok, false, '非法 trust 不许被当成签名：' + JSON.stringify(bad));
+  }
 });
 
 // ── A. 仲裁（单写者）─────────────────────────────────────────────────

@@ -255,7 +255,7 @@ function checkSound(m, errors) {
   }
 }
 
-function checkCaps(m, errors) {
+function checkCaps(m, errors, warnings) {
   const caps = m.capabilities;
   if (caps === undefined) {
     if (NEEDS_ENTRY.indexOf(m.kind) >= 0) errors.push(err(MERR.REQUIRED, 'capabilities', 'kind=' + m.kind + ' 必须声明 capabilities（可为空数组）'));
@@ -282,6 +282,11 @@ function checkCaps(m, errors) {
   // trust 只认两个字面量，且页面不能自封 signed（写入权在签名流程，不在 manifest 作者）
   if (m.trust !== undefined && m.trust !== TRUST.USER && m.trust !== TRUST.SIGNED) {
     errors.push(err(MERR.ARG, 'trust', '只能是 user / signed，收到 ' + JSON.stringify(m.trust)));
+  }
+  // 校验器只判"这个值写得对不对"，判不了"这个包真签没签"——后者要验签，属于安装期。
+  // 所以自称 signed 一律带一条提示，免得作者以为写了就生效。
+  if (m.trust === TRUST.SIGNED) {
+    warnings.push(err(MERR.ARG, 'trust', 'trust:"signed" 只是自称；实际授权以安装器的验签结论为准，未验过一律按 user'));
   }
   const trust = m.trust === TRUST.SIGNED ? TRUST.SIGNED : TRUST.USER;
 
@@ -333,7 +338,7 @@ function validate(manifest) {
   checkPriority(manifest, errors);
   checkPhases(manifest, errors);
   checkSound(manifest, errors);
-  checkCaps(manifest, errors);
+  checkCaps(manifest, errors, warnings);
   checkLimits(manifest, errors);
 
   // L3 语法残留：放在最后，命中就是硬错

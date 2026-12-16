@@ -23,7 +23,7 @@ const manifestApi = require('./app-manifest');
 const lightLib = require('./light');
 const palette = require('./palette');
 
-const { ABI, ERR, OPS, PRIO } = manifestApi;
+const { ABI, ERR, OPS, PRIO, VITAL_TYPES } = manifestApi;
 
 // 宿主自己的一档：中断。不进 manifest 的 priority 序列，任何 App 都抢不走。
 const HOST_ABORT = {
@@ -103,13 +103,43 @@ function createAppHost(opts) {
   // ── 装载 ────────────────────────────────────────────────────────────
 
   // 全量校验 → 通过才替换。同 id 的旧版在新版通过前一直可用（原子替换）。
-  function install(manifest) {
+  // 信任闸门（CUSTOM-SPEC §14.2 红档的唯一入口）
+  // opts.trust 是**验签结论**（app-trust.resolveTrust().effective），不是 manifest 自评值。
+  // 不传、传错、传 null 一律按 user —— 失败方向永远朝"更没权限"，不朝"更放行"。
+  function trustOf(manifest, opts) {
+    const claimed = manifest && manifest.trust === 'signed' ? 'signed' : 'user';
+    const verified = opts && opts.trust === 'signed' ? 'signed' : 'user';
+    return { claimed: claimed, verified: verified, downgraded: claimed === 'signed' && verified !== 'signed' };
+  }
+
+  function install(manifest, opts) {
     const v = manifestApi.validate(manifest);
     if (!v.ok) {
       note('install.rejected', isPlainObj(manifest) ? manifest.id : null,
         v.errors.map((e) => e.code + '@' + e.path).join(','));
       return { ok: false, errors: v.errors, warnings: v.warnings || [] };
     }
+    const tr = trustOf(manifest, opts);
+
+    // 红档复核：校验器已经拦了"非签名且声明红档"，这里再核一次。
+    // 理由不是不信任校验器，而是 install 是公开入口——有人传一个绕过 validate 的对象进来，
+    // 或者校验器将来放宽了某条，闸门都不能跟着松。
+    const vital = (Array.isArray(manifest.capabilities) ? manifest.capabilities : [])
+      .filter((c) => typeof c === 'string' && c.indexOf('sensor.read.') === 0 &&
+        VITAL_TYPES.indexOf(c.slice('sensor.read.'.length)) >= 0);
+    if (vital.length && tr.verified !== 'signed') {
+      note('install.trust-rejected', manifest.id, vital.join(','));
+      return {
+        ok: false,
+        errors: [{
+          code: ERR.CAP,
+          path: 'capabilities',
+          msg: vital.join(',') + ' 属生理数据红档，只有验签通过的 App 可读（当前 trust=' + tr.verified + '）'
+        }],
+        warnings: v.warnings || []
+      };
+    }
+
     const id = manifest.id;
     const old = apps.get(id);
     const wasDisabled = !!(old && old.disabled);
@@ -118,15 +148,28 @@ function createAppHost(opts) {
       manifest: manifest,
       installedAt: now(),
       failCount: wasDisabled ? old.failCount : 0,
-      disabled: wasDisabled
+      disabled: wasDisabled,
+      trust: tr.verified,
+      claimedTrust: tr.claimed
     });
-    note('install', id, old ? 'replaced' : 'first');
+    note('install', id, (old ? 'replaced' : 'first') + ' trust=' + tr.verified);
 
     // 正在跑旧版 → 停掉它，避免「新版装上了、灯还按旧曲线跑」
     if (current && current.appId === id) {
       stop('replaced');
     }
-    return { ok: true, warnings: v.warnings || [] };
+
+    const warnings = (v.warnings || []).slice();
+    if (tr.downgraded) {
+      // 用户以为它签了名、实际没有 —— 这是偏离预期，必须让它出现在告警里而不只是日志里
+      note('install.trust-downgraded', id, 'claimed=signed verified=user');
+      warnings.push({
+        code: 'E_TRUST',
+        path: 'trust',
+        msg: 'manifest 自称 signed，但设备没有验过这个包，实际按 user 授权（红档不可读）'
+      });
+    }
+    return { ok: true, warnings: warnings, trust: tr.verified, claimedTrust: tr.claimed, downgraded: tr.downgraded };
   }
 
   function uninstall(id) {
@@ -151,6 +194,7 @@ function createAppHost(opts) {
         disabled: a.disabled,
         failCount: a.failCount,
         installedAt: a.installedAt,
+        trust: a.trust || 'user',
         running: !!(current && current.appId === id)
       });
     });
@@ -398,6 +442,8 @@ module.exports = {
   createAppHost,
   HOST_ABORT,
   FAIL_LIMIT,
+  // install() 返回的 errors[].code 来自这张表，调用方要能判码而不必自己去 require 校验器
+  APP_ERR: ERR,
   resolveColor,
   soundAt,
   prioOf

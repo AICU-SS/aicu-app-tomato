@@ -293,3 +293,12 @@
   （可选字段 + 缺省 `'buzzer'` + `schemaVersion` 升 2，前提是校验器对未知顶层字段不报错）。
   顺手修：`MERR` 缺 `CAP` 导致 `checkCaps` 长期产出 `code: undefined`，而测试两边同为 undefined 恒真、把 bug 藏住 →
   补 `MERR.CAP='E_CAP'` + 加 M16「码表每个值必须是非空字符串」。`test_app_manifest.js` 24→29，全仓 **537/537（25 套）**。
+- **2026-12-16**：**信任根落码**（豆包AI，S10 轮，接 S9）。`core/app-trust.js`：`AICUPKG` 包布局（文件按 utf8 字节序排序，
+  签名覆盖整包减签名段）+ 真 ECDSA P-256 验签 + 两级信任（claimed 只提示 / verified 才授权 / effective≡verified）。
+  宿主 `install(manifest, {trust})` 成红档唯一入口：要红档未验→整份拒收，自称 signed 未验→装得上但给 `E_TRUST` 告警 +
+  `install.trust-downgraded` 留痕。`tests/test_app_trust.js` 20 项（真验签，非 mock）+ 宿主 5 项闸门断言，
+  全仓 **562/562（26 套）**；错误表加 `app-trust-downgraded`（27 条）。
+  关键：① 签字节流不签对象（`stableStringify` 在这里是反的）；② **验签不进浏览器 bundle**（同步 node:crypto + 不能让被验方自证），
+  已从 MODULES 移除；③ 红档在 install 再核一次，因为它是公开入口。
+  天花板：物理接触=可改白名单，本地方案不防拆机——已写进 CUSTOM-SPEC §21.6。
+  固件侧待硬件，接口与 keyring 结构已固定，ABI 不动。

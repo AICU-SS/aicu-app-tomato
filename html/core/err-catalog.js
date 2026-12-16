@@ -138,6 +138,11 @@ const CODES = Object.freeze([
     why: '页面请求超频被丢弃（不排队）。这是背压按设计生效，不是故障'
   },
   {
+    code: 0x1306, key: 'app-trust-downgraded', sev: SEV.WARN, layer: 'app-host', kind: 'event',
+    why: 'App 自称签名但设备没验过，授权被降级为 user。用户以为它签了名，实际没有——'
+       + '这是偏离预期，必须让人看见；否则他会以为自己在用签名版'
+  },
+  {
     code: 0x1305, key: 'app-page-dead', sev: SEV.WARN, layer: 'app-host', kind: 'state',
     when: (c) => c && c.pageSilentMs >= 1500,
     why: '页面 1500ms 没有应答，但灯还在跑。要让用户知道「界面死了、灯没死」，'
