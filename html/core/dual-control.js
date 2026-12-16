@@ -65,8 +65,15 @@ const REASON = Object.freeze({
   CONFLICT_LOST: 'conflict-lost',
   BAD_OP: 'bad-op',
   BAD_POINT: 'bad-point',
-  ENDED_LOCKED: 'ended-locked'
+  ENDED_LOCKED: 'ended-locked',
+  MUTE_CONFLICT: 'mute-conflict',   // 静音 CAS 失败（另一侧刚改过）
+  BAD_CHANNEL: 'bad-channel'
 });
+
+// 静音通道：只有"提醒类"能被静音，"告警类"永远不能被静音（CUSTOM-SPEC §1 线三）
+const CHANNEL = Object.freeze({ NOTICE: 'notice', ALARM: 'alarm', ABORT: 'abort' });
+// 出厂默认：不静音（断电恢复也回到这里，见 restoreOnBoot）
+const MUTE_DEFAULT = false;
 
 function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 function isNum(v) { return typeof v === 'number' && isFinite(v); }
@@ -81,7 +88,11 @@ function createLoad(opts) {
     seq: isNum(o.seq) ? o.seq : 0,     // 负载状态版本号（CAS 的锚）
     state: STATE_LIST.indexOf(o.state) >= 0 ? o.state : STATE.IDLE,
     lastPoint: isStr(o.lastPoint) ? o.lastPoint : null,
-    lastOp: null
+    lastOp: null,
+    // 静音是"输出开关"，不是会话状态：它有自己的版本号，**不推进 seq**
+    // （否则静音一次就等于"状态变了一次"，屏幕会误以为会话有变化）
+    muted: o.muted === true,
+    muteRev: isNum(o.muteRev) ? o.muteRev : 0
   };
 }
 
@@ -119,10 +130,99 @@ function press(load, p) {
     seq: load.seq + 1,
     state: target,
     lastPoint: p.point,
-    lastOp: p.op
+    lastOp: p.op,
+    muted: load.muted,
+    muteRev: load.muteRev
   };
   return { disposition: DISP.APPLIED, reason: null, load: next };
 }
+
+// ── 断电恢复：一律回默认态，不"续上" ─────────────────────────────────
+// 判据（用户 2026-12-16 拍板）：**来电时间不确定**——可能是三分钟，也可能是三小时。
+// 若恢复成"正在跑的 25 分钟"，用户会看到一段自己没参与、且 TTL 早已过期的专注，
+// 屏幕上还写着"还剩 12 分钟"。这比不亮更糟：它是一句过期事实。
+// 所以：恢复 = 回默认态（idle、不静音），并把被丢弃的那一段写成一条留痕，
+// 让"这段空白"事后可解释（否则断电与"没人用"长得一样）。
+function restoreOnBoot(persisted) {
+  const had = isObj(persisted) && persisted.state && persisted.state !== STATE.IDLE;
+  const load = {
+    sessionId: had && isStr(persisted.sessionId) ? persisted.sessionId : null,
+    epoch: had && isNum(persisted.epoch) ? persisted.epoch : 0,
+    seq: 0,                       // 版本号归零：新一段从 1 起算
+    state: STATE.IDLE,
+    lastPoint: null,
+    lastOp: 'power-on',
+    muted: MUTE_DEFAULT,          // 静音也不跨断电
+    muteRev: 0
+  };
+  return {
+    load: load,
+    reason: had ? 'power-loss' : 'cold-boot',
+    discarded: had ? { state: persisted.state, seq: persisted.seq, sessionId: persisted.sessionId || null } : null,
+    mustRecord: had              // 有丢弃就必须落一条记录，不许静默
+  };
+}
+
+// ── 一键静音：目标状态语义，与 toggle 划清 ───────────────────────────
+// 传 muted: true / false，不传"翻转"。muteRev 做 CAS，防止两侧同时改。
+// 注意：静音**不改变** state / seq —— 它是输出开关，不是会话状态。
+function setMute(load, p) {
+  if (!isObj(p)) return { disposition: DISP.FORBIDDEN, reason: REASON.BAD_OP, load: load };
+  if (!isStr(p.point)) return { disposition: DISP.FORBIDDEN, reason: REASON.BAD_POINT, load: load };
+  if (typeof p.muted !== 'boolean') {
+    // 只接受明确的布尔目标状态；undefined / 'toggle' 一律拒
+    return { disposition: DISP.FORBIDDEN, reason: REASON.TOGGLE_FORBIDDEN, load: load };
+  }
+  if (load.muted === p.muted) return { disposition: DISP.NOOP, reason: null, load: load };
+  if (isNum(p.expectedMuteRev) && p.expectedMuteRev !== load.muteRev) {
+    return {
+      disposition: DISP.CONFLICT,
+      reason: REASON.MUTE_CONFLICT,
+      echo: { muted: load.muted, muteRev: load.muteRev, lastPoint: load.lastPoint },
+      load: load
+    };
+  }
+  return {
+    disposition: DISP.APPLIED,
+    reason: null,
+    load: Object.assign({}, load, {
+      muted: p.muted,
+      muteRev: load.muteRev + 1,
+      lastPoint: p.point,
+      lastOp: p.muted ? 'mute' : 'unmute'
+    })
+  };
+}
+
+// 该不该出声：告警类永远出声，静音只盖住提醒类
+function shouldSound(muted, channel) {
+  if (channel === CHANNEL.ALARM || channel === CHANNEL.ABORT) return true;
+  if (channel === CHANNEL.NOTICE) return muted !== true;
+  return false;  // 未知通道一律不响，不猜
+}
+
+// ── 第三控制点：手机 ─────────────────────────────────────────────────
+// 手机是控制点，但不是"无条件控制点"：同账号 = 直接控制；跨账号（家人代为操作）
+// 只给"请求"，由设备侧确认——否则手机就成了绕过物理在场的遥控器。
+function canControlPoint(point, ctx) {
+  if (!isObj(point) || !isStr(point.id)) return { ok: false, mode: 'deny', reason: REASON.BAD_POINT };
+  const c = ctx || {};
+  // 物理键天然有权限：能按到它的人就在现场
+  if (point.kind === 'button') return { ok: true, mode: 'control', reason: null };
+  if (point.kind !== 'app') return { ok: false, mode: 'deny', reason: 'unknown-point-kind' };
+  if (!isStr(point.account)) return { ok: false, mode: 'request', reason: 'anonymous-remote' };
+  if (isStr(c.ownerAccount) && point.account === c.ownerAccount) {
+    return { ok: true, mode: 'control', reason: null };
+  }
+  return { ok: false, mode: 'request', reason: 'cross-account' };
+}
+
+// 物理键建议映射（代码不硬编码手势，只给一张表；最终以硬件定型为准）
+const KEYMAP = Object.freeze({
+  CLICK: 'session',        // 单击：开始 / 暂停（目标状态由当前 state 决定）
+  DOUBLE_CLICK: 'mute',    // 双击：一键静音（与会话动作分开，避免误触把番茄停了）
+  LONG_PRESS: 'abort'      // 长按：中断（不可逆，放最不容易误触的手势上）
+});
 
 // 回显过滤：屏幕上只接受"不比自己已知的更旧"的状态，避免回显来回跳
 function acceptEcho(localSeq, echo) {
@@ -171,8 +271,15 @@ module.exports = {
   STRICTNESS,
   DISP,
   REASON,
+  CHANNEL,
+  MUTE_DEFAULT,
+  KEYMAP,
   createLoad,
   press,
+  restoreOnBoot,
+  setMute,
+  shouldSound,
+  canControlPoint,
   acceptEcho,
   mergeOffline,
   isReversible,

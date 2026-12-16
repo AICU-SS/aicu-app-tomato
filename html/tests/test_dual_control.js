@@ -2,7 +2,8 @@
 //
 // 依据：doc/🟠-decision/05-双灯无缝接续.md §11–§14
 //
-// 覆盖：D 双控基本（5） / C CAS 冲突（4） / E 回显（3） / O 离线合并（4） / B 禁止项（3）
+// 覆盖：D 双控基本（5） / C CAS 冲突（4） / E 回显（3） / O 离线合并（4） / B 禁止项（4）
+//       P 断电恢复（4） / M 一键静音（7） / K 第三控制点（4）
 
 'use strict';
 
@@ -185,6 +186,124 @@ t('B4 可逆动作判定：运行/暂停可断连续跑，结束不可逆', () =
   ok(D.isReversible('pause'));
   notOk(D.isReversible('finish'));
   notOk(D.isReversible('abort'));
+});
+
+
+// ── P. 断电恢复：一律回默认态（2026-12-16 拍板）──────────────────────
+t('P1 断电前在 running，来电后回 idle，不"续上"', () => {
+  const r = D.restoreOnBoot({ state: 'running', seq: 12, sessionId: 's1', epoch: 2 });
+  eq(r.load.state, D.STATE.IDLE);
+  eq(r.reason, 'power-loss');
+  eq(r.load.seq, 0, '版本号归零，新一段从 1 起算');
+  eq(r.load.sessionId, 's1', '会话 id 保留，便于把断电记到同一串事上');
+});
+
+t('P2 被丢弃的那一段必须留痕（mustRecord）——否则断电与"没人用"长得一样', () => {
+  const r = D.restoreOnBoot({ state: 'paused', seq: 5, sessionId: 's1' });
+  eq(r.mustRecord, true);
+  eq(r.discarded.state, 'paused');
+  eq(r.discarded.seq, 5);
+});
+
+t('P3 冷启动（本来就没有状态）不算丢弃，不必留痕', () => {
+  const r = D.restoreOnBoot(null);
+  eq(r.reason, 'cold-boot');
+  eq(r.mustRecord, false);
+  eq(r.discarded, null);
+  const r2 = D.restoreOnBoot({ state: 'idle' });
+  eq(r2.mustRecord, false, 'idle 也不算丢弃');
+});
+
+t('P4 静音不跨断电：恢复后重新出声', () => {
+  const r = D.restoreOnBoot({ state: 'running', seq: 3, muted: true });
+  eq(r.load.muted, false);
+  eq(r.load.muteRev, 0);
+  eq(D.shouldSound(r.load.muted, D.CHANNEL.NOTICE), true);
+});
+
+// ── M. 一键静音：目标状态 + 独立版本号 ───────────────────────────────
+t('M1 一键静音生效，且**不推进会话 seq**（静音不是会话事件）', () => {
+  const ld = D.createLoad({ state: 'running', seq: 4 });
+  const r = D.setMute(ld, { point: A, muted: true });
+  eq(r.disposition, D.DISP.APPLIED);
+  eq(r.load.muted, true);
+  eq(r.load.seq, 4, '会话版本号不许动');
+  eq(r.load.muteRev, 1, '静音有自己的版本号');
+  eq(r.load.state, 'running', '会话状态不许动');
+});
+
+t('M2 传"翻转"或什么都不传 → 拒绝（toggle 同样是静音的坑）', () => {
+  const ld = D.createLoad({ state: 'running' });
+  eq(D.setMute(ld, { point: A, muted: 'toggle' }).reason, D.REASON.TOGGLE_FORBIDDEN);
+  eq(D.setMute(ld, { point: A }).reason, D.REASON.TOGGLE_FORBIDDEN);
+});
+
+t('M3 重复按静音 → noop，muteRev 不涨', () => {
+  let ld = D.setMute(D.createLoad({ state: 'running' }), { point: A, muted: true }).load;
+  const again = D.setMute(ld, { point: B, muted: true });
+  eq(again.disposition, D.DISP.NOOP);
+  eq(again.load.muteRev, ld.muteRev);
+});
+
+t('M4 两侧同时改静音 → 后到者 CAS 失败，回执真实值', () => {
+  let ld = D.setMute(D.createLoad({ state: 'running' }), { point: A, muted: true }).load;
+  const r = D.setMute(ld, { point: B, muted: false, expectedMuteRev: 0 });
+  eq(r.disposition, D.DISP.CONFLICT);
+  eq(r.reason, D.REASON.MUTE_CONFLICT);
+  eq(r.echo.muted, true, '回执要说清现在是静音');
+  eq(r.load.muted, true);
+});
+
+t('M5 静音只盖住提醒类：告警/中断永远出声（CUSTOM-SPEC §1 线三）', () => {
+  eq(D.shouldSound(true, D.CHANNEL.NOTICE), false);
+  eq(D.shouldSound(true, D.CHANNEL.ALARM), true);
+  eq(D.shouldSound(true, D.CHANNEL.ABORT), true);
+  eq(D.shouldSound(false, D.CHANNEL.NOTICE), true);
+});
+
+t('M6 未知通道不出声（不猜）', () => {
+  eq(D.shouldSound(false, 'doorbell'), false);
+  eq(D.shouldSound(false, undefined), false);
+});
+
+t('M7 会话操作不会把静音重置（暂停/继续不该顺手开声音）', () => {
+  let ld = D.setMute(D.createLoad({ state: 'running' }), { point: A, muted: true }).load;
+  ld = D.press(ld, { point: B, op: 'pause' }).load;
+  eq(ld.muted, true, '暂停后仍是静音');
+  eq(ld.muteRev, 1);
+  ld = D.press(ld, { point: B, op: 'resume' }).load;
+  eq(ld.muted, true);
+});
+
+t('M8 按键映射：单击管会话、双击管静音、长按中断（三个手势互不抢）', () => {
+  eq(D.KEYMAP.CLICK, 'session');
+  eq(D.KEYMAP.DOUBLE_CLICK, 'mute');
+  eq(D.KEYMAP.LONG_PRESS, 'abort');
+  eq(new Set(Object.values(D.KEYMAP)).size, 3, '三个手势三个语义，不许合并');
+});
+
+// ── K. 第三控制点：手机 ──────────────────────────────────────────────
+t('K1 同账号的手机是完整控制点', () => {
+  const cp = { kind: 'app', id: 'app@phone', account: 'u1' };
+  const r = D.canControlPoint(cp, { ownerAccount: 'u1' });
+  eq(r.ok, true); eq(r.mode, 'control');
+});
+
+t('K2 跨账号只给"请求"，不给直接控制（家人代为操作）', () => {
+  const cp = { kind: 'app', id: 'app@dad-phone', account: 'u2' };
+  const r = D.canControlPoint(cp, { ownerAccount: 'u1' });
+  eq(r.ok, false); eq(r.mode, 'request'); eq(r.reason, 'cross-account');
+});
+
+t('K3 物理键天然有权限：能按到它的人就在现场', () => {
+  const r = D.canControlPoint({ kind: 'button', id: A }, { ownerAccount: 'u1' });
+  eq(r.ok, true); eq(r.mode, 'control');
+});
+
+t('K4 未知来源一律拒（匿名/未知 kind），不默认放行', () => {
+  eq(D.canControlPoint({ kind: 'app', id: 'app@x' }, {}).mode, 'request');
+  eq(D.canControlPoint({ kind: 'cloud', id: 'x' }, {}).ok, false);
+  eq(D.canControlPoint(null, {}).ok, false);
 });
 
 console.log('# pass ' + pass + ' / ' + (pass + fail));
