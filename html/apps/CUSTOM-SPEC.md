@@ -1,6 +1,6 @@
 # 用户改造台与个人化覆盖层（CUSTOM-SPEC）
 
-> 状态：Spec（2026-12-16 首版，色板层已实现，其余待拍板）
+> 状态：Spec（2026-12-16 首版；同日二版补 §12–§20：App 包结构、manifest 校验、capability 白名单、页面协议、覆盖层链、七步流程、回滚、断言。色板层与 manifest 校验器已实现，沙箱尚未接线）
 > 上游：`apps/README.md` §3 三层结构 · §13 结论；`RECORD-SPEC.md` §2/§3/§4；`H23`（断连续跑）、`H24`（两套账不可能）、`H25`（测不到的记录义务）
 
 ## 0. 这篇回答什么
@@ -180,3 +180,203 @@ GET  /ping                         心跳：{ device_ts }
 3. 逐帧下发——违背低频原则，按 §10 必然压垮。
 
 推荐第 1 条：**手机定形状，设备定时间。** 曲线类型集是固件的语法，用户能组合不能新增——与 §1 线一一致。
+
+---
+
+# 二版：从"能改什么"到"具体怎么做一个 App"
+
+§1–§11 定的是边界。这一段把边界变成可执行的东西：交什么文件、字段叫什么、消息长什么样、改坏了怎么退。**落码对应 `core/app-manifest.js`（校验器）+ `tests/test_app_manifest.js`（断言）+ `apps/user/example-night-focus/`（最小样例）。**
+
+## 12. 「自己做一个 App」到底交什么
+
+一个 App = **一个目录**（导出时打包成 zip），最多四个文件：
+
+```
+apps/user/night-focus/
+├── manifest.json      必需。声明层：id / 版本 / 能力 / 预设
+├── page.html          可选。只有 kind = page / hybrid 才需要
+└── README.md          可选。给人看的说明，不影响运行
+```
+
+**只要 `manifest.json` 就是一个合法 App**（`kind: "preset"`）。这是最省事的一档：不写一行 JS，只在 JSON 里改曲线、时长、颜色 role、声音节奏。L2 页面是"加了一个界面"，不是"做了个 App"的前提。
+
+三条命名纪律：
+
+- **`id` 必须带 `user.` 命名空间**：`user.<作者>.<名字>@<major>`，如 `user.lin.night-focus@1`。出厂 App 不带 `user.` 前缀，两套永不撞车。
+- **`version` 是 `major.minor.patch`**，与 `id` 里的 major 必须一致——否则同一份配置会被识别成两个 App。
+- **目录名与 `id` 解耦**，目录可以随便叫，认 `id`。
+
+## 13. manifest 字段表（这就是"可改面"的完整清单）
+
+| 字段 | 必需 | 类型 / 取值 | 说明 |
+|---|---|---|---|
+| `schemaVersion` | ✅ | 整数，当前 `1` | ABI 版本。不等于当前值一律拒收，不猜、不兼容 |
+| `id` | ✅ | `user.<a>.<b>@<n>` | 命名空间 + 主版本 |
+| `name` | ✅ | 字符串 ≤ 40 字 | 显示名 |
+| `version` | ✅ | `x.y.z` | 与 `id` 的 major 一致 |
+| `kind` | ✅ | `preset` / `page` / `hybrid` | 有没有页面 |
+| `entry` | 页面必需 | 相对路径 | 不许 `..`、不许 `http(s)://`、不许绝对路径 |
+| `priority` | ✅ | `ambient`(10) / `notice`(20) / `active`(50) | **用户 App 上限是 `active`**，`alarm`(100) 只发给签名 App（§1 线三） |
+| `phases` | preset 至少 1 个 | 键 ∈ 20 个 role | 每个 `{curve, duration, color?}` |
+| `requires` | — | 字符串数组 | 需要的硬件。空数组 = 纯灯，可立即验 |
+| `capabilities` | 页面必需 | 数组，⊂ §14 白名单 | 缺声明即无权，运行期再请求一律拒 |
+| `sound` | — | `{pattern, onMs, offMs, repeat, gain}` | `gain` 是 0..1 相对值，不是 dB（§4） |
+| `limits` | — | `{maxIntentPerSec, maxSubs}` | 只能比默认更严，不能更宽 |
+| `author` / `license` | — | 字符串 | 分享时给人看的 |
+
+**递归禁止字段**（出现在任何层级即整份拒收）：`gpio` / `pin` / `pwm` / `freq` / `duty_raw` / `flash` / `baud` / `i2c` / `spi`。理由只有一条：这些是 L3 的语法，出现在 manifest 里说明作者以为自己在写固件。
+
+四条产品规则（不是格式规则，是语义规则）：
+
+1. **`abort` 必须带时间域标记**：`curve.type` 只能是 `blink`，且 `period ≤ 500 ms`。不许 `ramp`（柔和淡出会让人以为"还在跑"）。
+2. **`abort` 的 `sound.pattern` 不许是 `silence`**，`repeat` 不许为 0。
+3. **phase 键必须是 role，不许自造名**（§3.4）。`myFocus2` 这种名字一律拒。
+4. **`duration` 落在 1 秒 ~ 4 小时**。超出范围的不是"个性化"，是笔误或恶意。
+
+## 14. capability 白名单（页面能要的权限，就这 6 条）
+
+| capability | 敏感度 | 给什么 | 不给什么 |
+|---|---|---|---|
+| `light.intent` | 绿 | 发灯意图（曲线/时长/颜色 role） | 不写记录、不改固件 |
+| `ui.theme` | 绿 | 设自己的界面主题 / 用当前色板 | — |
+| `sensor.declare` | 绿 | 知道"这台设备声明支持哪些传感器" | **不含任何数值** |
+| `consent.state` | 绿 | 读同意状态（能不能采、采哪几类） | 不能改同意 |
+| `config.snapshot` | 黄 | 读配置快照（自己这台的当前参数） | 不能写快照 |
+| `sensor.read` | 黄 | 按类订阅数值（需 `sensor.read.<type>` 逐类授权） | 心率血氧属红档，需二次确认 |
+
+**页面永远拿不到的三类**：`record.write`（线二）、`gpio.*`（线一）、`firmware.*`（线一）。这三条不是"暂不开放"，是**格式上不存在**——`FORBIDDEN_PREFIX` 在校验器里，出现即整份拒收。
+
+一个必须说清的区分：**`sensor.declare` ≠ `sensor.read`**。前者是"这台机器可能有温度计"，后者是"把温度给我"。混成一条，等于一个页面就能把"本设备支持测心率"写进能力清单（§6 红线 1）。
+
+`sensor.read` 默认**不给**。不给的后果要说在前面：L2 页面在默认授权下**只能发灯，不能读数据**——那它就退化成"换个界面的 L1"。这不是缺陷，是起点；要读数据必须过黄档确认。
+
+## 15. 页面 ↔ 内核消息协议
+
+页面跑在 `iframe sandbox="allow-scripts"`（**不给** `allow-same-origin`、不给 `allow-top-navigation`），只能 `postMessage`。消息形状固定：
+
+```js
+// 页面 → 内核
+{ v: 1, id: <int>, op: 'light.intent', args: { ... } }
+// 内核 → 页面
+{ v: 1, id: <同一个>, ok: true,  data: { ... } }
+{ v: 1, id: <同一个>, ok: false, error: { code: 'E_RATE', msg: '…' } }
+```
+
+`op` 只有 7 个：`light.intent` / `sensor.list` / `sensor.subscribe` / `sensor.unsubscribe` / `consent.get` / `config.get` / `log`。
+
+错误码只有 6 个，且**必须可区分**：
+
+| code | 含义 | 页面该做什么 |
+|---|---|---|
+| `E_CAP` | 没声明这条 capability | 显示"这个 App 需要 X 权限"，不许静默 |
+| `E_RATE` | 超频，**丢弃不排队** | 退化为低频 |
+| `E_ARG` | 参数非法 | 修参数，不许重试同一份 |
+| `E_TIMEOUT` | 1500 ms 内无应答 | 退化为静态显示 |
+| `E_BUSY` | 设备正在处理上一帧 | 稍后再发，最多 1 次 |
+| `E_VERSION` | `v` 不匹配 | 停止工作并提示升级 |
+
+限流是硬边界（§10）：**意图 ≤ 1 条/秒、订阅推送 ≤ 2 条/秒、页面总请求 ≤ 5 条/秒**。超限**丢弃**而不是排队——排队等于把 C6 的 `loop()` 顶死，丢的是采样窗口，比丢一条意图严重得多。
+
+两条"页面不许"的纪律：
+
+- **不许外部网络**：`sandbox` 无 `allow-same-origin` 时 `fetch` 外部域会被拦；内核也不代理。要联网，走我们自己的 `cloud` 通道并在 manifest 里声明（当前不支持）。
+- **不许白屏**：`E_TIMEOUT` 之后页面必须还能显示"最后已知状态 + 时间戳"。一个亮着但界面空白的 App，比没有这个 App 更糟——用户会以为设备坏了。
+
+## 16. 覆盖层优先级链（谁盖谁）
+
+```
+出厂 preset（apps/app-presets.js）
+   ↓ 被
+全局色板（core/palette.js，换的是 role → hex）
+   ↓ 被
+L0 用户参数（表单改的单 App 数值）
+   ↓ 被
+L1 用户声明（manifest 里改的 phase / priority / sound）
+   ↓ 被
+会话临时覆盖（只活在当前会话，不落盘、不进快照）
+```
+
+冲突只有三条判定：
+
+1. **语义不可被下层改写**：任何一层都只能改 role 的"长相"，不能改 role 的名字和绑定（§3.4）。
+2. **数值取"更严者"**：`duration` 取短、`interval` 取短、`priority` 取高但**封顶 `active`**。用户改得比出厂更松（比如把 25 分钟改成 3 小时），该生效还是该拒——**当前取"生效但留痕"**，不取"拒绝"，因为拒绝等于替用户做产品决定；但必须写进 `config-snapshot`。
+3. **同层后写覆盖先写**，且每次写都带 `layer` 标识与 `seq`（§5）。
+
+一条推论：**覆盖层的改动量必须能被单条 `diff` 表达**（`{path, from, to}`）。如果一次改动需要"重算整份配置"才能说明，说明这层设计错了——它就不是覆盖层，是另一份预设。
+
+## 17. 从零做一个 App：七步
+
+1. **复制样例**：`cp -r apps/user/example-night-focus apps/user/<你的>`。
+2. **改 manifest**：先只改 `id` / `name` / `phases` 里的数值。跑起来再改别的。
+3. **本地校验**：`node tools/check-app.js apps/user/<你的>`（离线、零依赖，输出每条错误码与字段路径）。
+4. **导入改造台**：预览模式只接 mock 源，不碰真设备。
+5. **点一遍四个状态**：进行中 / 结束 / 中断 / 空闲。**中断那个必须刺眼**——如果自己看着都犯困，它就不合格。
+6. **导出分享**：导出的是目录 + 一份 capabilities 清单（§6 红线 3）。
+7. **不满意就回滚**：见 §18。
+
+一行都不写代码的最小 App（`preset` 档，可直接用）：
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "user.lin.night-focus@1",
+  "name": "夜间专注（弱光）",
+  "version": "1.0.0",
+  "kind": "preset",
+  "priority": "active",
+  "phases": {
+    "focus": { "curve": { "type": "ramp", "from": 40, "to": 0 }, "duration": 1500000 },
+    "abort": { "curve": { "type": "blink", "from": 0, "to": 60, "period": 240 }, "duration": 1200 }
+  }
+}
+```
+
+要页面的最小片段（`kind: "hybrid"`，声明 `light.intent` + `ui.theme`）：
+
+```js
+// page.html 里
+const post = (op, args) => parent.postMessage({ v: 1, id: Date.now() % 1e6, op, args }, '*');
+post('light.intent', { app: 'user.lin.night-focus@1', phase: 'focus' });
+window.onmessage = (e) => {
+  const m = e.data || {};
+  if (m.ok === false && m.error.code === 'E_TIMEOUT') showStatic(); // 退化为静态
+};
+```
+
+## 18. 改坏了怎么恢复（三道兜底 + 一条反向纪律）
+
+1. **页面崩了，灯不能跟着黑。** 内核持有最后一条 intent，按 TTL 跑完再回落安全态（`H23`）。页面生命期与执行生命期解耦——这是断连续跑在改造台上的直接推论。
+2. **manifest 校验失败 → 拒收，旧版继续跑。** 不存在"导入一半"的中间状态：先全量校验，再原子替换。
+3. **连续 3 次启动失败 → 自动回滚到上一份 `config-snapshot`**，并把回滚本身写成一条记录（`reason: 'auto_rollback'`）。
+
+"恢复出厂"只清 **user 层**（用户 App、覆盖层、色板选择），**绝不清记录域**——记录是证据，不是设置。这一条没有例外。
+
+**反向纪律**：任何"恢复 / 回滚 / 重置"动作本身也要留痕。否则事后无法回答"这个 25 分钟的空白，是没人用，还是被重置了"。这与 `RECORD-SPEC` §2"测不到标 `NOT_MEASURED` 而不是填 0"是同一条思路：**空白必须能被解释**。
+
+## 19. 验收断言（无硬件即可全绿）
+
+已落码在 `tests/test_app_manifest.js`（M 组）、`tests/test_palette.js`（A/B/C 组）：
+
+| 规格 | 断言 |
+|---|---|
+| §13 必填字段缺失 → 指出路径 | M1 |
+| §13 `schemaVersion` 不等于 1 → `E_ABI` | M2 |
+| §13 `id` 缺 `user.` 前缀 / major 不一致 → `E_ID` | M3 |
+| §13 出现 `gpio`/`pwm`/`freq` 等 L3 字段 → `E_L3`（递归） | M4 |
+| §13 自造 phase 名 → `E_PHASE` | M5 |
+| §13 用户 App 声明 `alarm` 档 → `E_PRIO` | M6 |
+| §13 `abort` 用 `ramp` 或 `period > 500` → `E_ABORT` | M7 |
+| §13 `abort` 的 `sound.pattern = silence` → `E_SOUND` | M8 |
+| §14 未在白名单的 capability → `E_CAP` | M9 |
+| §14 `record.write` / `gpio.*` 类 → `E_FORBIDDEN`（不是 `E_CAP`） | M10 |
+| §14 `sensor.declare` 不蕴含 `sensor.read` | M11 |
+| §15 错误对象形状固定、6 个码互不相同 | P1–P2 |
+| §15 限流超限返回 `E_RATE` 且不入队 | P3 |
+| §15 `iframe` 属性不含 `allow-same-origin` | P4 |
+| §16 层序固定、`priority` 封顶 `active`、`duration` 取短 | O1–O3 |
+
+## 20. 待拍板（这三条不定，下一轮写不下去）
+
+1. **capability 就这 6 条吗？** 我在 §14 把 `sensor.read` 从"默认给"改成"默认不给、逐类授权"——它和 `sensor.declare` 混成一条是原方案的漏洞。若你希望自制 App 默认能读传感器（体验更好、风险更高），这条要改回来。
+2. **`sensor.read.<type>` 的红档清单**：心率 / 血氧要不要直接排除在"用户自制 App 可读"之外（即只有签名 App 能读）？现在只写了"需二次确认"。
+3. **声音三通道的替代优先级**：蜂鸣器是否装仍未定。若没有蜂鸣器，`silence` / `beep` 的语义要落到"振动 + 屏幕闪"上，这会改动 manifest 的 `sound` 字段（要加 `channel: 'buzzer' | 'haptic' | 'screen'`）。字段一旦发布再改就是 ABI 变更。

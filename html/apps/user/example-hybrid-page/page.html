@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<!--
+  page.html — 自制 App 的最小页面（CUSTOM-SPEC §15）
+  运行环境：iframe sandbox="allow-scripts"（无 allow-same-origin → 不能读 localStorage/cookie，也不能跨域 fetch）
+  全部能力走 postMessage，无权即拒（E_CAP）。
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>日落渐变</title>
+  <style>
+    /* 只用当前色板的 role 变量；不要自己写死颜色（色盲改造要能整层替换） */
+    :root { --focus: #ff6b3d; --dusk: #6b4f9e; --abort: #ffffff; --bg: #111; }
+    body { margin: 0; background: var(--bg); color: #e8e8e8;
+           font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+           display: flex; flex-direction: column; height: 100vh; }
+    main { flex: 1; display: grid; place-items: center; text-align: center; }
+    .state { font-size: 20px; letter-spacing: .04em; }
+    .stale { opacity: .5; }               /* E_TIMEOUT 后的降级显示，不许白屏 */
+    footer { padding: 12px; display: flex; gap: 8px; }
+    button { flex: 1; padding: 14px; border-radius: 12px; border: 0;
+             background: #2a2a2a; color: #e8e8e8; font-size: 16px; }
+    button.primary { background: var(--focus); color: #111; }
+    #abort { background: var(--abort); color: #111; }
+  </style>
+</head>
+<body>
+  <main>
+    <div>
+      <div class="state" id="state">未开始</div>
+      <div id="ts" style="font-size:12px;opacity:.6;margin-top:6px"></div>
+    </div>
+  </main>
+  <footer>
+    <button class="primary" id="start">开始日落</button>
+    <button id="abort">中断</button>
+  </footer>
+
+<script>
+'use strict';
+// —— 协议层：唯一出口 ——
+var seq = 0;
+var pending = new Map();
+
+function post(op, args) {
+  var id = ++seq;
+  parent.postMessage({ v: 1, id: id, op: op, args: args || {} }, '*');
+  return id;
+}
+
+window.onmessage = function (e) {
+  var m = e.data;
+  if (!m || m.v !== 1) return;              // 版本不符不猜，直接忽略
+  if (m.ok === false) {
+    var code = m.error && m.error.code;
+    if (code === 'E_RATE') { /* 超频被丢弃：降频，不排队重发 */ return; }
+    if (code === 'E_CAP') { showState('缺权限：' + (m.error.msg || '')); return; }
+    if (code === 'E_TIMEOUT') { goStale(); return; }
+    return;
+  }
+  if (m.data && m.data.state) showState(m.data.state);
+};
+
+// —— 呈现层：只做"最后已知状态 + 时间戳"，永不白屏 ——
+var lastTs = 0;
+function showState(text) {
+  document.getElementById('state').textContent = text;
+  lastTs = Date.now();
+  document.getElementById('ts').textContent = '';
+  document.body.classList.remove('stale');
+}
+function goStale() {
+  document.body.classList.add('stale');
+  var el = document.getElementById('ts');
+  el.textContent = '最后同步 ' + new Date(lastTs).toLocaleTimeString('zh-CN') + '（设备无应答）';
+}
+
+document.getElementById('start').onclick = function () {
+  post('light.intent', { app: 'user.example.hybrid-sunset@1', phase: 'dusk' });
+  showState('日落进行中');
+};
+document.getElementById('abort').onclick = function () {
+  post('light.intent', { app: 'user.example.hybrid-sunset@1', phase: 'abort' });
+  showState('已中断');
+};
+
+// 进页面先要一次配置（capability: config.snapshot；没声明会收到 E_CAP）
+post('config.get', {});
+</script>
+</body>
+</html>

@@ -56,11 +56,19 @@
 
 **验收**：`html/core/devkit.js` + 测试；mock 设备能应答 `/cap`。
 
-### 1.2 L2 沙箱 capability 白名单
+### 1.2 L2 沙箱接线（白名单已定，宿主未接）
 
-用户页面跑在 iframe 里，只经 `postMessage` 调内核受控 API。白名单初拟四条：发灯命令、读传感器声明、查同意状态、读配置快照。**页面不得直接编码记录**（`CUSTOM-SPEC` §1 线二）。
+**已完成（2026-12-16 第二轮）**：白名单从"初拟四条"定成 **6 条**并落码——`core/app-manifest.js` 的 `CAP` 表；`sensor.declare` 与 `sensor.read` 拆成两个授权（前者只给"支持哪些类"，不含数值）；消息形状、6 个错误码、三档限流（意图 1/s、订阅 2/s、总 5/s，超限丢弃不排队）、`iframe sandbox="allow-scripts"`（无 `allow-same-origin`）都已写成可断言的形式，24 项测试全绿。规格见 `apps/CUSTOM-SPEC.md` §14/§15/§19。
 
-**验收**：越权调用被拒且有明确 reason；测试覆盖"页面伪造记录被拒"。
+**剩余**：
+
+- 真正的 `iframe` 宿主没写：现在只有"协议与权限的形状"，没有把页面装进沙箱、转发 `postMessage`、按 `id` 配对请求响应的那层胶水。
+- 授权确认 UI 未写：黄档（`config.snapshot`、`sensor.read.<type>`）需要用户点一次"允许"。
+- "页面伪造记录被拒"目前由 `E_FORBIDDEN`（`record.write` 在格式上不存在）保证，但还没有一条端到端用例：真装一个假页面，试图写一条记录，确认内核侧无写入路径。
+
+**验收**：越权调用被拒且有明确 reason；端到端用例覆盖"页面伪造记录被拒"。
+
+> ⚠️ `CUSTOM-SPEC` §20 还有三条待拍板（capability 是否就这 6 条、心率血氧要不要排除在用户可读之外、`sound` 要不要现在加 `channel` 字段）。第 3 条一旦改就是 ABI 变更，越早定越便宜。
 
 ### 1.3 配置即证据（`config-snapshot`）
 

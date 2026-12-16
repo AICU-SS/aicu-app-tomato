@@ -18,6 +18,7 @@
 //   test_proc_model.js  M8 S-A proc 契约层：注册表/封套归一化/派生/生命周期/at 预约/双消费对拍（41 项）
 //   test_proc_daemon.js M8 S-B PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE（40 项）
 //   test_write_arbiter.js W 写权仲裁：单写者/租约过期/CAS by seq/HTTP 协商通道（33 项）
+//   test_app_manifest.js S2 自制 App 闸门：manifest 校验/capability/页面协议/覆盖层（24 项，CUSTOM-SPEC §19）
 
 'use strict';
 
@@ -43,7 +44,8 @@ const suites = [
   'test_light_mixer.js',
   'test_sensor_record.js',
   'test_sample_arbiter.js',
-  'test_palette.js'
+  'test_palette.js',
+  'test_app_manifest.js'
 ];
 
 let totalPass = 0;

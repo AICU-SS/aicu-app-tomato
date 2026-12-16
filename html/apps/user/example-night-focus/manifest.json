@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "id": "user.example.night-focus@1",
+  "name": "夜间专注（弱光）",
+  "version": "1.0.0",
+  "kind": "preset",
+  "priority": "active",
+  "requires": [],
+  "capabilities": [
+    "light.intent"
+  ],
+  "phases": {
+    "focus": {
+      "curve": {
+        "type": "ramp",
+        "from": 40,
+        "to": 0
+      },
+      "duration": 1500000,
+      "color": "focus"
+    },
+    "abort": {
+      "curve": {
+        "type": "blink",
+        "from": 0,
+        "to": 60,
+        "period": 240
+      },
+      "duration": 1200,
+      "color": "abort"
+    }
+  },
+  "sound": {
+    "pattern": "beep",
+    "onMs": 120,
+    "offMs": 880,
+    "repeat": 3,
+    "gain": 0.4
+  }
+}

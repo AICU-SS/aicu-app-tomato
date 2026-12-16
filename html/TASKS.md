@@ -18,6 +18,7 @@
 
 > 📌 待做事项统一看仓根 [NEXT-STEPS.md](../NEXT-STEPS.md)（P0 固件冲突标记 / 协议定 curve / 限流 → P1 SDK / 沙箱 / 配置快照 / T9 → P2 文档修正）。本区只登记「正在做」，计划看那份。
 
+- [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/app-manifest.js`（新增）· `tests/test_app_manifest.js`（新增）· `tools/check-app.js`（新增）· `apps/user/`（两个样例 + README，新增）· `apps/CUSTOM-SPEC.md`（§12–§20）· `apps/README.md` §13 · `apps/user/README.md` · `tests/run_all.js` · `README.md` · **改造台二版：用户自制 App 的包结构 / manifest 校验 / capability 白名单 / 页面协议 / 覆盖层 / 回滚，把"用户能不能改自己买的设备"从结论落到可执行闸门（未改固件、未接线沙箱）**
 - [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/write-arbiter.js`（新增）· `tests/test_write_arbiter.js`（新增）· `pc/proc-daemon.js` · `web/build.js` · `web/core.bundle.js`（再生成）· `tests/run_all.js` · `README.md` · `doc/README.md` · `TASKS.md` · **W 轮：写权仲裁落地（W1 单写者 / W2 租约 / CAS by seq + HTTP /claim /renew /release /write + /writer），依据 tomato `doc/🔵-physical/03` 与 `doc/🟠-decision/02` §10；不改 W1 既有读通道契约**
 - [进行中] 豆包AI(Doubao) · 2026-12-15 · `doc/🔵-physical/pinout-C6.json`、`doc/🔵-physical/01-pinout.md`（仅加告警块）· 按 `aicu-ss/knowledge` E11/E12/E14 修正 C6 引脚口径并重排满配 pinout（不含 fw 改动）
 - （历史）扩展 Web 测试台回归（P4/P5 面板 DOM 回归）——web_glue 4→6，已推送 `d9e0a89`；S1 已推送 `2ffc7fc`；M4~M6/M7 均已推送。P4 小程序页 / 真云池部署 / 硬件蓝牙 bench 留作后续接线点。（该轮基线 95/95；现行基线 136/136 见 §2）
@@ -37,7 +38,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | 构架改造 | ✅ **M0–M3 已完成**（2026-10-20） | `core/` 七模块 + P1/P2/P3 三页 + 测试 49/49 全绿 |
-| 测试基线 | **321/321**（node 零依赖，18 套，`node tests/run_all.js`） | 2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
+| 测试基线 | **345/345**（node 零依赖，19 套，`node tests/run_all.js`；2026-12-16 云端 clone `1598bf0` + 改造台二版，本地实测） | 2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **app_manifest 24（S2 自制 App 闸门：manifest 校验 / capability 白名单 / 页面协议 / 覆盖层，CUSTOM-SPEC §19）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
 | Web 测试台 | ✅ **已建（2026-10-20）** | `web/`：`build.js`（core→UMD bundle + Node smoke）、`serve.js`（零依赖静态服务器）、`index.html/app.js/style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关）；bundle 由 core/ 生成——与小程序同一份逻辑，不双轨 |
 | P0 focus 页 | ✅ 已重构为 core 适配器（行为回归 10/10 不变） | `pages/focus/focus.js`；T1–T10 全绿 |
 | 中立内核 | ✅ `core/` 零 `wx.*` 调用（静态检查 S8） | 契约中立：小程序 / 未来 Web 归因前端 / 测试三方同 schema |
@@ -248,7 +249,7 @@
 
   交付：`apps/CUSTOM-SPEC.md`（四层改造档 L0–L3 / 三条不可越的线 / 色盲换维度不换色相 / 抬底不抬终止态 / 配置即证据 / 分享三条红线）、`core/palette.js`（20 个语义 role + 5 块色板 normal/deuteranopia/protanopia/tritanopia/monochrome + WCAG 亮度对比 + 显式回落 + `lift()`）、`tests/test_palette.js`（16 项）。
 
-  验证：`node tests/run_all.js` = **321/321 全绿**（18 套，本轮 +16）；`node web/build.js` = **23 模块**，6 项 smoke 全过。
+  验证：`node tests/run_all.js` = **345/345 全绿**（19 套，本轮 +24：app_manifest）；`node web/build.js` = **23 模块**，6 项 smoke 全过。
 
   关键决策：①用户改的是"台本 + 色板 + 页面"，固件与记录格式一行不动；②色盲改造换的是**区分维度**（明度 > 时间 > 位置 > 色相），红绿坍缩下 abort 独占白 + 快闪，靠闪不靠色；③`lift()` 只抬进行中的态，**终止态不抬底**，否则"灯灭 = 结束"这个信号消失；④现有预设 20 个 hex 全部登记成 role，改色板不用改预设一行；⑤色觉色板只覆盖 8 个 CRITICAL 角色，其余**显式回落**默认（`coverage()` 报出）。
 

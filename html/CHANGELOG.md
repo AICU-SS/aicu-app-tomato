@@ -2,6 +2,20 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-16 用户改造台二版：自制 App 的闸门
+
+把"用户能不能改自己买的设备"从结论（`apps/CUSTOM-SPEC.md` §1–§11）推进到**可执行**（§12–§20）：
+
+- **App 包结构**：一个目录 + `manifest.json`（必需）+ 可选 `page.html`。只要 JSON 就是合法 App（`kind: "preset"`），L2 页面是"加了个界面"，不是"做 App"的前提。
+- **manifest 校验器** `core/app-manifest.js`：ABI 版本、`user.` 命名空间、`@major` 与 `version` 一致、phase 键必须是 20 个 role 之一、`duration` 边界、递归扫描 L3 字段（`gpio/pwm/freq/pin…` 命中即整份拒收）、用户 App `priority` 封顶 `active`（`alarm` 只发给签名 App）、`abort` 必须 `blink` 且 `period ≤ 500 ms`、`abort` 不许静音、`gain` 是 0..1 相对值不是 dB。
+- **capability 白名单定成 6 条**：`light.intent` / `ui.theme` / `sensor.declare` / `consent.state` / `config.snapshot` / `sensor.read`。关键修正——**`sensor.declare` ≠ `sensor.read`**（前者只给"支持哪些类"，不含数值；混成一条等于一个页面就能把"本设备支持测心率"写进能力清单）。
+- **页面协议**：`{v,id,op,args}` / `{v,id,ok,data|error{code,msg}}`，7 个 op、6 个错误码；三档限流（意图 1/s、订阅 2/s、总 5/s）**超限丢弃不排队**（排队会顶死 C6 单核 `loop()`，丢的是采样窗口）；`iframe sandbox="allow-scripts"` 不给 `allow-same-origin`；`E_TIMEOUT` 必须退化为"最后已知状态 + 时间戳"，**不许白屏**。
+- **覆盖层链**：factory → palette → l0 → l1 → session。数值取更严者（`duration` 取短、`priority` 取高但封顶），改动量必须能被单条 `{path,from,to}` 表达。
+- **回滚与留痕**：页面崩了灯不能跟着黑（按 TTL 跑完，`H23`）；manifest 校验失败原子拒收；连续 3 次启动失败自动回滚上一份 `config-snapshot`；恢复出厂只清 user 层、**绝不清记录域**；恢复动作本身也要留痕。
+- 新增 `tools/check-app.js`（离线校验，错误带字段路径）+ `apps/user/`（preset 与 hybrid 两个最小样例 + 七步 README）。
+
+测试：新增 `tests/test_app_manifest.js` 24 项（M 声明 17 / P 协议 4 / O 覆盖层 3），全仓 **345/345（19 套）**；`web/build.js` 仍 23 模块、6 项 smoke 全过（`app-manifest.js` 是 Node 侧闸门，未进浏览器 bundle）。
+
 ## 2026-10-20 全新构架改造 M0–M8
 
 小程序从「测专注的番茄钟」重构为「算效率的工作法」：`core/` 契约中立内核 + 页面适配器，P0 番茄骨架 / P1 归因 / P2 产出 / P3 效率，M4 云对比池、M5 蓝牙接 C6、M6 认知分级、M7 传感器通讯层、M8 PC 侧 proc 进程，S1 见证链本地落档。当前状态见 [README](README.md)「状态」表；阶段明细与测试矩阵（十二套 179/179）见 README 与各模块测试。

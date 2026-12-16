@@ -226,4 +226,4 @@ D = (p / 100) ^ 2.2 × 100
 
 **配置即证据**：用户改配置本身要留 `config-snapshot`（`configHash / seq / ts / diff`）进记录域——事后追责第一问是"当时设的是什么"，且要能证明"改发生在采集之前还是之后"。
 
-完整规格见 [CUSTOM-SPEC.md](CUSTOM-SPEC.md)。
+完整规格见 [CUSTOM-SPEC.md](CUSTOM-SPEC.md)。其中"具体怎么做一个 App"（包结构、manifest 字段、capability 白名单、页面协议、覆盖层链、七步流程、回滚）在同文件 **§12–§20**，已落码为 `core/app-manifest.js`（校验器）+ `tools/check-app.js`（离线校验）+ `apps/user/`（两个最小样例）。**用户 App 的 priority 封顶 `active`，`alarm` 档只发给签名 App。**
