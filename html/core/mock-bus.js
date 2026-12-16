@@ -57,7 +57,7 @@ function createMockBus(opts) {
   const onEvent = o.onEvent || (() => {});
   const heartbeatMs = o.heartbeatIntervalMs || 1000;
   const disturbanceRateHz = o.disturbanceRateHz || 0.01;
-  const clockScale = o.clockScale || 1;
+  let clockScale = o.clockScale || 1;
 
   // ===== NVS 模拟（事件封印区，断网时写入）=====
   const nvs = [];          // {event, source, intensity, device_ts, sealed: true, hash}

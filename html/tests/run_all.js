@@ -37,6 +37,7 @@
 //   test_app_trust.js   S9 信任根：包字节确定/真 ECDSA 验签/两级信任合成/红档联动（20 项，§14.2 + §21）
 //   test_pairing.js     S6 设备标签：8段量化/亮度曲线/循环调档/霍尔一次性凭证/户内扁平控制（25 项，decision 07）
 //   test_knob.js        S15 旋钮档位表：表空=连续/表满吸附/滞回不抖/离散拒连续/租期回落/宿主接入（30 项，decision 10）
+//   test_mock_bus.js    协议级 mock 总线：下行指令契约 / 封印哈希链 / 在线推送 vs 断网留存 / 对账与调试开关（21 项）
 
 'use strict';
 
@@ -75,7 +76,8 @@ const suites = [
   'test_config_snapshot.js',
   'test_idle_window.js',
   'test_daylight.js',
-  'test_knob.js'
+  'test_knob.js',
+  'test_mock_bus.js'
 ];
 
 // 套件注释里带着「测什么」，用它自动生成文档表格——
