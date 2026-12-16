@@ -35,7 +35,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | 构架改造 | ✅ **M0–M3 已完成**（2026-10-20） | `core/` 七模块 + P1/P2/P3 三页 + 测试 49/49 全绿 |
-| 测试基线 | **260/260**（node 零依赖，15 套，`node tests/run_all.js`） | 2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
+| 测试基线 | **305/305**（node 零依赖，17 套，`node tests/run_all.js`） | 2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
 | Web 测试台 | ✅ **已建（2026-10-20）** | `web/`：`build.js`（core→UMD bundle + Node smoke）、`serve.js`（零依赖静态服务器）、`index.html/app.js/style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关）；bundle 由 core/ 生成——与小程序同一份逻辑，不双轨 |
 | P0 focus 页 | ✅ 已重构为 core 适配器（行为回归 10/10 不变） | `pages/focus/focus.js`；T1–T10 全绿 |
 | 中立内核 | ✅ `core/` 零 `wx.*` 调用（静态检查 S8） | 契约中立：小程序 / 未来 Web 归因前端 / 测试三方同 schema |
@@ -226,3 +226,19 @@
   知识回灌：`aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md`（新篇，与 B13 构成 1→N / N→1 对偶）。
   遗留：① 占空比可见阈值与 PWM 频率需硬件实测后回填 `apps/README.md` §9；② RGB 色偏标定未做；③ `web/app.js` 尚未接线 mixer 面板（当前只到 core 层）。
   未提交（等用户授权）：本轮文件未 `git add`。
+- **2026-12-16**：**L2 轮 · 传感器原始记录与采样时序**（豆包AI，按 `apps/RECORD-SPEC.md` 实施）。
+  交付：`core/sensor-record.js`（定长 16 B + 三态 `VALID/INVALID/NOT_MEASURED` + `reason` 枚举 + crc16；**非法组合抛错，不返回降级对象**）+
+  `core/record-buffer.js`（缓存域覆盖最旧 / 证据域拒收告警 + `droppedCount`/`gapRanges`/`gapBefore` 丢弃留痕）+
+  `core/consent-gate.js`（只认数据主体授权 + `revokeByPhysical()` 独立入口 + 未同意记 `NO_CONSENT`）+
+  `core/sample-arbiter.js`（采样窗口与调光窗口统一分配 + `superpose()` 让路钳制 + 每秒暗时长预算）+
+  `core/light-mixer.js` 增 **modifiers**（`mul`/`ceil`，先乘后钳，对 idle 生效）+ `core/light.js` 的 `toCommand` 第三参 `modifiers` +
+  `apps/RECORD-SPEC.md`（规格：字节布局 / 三态 / 两域 / 同意门 / 窗口 / 包络 / 验收映射）。
+  验证：`node tests/run_all.js` = **305/305 全绿**（17 套，较上轮 +45：sensor_record 28 + sample_arbiter 9 + light_mixer 的 F 组 8）；bundle 22 模块，6 项 smoke 全过。
+  关键决策：① 无效值**不许占位**——`0`/空/沿用上次值三种写法一律禁止，因为那会把"记录不实"变成"内容不实"（`H25` §2.3）；
+  ② 满载策略由**写域**决定，不由"哪个数据珍贵"决定：缓存域覆盖最旧、证据域拒收告警；
+  ③ 覆盖必须留痕（三字段 + 单条自带 `gapBefore`），否则下游分不清"空档"与"静默"（`H24` §3.1）；
+  ④ 包络求值顺序**先 mul 后 ceil**——先钳再乘等于允许任意值越上限（`RECORD-SPEC` §6）；
+  ⑤ 采样窗口与调光窗口必须同源分配，禁止"灯效自己跑、传感器自己采"（`H25` §2.5）。
+  知识回灌：`aicu-ss/knowledge/H/H23`（断连续跑）· `H24`（两套账与满载留痕）· `H25`（三主体与"测不到"）。
+  遗留：① 判读/告警**不做**（`B19` §4 已定），监护语义归 `watchdog4heart-bt`，域归属待用户拍板；
+  ② T9 确定性指纹（年检基线）未实现，`B24` 的"无基线即无年检"仍只是约束；③ 硬件侧三项待实测（PWM 频率、低占空比可见阈值、RGB 色偏）。

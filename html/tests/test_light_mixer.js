@@ -192,5 +192,78 @@ t('E4 trace 与 evaluate 的赢家一致', () => {
   eq(winId[0], m.evaluate(0).sourceId);
 });
 
+// ===== F. modifier（包络）：整体乘系数 / 整体钳上限 =====
+// 依据 RECORD-SPEC.md §6：先 mul 后 ceil；包络对 idle 同样生效。
+
+t('F1 mul 生效：hold 100 + mul 0.5 → 50', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('day', { type: 'mul', value: 0.5 }, 0);
+  near(m.evaluate(0).perceptual, 50);
+});
+
+t('F2 ceil 生效：hold 100 + ceil 40 → 40', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('cap', { type: 'ceil', value: 40 }, 0);
+  near(m.evaluate(0).perceptual, 40);
+});
+
+t('F3 顺序是先 mul 后 ceil（mul0.5 + ceil30 → 30，不是 15）', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('dim', { type: 'mul', value: 0.5 }, 0);
+  m.setModifier('cap', { type: 'ceil', value: 30 }, 0);
+  near(m.evaluate(0).perceptual, 30);
+});
+
+t('F4 多个 mul 相乘（0.5 × 0.5 → 25）', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('d1', { type: 'mul', value: 0.5 }, 0);
+  m.setModifier('d2', { type: 'mul', value: 0.5 }, 0);
+  near(m.evaluate(0).perceptual, 25);
+});
+
+t('F5 多个 ceil 取最小（80 与 40 → 40）', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('c1', { type: 'ceil', value: 80 }, 0);
+  m.setModifier('c2', { type: 'ceil', value: 40 }, 0);
+  near(m.evaluate(0).perceptual, 40);
+});
+
+t('F6 包络对 idle 待机光同样生效（mul 0 → 0）', () => {
+  const { m, at } = mk();
+  const base = m.evaluate(at(1000)).perceptual;   // 待机呼吸周期中点，约等于振幅中点
+  ok(base > 0, '待机光应大于 0，实际 ' + base);
+  m.setModifier('off', { type: 'mul', value: 0 }, 1000);
+  near(m.evaluate(1000).perceptual, 0);
+});
+
+t('F7 ttl 过期后 applied=false 且不再生效', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('day', { type: 'mul', value: 0.5, ttl: 1000 }, 0);
+  near(m.evaluate(500).perceptual, 50);
+  const late = m.evaluate(1000);
+  near(late.perceptual, 100);
+  eq(late.modifiers[0].applied, false);
+});
+
+t('F8 toCommand 带上 modifiers，且 modulated 标记正确', () => {
+  const { m, at } = mk();
+  m.set(holdLight('a', 50, 100), at(0));
+  m.setModifier('ambient', { type: 'mul', value: 0.3 }, 0);
+  const snap = m.evaluate(0);
+  eq(snap.modulated, true);
+  near(snap.preModifier, 100);
+  const cmd = m.toCommand(0);
+  eq(cmd.cmd, 'light');
+  eq(cmd.modifiers.length, 1);
+  eq(cmd.modifiers[0].id, 'ambient');
+  eq(cmd.modifiers[0].type, 'mul');
+});
+
 console.log(`# pass ${pass} / ${pass + fail}`);
 process.exit(fail === 0 ? 0 : 1);

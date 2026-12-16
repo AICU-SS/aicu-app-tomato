@@ -205,3 +205,5 @@ D = (p / 100) ^ 2.2 × 100
 **④ 灯的默认输出只有状态，没有结论。** 灯表达"我在记录 / 当前测不到"，不表达"心率异常"。要出结论就落进 `B19 §2` 的 NMPA 二类硬墙与看护责任——那是另一个域的产品，不是这盏灯。
 
 > 域归属（灯自建 vs 归 `watchdog4heart-bt`）尚未拍板，故本目录不预设；上述四条对两种归属都成立。
+
+上述四条的可执行形态见 [RECORD-SPEC.md](RECORD-SPEC.md)（字节布局 / 三态 / 两域满载 / 同意门 / 采样窗口 / 包络 modifiers / 验收映射），代码落在 `core/sensor-record.js`、`core/record-buffer.js`、`core/consent-gate.js`、`core/sample-arbiter.js`。

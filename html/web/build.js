@@ -35,7 +35,11 @@ const MODULES = [
   'write-arbiter',
   'light',
   'light-mixer',
-  'app-presets'
+  'app-presets',
+  'sensor-record',
+  'record-buffer',
+  'consent-gate',
+  'sample-arbiter'
 ];
 
 // 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）

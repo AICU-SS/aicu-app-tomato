@@ -40,7 +40,9 @@ const suites = [
   'test_proc_daemon.js',
   'test_write_arbiter.js',
   'test_light.js',
-  'test_light_mixer.js'
+  'test_light_mixer.js',
+  'test_sensor_record.js',
+  'test_sample_arbiter.js'
 ];
 
 let totalPass = 0;

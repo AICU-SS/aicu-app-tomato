@@ -199,7 +199,9 @@ function evaluateAt(light, t) {
 
 // 返回一条可直接塞进 HTTP/WS 的指令。
 // 灯端只需实现"按 curve 自己走"，不需要手机每秒喂值 —— 断连也不影响。
-function toCommand(light, t) {
+//   modifiers 第三参：整体包络（mul / ceil），见 RECORD-SPEC.md §6。
+//   灯端自己也要会把 modifiers 套上去——否则断连之后包络就丢了。
+function toCommand(light, t, modifiers) {
   const p = evaluateAt(light, t);
   const duty = perceptualToDuty(p);
   return {
@@ -216,6 +218,7 @@ function toCommand(light, t) {
     },
     duration: light.duration,
     color: light.color,
+    modifiers: Array.isArray(modifiers) ? modifiers : [],
     // 本帧快照，便于灯端做首帧对齐与断连回读
     now: { perceptual: Math.round(p * 10) / 10, duty: Math.round(duty * 10) / 10, level: dutyToLevel(duty) },
     freqHz: PWM.FREQ_HZ,

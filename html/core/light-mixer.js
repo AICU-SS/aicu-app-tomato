@@ -44,8 +44,60 @@ function createMixer(opts) {
   const idle = light.createLight(Object.assign({}, DEFAULT_IDLE, o.idle || {}));
 
   const lights = new Map();   // id -> light（同 id 再 set 即替换，不叠加）
+  const mods = new Map();     // id -> {id, type:'mul'|'ceil', value, ttl, startedAt}
   let last = null;            // {sourceId, at, value} 上一帧的输出
   let fade = null;            // {fromValue, at, toSourceId} 换手时的交叉淡入锚点
+
+  // ===== modifier：整体乘系数 / 整体钳上限 =====
+  // 依据 RECORD-SPEC.md §6：先 mul 后 ceil。
+  //   ceil 是"最终值不许超过多少"，必须先做完所有缩放再钳；
+  //   反过来先钳再乘，等于允许任意值通过乘系数越过上限。
+  const MOD_TYPE = { MUL: 'mul', CEIL: 'ceil' };
+
+  function setModifier(id, spec, t) {
+    const s = spec || {};
+    if (s.type !== MOD_TYPE.MUL && s.type !== MOD_TYPE.CEIL) {
+      throw new Error('setModifier: type 只能是 mul / ceil，实际 ' + JSON.stringify(s.type));
+    }
+    const v = Number(s.value);
+    if (!Number.isFinite(v)) throw new Error('setModifier: value 必须是有限数');
+    const m = {
+      id: id,
+      type: s.type,
+      value: v,
+      ttl: num(s.ttl, 0),
+      startedAt: num(t, now())
+    };
+    mods.set(id, m);
+    return m;
+  }
+
+  function clearModifier(id) {
+    return mods.delete(id);
+  }
+
+  // 活跃且未过期的 modifier 列表（applied=false 的也返回，便于灯端看见"包络挂了"）
+  function modifierList(t) {
+    const out = [];
+    for (const m of Array.from(mods.values())) {
+      const expired = m.ttl > 0 && (t - m.startedAt) >= m.ttl;
+      out.push({ id: m.id, type: m.type, value: m.value, applied: !expired });
+    }
+    return out;
+  }
+
+  // 对已合流的感知亮度施加包络。idle 同样生效——包络描述的是环境，不是某个 App 的诉求。
+  function modulate(value, t) {
+    const list = modifierList(t);
+    let v = value;
+    for (const m of list) {
+      if (m.applied && m.type === MOD_TYPE.MUL) v = v * m.value;
+    }
+    for (const m of list) {
+      if (m.applied && m.type === MOD_TYPE.CEIL) v = Math.min(v, m.value);
+    }
+    return clamp01(v / 100) * 100;
+  }
 
   // 提交/替换一路诉求。startedAt 一律取提交时刻——诉求从提交起算。
   function set(spec, t) {
@@ -64,6 +116,7 @@ function createMixer(opts) {
 
   function clearAll() {
     lights.clear();
+    mods.clear();
     last = null;
     fade = null;
   }
@@ -115,11 +168,19 @@ function createMixer(opts) {
       else { fade = null; }
     }
 
+    // 合流之后再套包络：raw（谁赢）→ crossfade（过渡）→ modulate（环境缩放）
+    const preModifier = value;
+    value = modulate(value, t);
+    const modulated = Math.abs(value - preModifier) > 1e-9;
+
     last = { sourceId: raw.sourceId, at: t, value: value };
 
     const duty = light.perceptualToDuty(value);
     return {
       perceptual: value,
+      preModifier: preModifier,
+      modulated: modulated,
+      modifiers: modifierList(t),
       duty: duty,
       level: light.dutyToLevel(duty),
       color: raw.color,
@@ -127,6 +188,15 @@ function createMixer(opts) {
       blended: blended,
       tied: raw.tied
     };
+  }
+
+  // 下发给设备的一条指令（把当前赢家与包络一起打包）
+  function toCommand(t) {
+    const snap = evaluate(t);
+    const list = activeAt(t);
+    const winner = list.filter(l => l.id === snap.sourceId)[0];
+    const base = winner || idle;
+    return light.toCommand(base, t, snap.modifiers);
   }
 
   // 可追溯：每一路诉求此刻各自想要什么、谁赢了。
@@ -154,7 +224,7 @@ function createMixer(opts) {
     return Array.from(lights.keys());
   }
 
-  return { set, clear, clearAll, evaluate, trace, ids, crossfadeMs: crossfadeMs, idle: idle };
+  return { set, clear, clearAll, evaluate, trace, ids, toCommand, crossfadeMs: crossfadeMs, idle: idle, setModifier, clearModifier, modifiersAt: modifierList };
 }
 
 module.exports = { createMixer, DEFAULT_IDLE };

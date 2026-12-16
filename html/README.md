@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层 + 15 个 Node 测试全绿（260 项）**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层 + 17 个 Node 测试全绿（305 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -46,9 +46,14 @@
 | 原语 | `core/light.js` | 感知亮度 → 占空比 → 10 bit 电平（gamma 2.2 + 死区）；六类曲线求值 |
 | 合流 | `core/light-mixer.js` | N 路诉求 → 1 路：优先级 → 同层取 max → 交叉淡入 → `trace()` 可追溯 |
 | 预设 | `core/app-presets.js` | 12 个 App 的声明式配置（曲线 + 时长 + 优先级 + 硬件门槛） |
+| 包络 | `core/light-mixer.js` 的 modifiers | 整体乘系数（`mul`）/ 整体钳上限（`ceil`），**先 mul 后 ceil**；对 idle 同样生效 |
+| 记录 | `core/sensor-record.js` | 定长 16 字节记录 + 三态无效值（`VALID`/`INVALID`/`NOT_MEASURED`），非法组合直接抛错 |
+| 缓冲 | `core/record-buffer.js` | 缓存域（覆盖最旧）/ 证据域（拒收告警）+ 丢弃留痕（`droppedCount`/`gapRanges`/`gapBefore`） |
+| 同意 | `core/consent-gate.js` | 只能由数据主体授权；物理撤回独立入口；未同意记 `NOT_MEASURED + NO_CONSENT` |
+| 时序 | `core/sample-arbiter.js` | 采样窗口与调光窗口统一分配（`B11 §3.4` 代码化）+ 让路钳制 `superpose()` |
 
 **与写权仲裁的分工**：`write-arbiter` 决定"谁有权提交诉求"，`light-mixer` 决定"诉求怎么压成一条"，`light` 决定"这条是多少占空比"。三层不许合并。
-知识依据：`aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md`。
+知识依据：`H21`（合流）· `H23`（断连续跑）· `H24`（满载留痕）· `H25`（三主体与"测不到"）· `B11 §3.4`（采样窗口）。记录与采样时序的完整规格见 [apps/RECORD-SPEC.md](apps/RECORD-SPEC.md)。
 
 ## 📚 关联知识教案
 
@@ -73,7 +78,7 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 15 个 Node 测试（260 项断言全绿）
+# 3. 跑 17 个 Node 测试（305 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
@@ -86,11 +91,11 @@ node web/build.js
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核（19 个 .js，零 wx.* 依赖）
-├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口（README.md）
+├── core/           ← 🔵🟠🟣 三层中立内核（23 个 .js，零 wx.* 依赖）
+├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格（README.md / RECORD-SPEC.md）
 ├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 15 个 Node 测试套件（260 项全绿）
+├── tests/          ← 17 个 Node 测试套件（305 项全绿）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）
 └── CHANGELOG.md / README.md / TASKS.md / LICENSE / .gitignore
