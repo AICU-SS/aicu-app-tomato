@@ -276,3 +276,14 @@
   一条踩出来的纪律：**拒绝/失败提示不能写在会被渲染函数覆盖的地方**（`run()` 被拒后紧跟 `renderP6()`，提示被冲成"灯权空闲"）。已写进 `apps/README.md` §13.5。
   浏览器实测证据：preset `感知 33.6% / 占空比 9.1%`、宿主中断归零 + `#ff2d2d` + 1.6s 后自动续上、低优先拒 `E_BUSY`、hybrid iframe 页面自发 `config.get` 并点按钮改灯。
   提交：见 `git log`（未 push，按纪律等用户授权）。
+- **2026-12-16**：**错误目录与错误通道落码**（豆包AI，S8 轮，接 S7）。
+  交付：`core/err-catalog.js`（26 条码五段 + `evaluate` 三档求值 + `audit` 自检）、
+  `core/err-channel.js`（先封印后发送 / 去重窗口 / FATAL 独立队列 / `drain`-`ack`-`retry` / 下行 `ref_uid` + nonce / CORRECT 待决）、
+  `tests/test_err_channel.js` 31 项、`web/build.js` 补两模块（27 模块 6 smoke）。全仓 **532/532（25 套）**。
+  关键决策：① **账本坏了，通道要能绕过账本喊**（`onDirect`），否则 `ledger-unavailable` 被"先落账本"卡死；
+  ② **FATAL 独立容量**，普通区满丢最旧留痕、FATAL 满宁可超容量（B38 N9）；
+  ③ **`drain` 只标记、`ack` 才移除**——第一版"取走就删"在网络失败时是静默丢失；
+  ④ `slot-busy`/`ttl-timeout`/`app-preempted`/`app-rate-dropped` 判 INFO（预期拒绝不是故障，进上行会淹掉真错误）。
+  `ctx_hash` 明确**不是密码学摘要**（16 字节稳定指纹 + 版本字节），要抗碰撞换固件侧 SHA-256。
+  新增错误只改 catalog 一行 + 一个谓词 + 一条测试，不改 `dual-control.js`（08 §5 T6）。
+  08 号文档状态由「规约（未落码）」改为「已落码 v1.1」，并补 §1.1 落码时定下的四条。

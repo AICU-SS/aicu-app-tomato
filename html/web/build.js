@@ -43,7 +43,10 @@ const MODULES = [
   'palette',
   // App 层：校验器与宿主。必须在 palette 之后（两者都依赖 role → hex）
   'app-manifest',
-  'app-host'
+  'app-host',
+  // 错误通道（B38）：目录是数据、通道是搬运。两者都不依赖 DOM 与网络
+  'err-catalog',
+  'err-channel'
 ];
 
 // 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）
@@ -112,7 +115,11 @@ parts.push("    APP_ERR: require('./app-manifest').ERR,");
 parts.push("    APP_PRIO: require('./app-manifest').PRIO,");
 parts.push("    appSandboxAttr: require('./app-manifest').sandboxAttr,");
 parts.push("    createAppHost: require('./app-host').createAppHost,");
-parts.push("    APP_HOST_ABORT: require('./app-host').HOST_ABORT");
+parts.push("    APP_HOST_ABORT: require('./app-host').HOST_ABORT,");
+parts.push("    ERR_CODES: require('./err-catalog').CODES,");
+parts.push("    ERR_SEV: require('./err-catalog').SEV,");
+parts.push("    evaluateErrors: require('./err-catalog').evaluate,");
+parts.push("    createErrChannel: require('./err-channel').createErrChannel");
 parts.push('  };');
 parts.push('});');
 
