@@ -59,3 +59,5 @@
 - [TW-HTML01-Tomato从微信小程序到HTMLcore中立内核的架构演进](../../aicu-ss/knowledge/I-项目专题/TW-番茄灯/TW-HTML01-Tomato从微信小程序到HTMLcore中立内核的架构演进.md)
 - [TW-FW01-TomatoRC积分器阈值检测与硬件绑定的解耦点](../../aicu-ss/knowledge/I-项目专题/TW-番茄灯/TW-FW01-TomatoRC积分器阈值检测与硬件绑定的解耦点.md)
 - [H21-N请求1执行器的合流与仲裁](../../aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md)（2026-12-16 新增：`apps/` 层的原理篇）
+- [H22-状态外化与一状态多渲染](../../aicu-ss/knowledge/H-架构与组织/H22-状态外化与一状态多渲染.md)（2026-12-16 新增：「提醒别人我在专注」的正确做法）
+- [B14-传感器的三类激活模型与采样频率合并](../../aicu-ss/knowledge/B-电子工程/B14-传感器的三类激活模型与采样频率合并.md)（2026-12-16 新增：PIR/光敏能否共读、麦克风为什么不能常开）
