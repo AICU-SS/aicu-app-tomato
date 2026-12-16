@@ -409,5 +409,71 @@ t('G9 run 读的是 effective，不是 manifest：覆盖层真能改到灯', () 
   eq(r.duration, shortMs, '宿主跑的是合流后的 duration');
 });
 
+
+t('H10 主 App 常亮时被拒：不只是"不行"，要给"要等多久"', () => {
+  const { host, box } = mkHost();
+  const steady = clone(NIGHT);
+  steady.id = 'user.test.steady@1';
+  steady.priority = 'active';
+  steady.phases = { focus: { duration: 1500000, curve: { type: 'hold', from: 50, to: 50 } } };
+  const sub = clone(NIGHT);
+  sub.id = 'user.test.sub@1';
+  sub.priority = 'notice';
+
+  ok(host.install(steady).ok);
+  ok(host.install(sub).ok);
+  ok(host.run(steady.id, 'focus').ok);
+
+  box.t = 5 * 60000;   // 主 App 跑到第 5 分钟
+  const r = host.run(sub.id, 'focus');
+  eq(r.ok, false);
+  eq(r.error.code, 'E_BUSY');
+  ok(r.window, '必须带窗口信息，否则用户只知道"不行"');
+  eq(r.window.mode, 'after', '全程常亮 = 无可借窗口');
+  ok(r.error.msg.indexOf('需等它结束') >= 0, '文案要给出路：' + r.error.msg);
+});
+
+t('H11 主 App 已进淡出段：被拒时能算出"几秒后可借"', () => {
+  const { host, box } = mkHost();
+  const sub = clone(NIGHT);
+  sub.id = 'user.test.sub2@1';
+  sub.priority = 'ambient';
+  // 借位只在"副 App 需要的时间放得进静默段"时成立。
+  // 一个 25 分钟的正念 App 塞不进 5 分钟静默段——那不是窗口问题，是它本来就该等。
+  // 所以这里测的是短提示：8 秒。
+  sub.phases = { focus: { duration: 8000, curve: { type: 'ramp', from: 30, to: 0 } } };
+
+  ok(host.install(clone(NIGHT)).ok);   // NIGHT = ramp 40→0，25 分钟
+  ok(host.install(sub).ok);
+  ok(host.run(NIGHT.id, 'focus').ok);
+
+  box.t = 21 * 60000;   // 第 21 分钟，已在静默段（阈值 8 → 第 20 分钟起）
+  const r = host.run(sub.id, 'focus');
+  eq(r.ok, false);
+  eq(r.window.mode, 'borrow', JSON.stringify(r.window));
+  ok(r.window.end - r.window.start > 0);
+  ok(r.error.msg.indexOf('秒后可借静默段') >= 0, r.error.msg);
+});
+
+t('H12 借位不推迟主 App：借完之后主 App 的结束时刻不变', () => {
+  const { host, box } = mkHost();
+  const sub = clone(NIGHT);
+  sub.id = 'user.test.sub3@1';
+  sub.priority = 'ambient';
+  ok(host.install(clone(NIGHT)).ok);
+  ok(host.install(sub).ok);
+  const started = host.run(NIGHT.id, 'focus');
+  ok(started.ok);
+
+  box.t = 21 * 60000;
+  host.run(sub.id, 'focus');
+  // 主 App 仍是当前唯一占用者，结束时刻仍等于 start + 25 分钟
+  const cur = host.state().current;
+  eq(cur.app, NIGHT.id);
+  eq(cur.duration, started.duration, '主 App 的总时长没被借位改动');
+  eq(cur.startedAt + cur.duration, started.duration, '结束时刻仍是「0 + 25 分钟」');
+  eq(cur.remaining, started.duration - 21 * 60000, '还要亮多久能直接读出来');
+});
+
 console.log('\n# pass ' + pass + ' / ' + (pass + fail));
 if (fail) process.exit(1);

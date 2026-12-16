@@ -23,6 +23,7 @@ const manifestApi = require('./app-manifest');
 const lightLib = require('./light');
 const palette = require('./palette');
 const layersApi = require('./config-layers');
+const idleLib = require('./idle-window');
 
 const { ABI, ERR, OPS, PRIO, VITAL_TYPES } = manifestApi;
 
@@ -198,6 +199,29 @@ function createAppHost(opts) {
     };
   }
 
+  // 相对**正在跑的那个** App 算空闲窗口。
+  // 传的是运行实例自己的 curve 与 duration —— 不是 manifest 的。运行中可能被 patch 改过，
+  // 用 manifest 算出来的窗口会和灯实际在做的事对不上。
+  function planAgainstCurrent(opts) {
+    if (!current) return { ok: true, mode: 'free', start: 0, end: 0, reason: 'nothing-running' };
+    const o = opts || {};
+    const w = idleLib.createIdleWindow({
+      curve: current.light.curve,
+      duration: current.light.duration
+    });
+    return w.plan({ needMs: o.needMs, at: typeof o.at === 'number' ? o.at - current.startedAt : 0, priority: o.priority });
+  }
+
+  // 对外：某个 App 的静默段（改造台要画"什么时候能插提示"）
+  function idleSegmentsOf(appId) {
+    const a = apps.get(appId);
+    if (!a) return null;
+    if (current && current.appId === appId) {
+      return idleLib.createIdleWindow({ curve: current.light.curve, duration: current.light.duration }).segments();
+    }
+    return null;   // 没在跑就没有"现在的时间轴"，别拿 manifest 猜
+  }
+
   // 这台机器上某个 App 实际生效的配置（覆盖层合流结果）。
   // 取不到就返回 null——调用方该退回 manifest，而不是猜一个。
   function configOf(id) {
@@ -270,7 +294,20 @@ function createAppHost(opts) {
     if (current && current.appId !== id) {
       if (prio <= current.priority) {
         note('run.refused', id, 'priority ' + prio + ' ≤ 当前 ' + current.priority);
-        return fail(ERR.BUSY, '灯正被 ' + current.appId + '（priority ' + current.priority + '）占用');
+        // 光说"不行"是没用的——用户要知道"那什么时候行"。
+        // 主 App 在暗下去的那段时间本来就不指望这束光，副 App 借几秒不疼；
+        // 但借位**不推迟主 App 结束**，所以借不到就给明确时刻，不硬塞。
+        const plan = planAgainstCurrent({ needMs: duration, at: t, priority: prio });
+        const msg = '灯正被 ' + current.appId + '（priority ' + current.priority + '）占用'
+          + (plan.ok
+            ? '；' + Math.round((plan.start - (t - current.startedAt)) / 1000) + ' 秒后可借静默段 ' + Math.round(plan.end - plan.start) / 1000 + ' 秒'
+            : '；需等它结束（' + Math.round(plan.waitedMs / 1000) + ' 秒）');
+        note('run.refused.window', id, plan.mode + ' ' + (plan.reason || ''));
+        return {
+          ok: false,
+          error: { code: ERR.BUSY, msg: msg },
+          window: plan
+        };
       }
       note('run.preempt', id, '挤下 ' + current.appId);
     }
@@ -450,7 +487,16 @@ function createAppHost(opts) {
 
   function state() {
     return {
-      current: current ? { app: current.appId, phase: current.phase, priority: current.priority } : null,
+      // remaining 必须给：不看它，外部就只能说"在跑"，说不出"还要亮多久"。
+      // 双灯迁移要 remaining 重锚，改造台要它画进度，家人群要它判断"快结束了"。
+      current: current ? {
+        app: current.appId,
+        phase: current.phase,
+        priority: current.priority,
+        startedAt: current.startedAt,
+        duration: current.light.duration,
+        remaining: Math.max(0, current.light.duration - (now() - current.startedAt))
+      } : null,
       aborting: abortUntil > now(),
       apps: list(),
       trace: trace.slice()
@@ -460,6 +506,8 @@ function createAppHost(opts) {
   return {
     install,
     configOf,
+    idleSegmentsOf,
+    planAgainstCurrent,
     uninstall,
     list,
     run,
