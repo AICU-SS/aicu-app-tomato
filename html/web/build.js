@@ -32,7 +32,10 @@ const MODULES = [
   'proc-model',
   'esp32-habit',
   'witness-store',
-  'write-arbiter'
+  'write-arbiter',
+  'light',
+  'light-mixer',
+  'app-presets'
 ];
 
 // 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）

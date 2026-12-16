@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + 13 个 Node 测试全绿（212 项）**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层 + 15 个 Node 测试全绿（260 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -36,6 +36,20 @@
 | 🟠 业务层 | 会话生命周期 + 确定性执行 + 见证封印 | session-model.js · session-runtime.js · proc-model.js · witness-store.js · write-arbiter.js · attribution.js |
 | 🟣 认知层 | 效率 ABC 分档 + 认知分级 + 联网对比 | efficiency.js · output.js · cognition.js · cloud.js |
 
+## 💡 一灯多 App（`apps/`，2026-12-16 新增）
+
+一盏灯同一时刻只有一个亮度，但可以同时是多个 App 诉求的函数。这条能力分三层落地，
+判据见 [apps/README.md](apps/README.md)（灯是**可合成信道**，不是排他引脚）：
+
+| 层 | 文件 | 职责 |
+|---|---|---|
+| 原语 | `core/light.js` | 感知亮度 → 占空比 → 10 bit 电平（gamma 2.2 + 死区）；六类曲线求值 |
+| 合流 | `core/light-mixer.js` | N 路诉求 → 1 路：优先级 → 同层取 max → 交叉淡入 → `trace()` 可追溯 |
+| 预设 | `core/app-presets.js` | 12 个 App 的声明式配置（曲线 + 时长 + 优先级 + 硬件门槛） |
+
+**与写权仲裁的分工**：`write-arbiter` 决定"谁有权提交诉求"，`light-mixer` 决定"诉求怎么压成一条"，`light` 决定"这条是多少占空比"。三层不许合并。
+知识依据：`aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md`。
+
 ## 📚 关联知识教案
 
 全部来自 `knowledge/I-项目专题/TM-TheTomatoLight4Wechat/`（6 份）：
@@ -59,7 +73,7 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 13 个 Node 测试（212 项断言全绿）
+# 3. 跑 15 个 Node 测试（260 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
@@ -72,10 +86,11 @@ node web/build.js
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核（14 个 .js，零 wx.* 依赖）
+├── core/           ← 🔵🟠🟣 三层中立内核（19 个 .js，零 wx.* 依赖）
+├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口（README.md）
 ├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 13 个 Node 测试套件（212 项全绿）
+├── tests/          ← 15 个 Node 测试套件（260 项全绿）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）
 └── CHANGELOG.md / README.md / TASKS.md / LICENSE / .gitignore

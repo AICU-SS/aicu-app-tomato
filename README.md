@@ -9,9 +9,8 @@
 | 目录 | 内容 |
 |---|---|
 | `fw/` | 番茄灯固件 + C6 通用固件（Level 1 起步），含 `Firmware/now/v2.0.0/` 与 PC 模拟器 |
-| `html/` | HTML 调试台 + 协议级 mock（无硬件可开发）|
+| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）|
 | `wechat/` | 预留（当前为空目录；小程序侧未落地）|
-<<<<<<< HEAD
 | `doc/` | 📚 三层截断规约文档入口（2026-12-15 从 fw/doc/ 和 html/ 统一归组）|
 
 ## 📚 文档入口
@@ -24,8 +23,6 @@
 - [🟣-产品/使用手册](doc/🟣-产品/01-使用手册.md) · 用户使用说明
 - 历史设计文档已移至主仓外部归档 `_archive/tomato-history/`
 - 抽 knowledge 教案已写入 `aicu-ss/knowledge/I-项目专题/TW-番茄灯/`
-=======
->>>>>>> origin/master
 
 ## 2. 仓结构变更说明（2026-12-15）
 
@@ -52,15 +49,11 @@
 # 固件模拟器（PC，无需 ESP32 工具链）
 cd fw/Firmware/now/v2.0.0/sim
 make test          # 6 场景 + 断言测试
-<<<<<<< HEAD
 make test-api      # 47 断言，含 SHA-256 KAT v1 12 向量 + RC 积分自然触发
 
 # Phase 2：CSV 双源（硬件 DHT22 + WiFi Open-Meteo）喂入
 mingw32-make sim
 ./aicu-sim.exe --inject-csv data/shanghai_temp_2026-11-12.csv --clock 10x --duration 5
-=======
-make test-api      # 45 断言，含 SHA-256 KAT v1 12 向量
->>>>>>> origin/master
 
 # 无硬件调试台
 cd html

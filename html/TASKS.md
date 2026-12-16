@@ -35,7 +35,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | 构架改造 | ✅ **M0–M3 已完成**（2026-10-20） | `core/` 七模块 + P1/P2/P3 三页 + 测试 49/49 全绿 |
-| 测试基线 | **212/212**（node 零依赖，13 套，`node tests/run_all.js`） | 2026-12-16 W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
+| 测试基线 | **260/260**（node 零依赖，15 套，`node tests/run_all.js`） | 2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
 | Web 测试台 | ✅ **已建（2026-10-20）** | `web/`：`build.js`（core→UMD bundle + Node smoke）、`serve.js`（零依赖静态服务器）、`index.html/app.js/style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关）；bundle 由 core/ 生成——与小程序同一份逻辑，不双轨 |
 | P0 focus 页 | ✅ 已重构为 core 适配器（行为回归 10/10 不变） | `pages/focus/focus.js`；T1–T10 全绿 |
 | 中立内核 | ✅ `core/` 零 `wx.*` 调用（静态检查 S8） | 契约中立：小程序 / 未来 Web 归因前端 / 测试三方同 schema |
@@ -213,3 +213,15 @@
   ④ 主仓设计文档 `aicu-ss/doc/D60-番茄灯PC侧proc进程与双proc架构.md` §6.4 线协议（NDJSON）+ 固件发流参考（S-D 软件半）。
   验证：`node tests/run_all.js` = **179/179 全绿**（12 套，原 95 + M8 96；归档后 focus 10 套移除、web_glue 8→6，历史 191 口径失效）；bundle 14 模块；真·child_process 端到端 + 真·HTTP /status 集成冒烟通过。
   提交：`41aa307`（本仓）+ `e5b83fe`（主仓设计文档）。**S-D 硬件 bench 受组织约束阻塞**（无本地固件仓 + 无硬件），线协议与固件发流参考已定稿，待硬件/固件到位直连验证。
+
+- **2026-12-16**：**L 轮 · 一灯多 App 承载层**（豆包AI，apps 层首轮）。
+  交付：`core/light.js`（光原语：感知亮度 ↔ 占空比 ↔ 10 bit 电平，gamma 2.2 + 死区；hold/ramp/sine/breathe/blink/step 六类曲线；`toCommand` 冻结下发协议形状）+
+  `core/light-mixer.js`（合流：优先级 → 同层取 max → 交叉淡入 → 待机回落 → `trace()` 可追溯）+
+  `core/app-presets.js`（12 个 App 声明式预设 + 硬件门槛反查）+ `apps/README.md`（意图与判据）。
+  验证：`node tests/run_all.js` = **260/260 全绿**（15 套，W 轮 212 + L 轮 48：light 31 + light_mixer 17）；bundle 18 模块，4 项 smoke 全过。
+  关键决策：① 灯定性为**可合成信道**而非排他引脚——引脚排他 ≠ 诉求排他（`03-资源占用` §2.1 的补充，不推翻）；
+  ② 合流律取"优先级定层 → 同层 max → 交叉淡入"，**不默认 sum**（上限截断不可逆）；③ 三层的分工写死不许合并：`write-arbiter` 管谁有权写 / `light-mixer` 管怎么合成 / `light` 管多少占空比；
+  ④ App 退化成声明式预设，零硬件可跑的 4 个（pomodoro/breathe/sedentary/kids）先作"换皮成立"的证据。
+  知识回灌：`aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md`（新篇，与 B13 构成 1→N / N→1 对偶）。
+  遗留：① 占空比可见阈值与 PWM 频率需硬件实测后回填 `apps/README.md` §9；② RGB 色偏标定未做；③ `web/app.js` 尚未接线 mixer 面板（当前只到 core 层）。
+  未提交（等用户授权）：本轮文件未 `git add`。

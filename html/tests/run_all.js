@@ -38,7 +38,9 @@ const suites = [
   'test_witness_store.js',
   'test_proc_model.js',
   'test_proc_daemon.js',
-  'test_write_arbiter.js'
+  'test_write_arbiter.js',
+  'test_light.js',
+  'test_light_mixer.js'
 ];
 
 let totalPass = 0;

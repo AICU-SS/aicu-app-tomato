@@ -33,6 +33,15 @@
 | [03-sim测试规约.md](🟠-decision/03-sim测试规约.md) | sim 架构 + 测试计划 | `Firmware/now/v2.0.0/sim/*.cpp` |
 | [04-自检清单规约.md](🟠-decision/04-自检清单规约.md) | 固件自检项目 | `c6/main.ino` |
 
+## 🟠 业务层（一灯多 App，2026-12-16 新增）
+
+| 文件 | 内容 | 改动需同步 |
+|---|---|---|
+| [../html/apps/README.md](../html/apps/README.md) | **一灯多 App 承载层意图说明**：灯是可合成信道（不是排他引脚）· 两个数值口径（感知亮度 / 占空比）· 六类曲线 · 合流规则 · 12 个 App 清单与硬件门槛 | `html/core/light.js` · `light-mixer.js` · `app-presets.js` |
+
+> 与本文档的关系：`🔵-physical/03-资源占用与共享模型.md` 回答"复用底层设备时占 IO 还是分享数据"（读方向 + 写权）；
+> 本表这份回答"多个 App 抢同一盏灯怎么压成一条输出"（写方向的合流）。两者互补，判据不冲突。
+
 ## 🟣 产品层
 
 | 文件 | 内容 |
@@ -49,3 +58,4 @@
 
 - [TW-HTML01-Tomato从微信小程序到HTMLcore中立内核的架构演进](../../aicu-ss/knowledge/I-项目专题/TW-番茄灯/TW-HTML01-Tomato从微信小程序到HTMLcore中立内核的架构演进.md)
 - [TW-FW01-TomatoRC积分器阈值检测与硬件绑定的解耦点](../../aicu-ss/knowledge/I-项目专题/TW-番茄灯/TW-FW01-TomatoRC积分器阈值检测与硬件绑定的解耦点.md)
+- [H21-N请求1执行器的合流与仲裁](../../aicu-ss/knowledge/H-架构与组织/H21-N请求1执行器的合流与仲裁.md)（2026-12-16 新增：`apps/` 层的原理篇）
