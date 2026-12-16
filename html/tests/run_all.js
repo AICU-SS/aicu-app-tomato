@@ -19,6 +19,7 @@
 //   test_proc_daemon.js M8 S-B PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE（40 项）
 //   test_write_arbiter.js W 写权仲裁：单写者/租约过期/CAS by seq/HTTP 协商通道（33 项）
 //   test_app_manifest.js S2 自制 App 闸门：manifest 校验/capability/页面协议/覆盖层（24 项，CUSTOM-SPEC §19）
+//   test_handoff.js     S3 双灯无缝接续：幂等/epoch 围栏/remaining 重锚/TTL/扇出同步（23 项，decision 05）
 
 'use strict';
 
@@ -45,7 +46,8 @@ const suites = [
   'test_sensor_record.js',
   'test_sample_arbiter.js',
   'test_palette.js',
-  'test_app_manifest.js'
+  'test_app_manifest.js',
+  'test_handoff.js'
 ];
 
 let totalPass = 0;
