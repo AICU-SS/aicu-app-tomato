@@ -2,6 +2,21 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-16 App 宿主：让 `apps/user/*` 真的亮起来
+
+用户拍板「做 APP 宿主」。此前 `apps/` 层有一个说不通的缺口：**校验器齐全、样例齐全，但没有一行代码把样例装起来跑**——`node tools/check-app.js` 说"格式没问题"，然后就没有然后了。
+
+- **新增 `core/app-host.js`**（宿主，纯逻辑、Node 可测）：`install` 全量校验后原子替换（新版被拒时旧版继续跑）/ `run` 单写者仲裁（同档不抢、高档抢占、留 `run.preempt` 痕）/ `tick` 逐帧产出 `toCommand` / `abort` 盖过一切但不清空 `current`（中断结束原 App 自动续上）/ `feed` 页面七 op + 三档限流 / `recordFailure` 三次失败禁用并留 `auto_rollback`。
+- **新增 `web/page-bridge.js`**：iframe `sandbox="allow-scripts"`（不给 `allow-same-origin`）、消息按 `ev.source` 认人（多 App 同页不串台）、崩了渲染"最后已知状态 + 时间戳"而不是白屏。
+- **测试台加 P6 面板**：装载 → 选 App/相位 → 运行 / 停止 / 中断；读数行逐帧显示 **感知亮度 / 占空比 / level / 进度 / 声音窗口 / 页面请求次数**；trace 列出 `install / run / run.preempt / run.refused / abort / expire / auto_rollback`。
+- **`web/build.js` 补 `app-manifest` + `app-host`**（25 模块，6 个 smoke 全过）；`web/serve.js` 放开 `/apps/` 前缀（App 原件在 `web/` 之外），防穿越判据改成对各自根按 `base + sep` 比对。
+- **修一处口径漂移**：测试台 P0 的提示写着"focus=绿灯"，而 `palette.js` 里 `focus = #ff6b3d`（暖橙）。改成"由 palette 的 role 决定，颜色不在这里写死"——写死就又是一份会漂的副本。
+- **`tests/test_app_host.js` 28 项**（H 装载 5 / A 仲裁 5 / T 中断与到期 4 / F 协议与限流 7 / R 回滚 3 / C 颜色与声音 4）。全仓 **501/501（24 套）**。
+
+浏览器实测（`node web/serve.js` + P6 面板）：preset 跑起来读数 `感知 33.6% / 占空比 9.1% / level 93`（ramp 40→0 走到 16%，gamma 2.2 压缩后占空比远低于感知亮度）；宿主中断时归零、灯条 `#ff2d2d`、声音计到"第 1/3 声"，1.6 秒后原 App 自动续上；低优先 App 被拒可见 `E_BUSY`；hybrid 的 iframe 挂上后页面自己发 `config.get`（请求计数 1），点页面「开始日落」让灯重启、点「中断」把灯切成 `abort` 红闪——**页面真的能改灯**。
+
+一条踩出来的纪律已写进 `apps/README.md` §13.5：**拒绝与失败提示不能写在会被渲染函数覆盖的地方**。第一版 `run()` 被拒后紧跟 `renderP6()`，提示当场被冲成"灯权空闲"，用户看到的是"点了一下，什么都没发生"。
+
 ### 当日追加：断电恢复 / 一键静音 / 手机第三控制点（用户拍板）
 
 - **断电一律回默认态**（`idle` + 不静音），不恢复、不降级 `paused`。理由：**来电时间不确定**——恢复成 running 会让用户看到一段没参与、且 TTL 已过期的专注（"还剩 12 分钟"是过期事实）；恢复成 paused 则灯一直亮着等人，人可能三天不在。配套必须做：被丢弃的那一段写成 `discarded` + `mustRecord`，否则"断电"与"没人用"在记录里长得一样。

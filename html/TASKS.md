@@ -264,3 +264,15 @@
   落档 `apps/CUSTOM-SPEC.md` §9（四种形态取舍 + 动词数量才是自由度边界）、§10（体积 0 / 速度 0 / **频率不是 0**，buffer 预算 4096·1024·512·64 B）、§11（**两套协议未合上**：总线协议懂 mode/threshold，`toCommand()` 的 curve 固件全仓 grep 无实现）。
 
   待办（阻塞 SDK）：①两套动词集选一个当权威，建议把 `curve` 加进 `specs/` 走修宪；②下行限流 ≤ 1 条/秒。'
+- **2026-12-16**：**App 宿主落地**（豆包AI，S7 轮）。
+  交付：`core/app-host.js`（install 原子替换 / run 单写者仲裁 / tick 逐帧 / abort 盖一切不清空 / feed 七 op + 三档限流 / recordFailure 三次回滚）、
+  `web/page-bridge.js`（iframe `allow-scripts`、按 `ev.source` 认人、崩了给"最后已知状态"不白屏）、
+  `web/index.html` P6 面板（装载/运行/停止/中断 + 逐帧读数 + trace）、`web/build.js` 补两模块（25 模块 6 smoke）、
+  `web/serve.js` 放开 `/apps/` 前缀、`tests/test_app_host.js` 28 项。全仓 **501/501（24 套）**。
+  关键决策：① **不复用 `write-arbiter`**——那是跨进程写权（租约 + seq + CAS），宿主内是单进程内存态，一次数值比较就够；
+  ② **灯由宿主持有、页面只发意图**，页面崩了灯照跑（`H23` / CUSTOM-SPEC §18.1）；
+  ③ `priority` 必须按数值仲裁，字符串比较会让 `active` 永远抢不动 `notice`。
+  修两处口径漂移：P0 提示"focus=绿灯"（实为 `#ff6b3d`）、`index.html` footer 的 176/176·13 套（实为 501·24 套）。
+  一条踩出来的纪律：**拒绝/失败提示不能写在会被渲染函数覆盖的地方**（`run()` 被拒后紧跟 `renderP6()`，提示被冲成"灯权空闲"）。已写进 `apps/README.md` §13.5。
+  浏览器实测证据：preset `感知 33.6% / 占空比 9.1%`、宿主中断归零 + `#ff2d2d` + 1.6s 后自动续上、低优先拒 `E_BUSY`、hybrid iframe 页面自发 `config.get` 并点按钮改灯。
+  提交：见 `git log`（未 push，按纪律等用户授权）。

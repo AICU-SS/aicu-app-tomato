@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>番茄灯 · Web 测试台（M0–M8）</title>
+<title>番茄灯 · Web 测试台（M0–M8 + App 宿主）</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -45,7 +45,7 @@
       <div class="status" id="p0-status">idle</div>
       <div class="row">打断计数：<b id="p0-count">0</b></div>
       <div class="row" id="p0-sources"></div>
-      <div class="hint">勿扰灯语义：focus=绿灯 / break=黄灯（预防，不产数据）</div>
+      <div class="hint">勿扰灯语义由 <code>core/palette.js</code> 的 role 决定（focus / break），颜色不在这里写死——写死就又是一份会漂的副本</div>
     </section>
 
     <!-- P1 打断归因 -->
@@ -136,15 +136,48 @@
       </div>
       <div id="p5-habits" class="row dim">尚无习惯记录——点「启动 ESP32 模拟传感器」或「手动注入」</div>
     </section>
+
+    <!-- P6 App 宿主：把 apps/user/* 从「格式合法的 JSON」变成「真的会亮的灯」 -->
+    <section class="card wide">
+      <h2>P6 App 宿主</h2>
+      <p class="hint">
+        读 <code>apps/user/*/manifest.json</code> → 全量校验 → 原子替换 → 按 priority 仲裁灯权 → 跑 phases。
+        preset 型不写一行 JS 就能跑；page / hybrid 型进 <code>sandbox="allow-scripts"</code> 的 iframe，只能 postMessage。
+        灯由宿主持有：页面崩了灯不跟着黑，页面关了灯按原计划跑完。
+        <b>需用 <code>node web/serve.js</code> 启动</b>——<code>file://</code> 下浏览器不允许读 JSON。
+      </p>
+
+      <div class="row">
+        <button id="btn-app-load" class="primary">装载样例 App</button>
+        <select id="sel-app"><option value="">— 未装载 —</option></select>
+        <select id="sel-phase"><option value="">— 相位 —</option></select>
+        <button id="btn-app-run">运行</button>
+        <button id="btn-app-stop">停止</button>
+        <button id="btn-app-abort" class="danger">中断（宿主级）</button>
+      </div>
+
+      <div id="p6-state" class="row dim">尚未装载 App</div>
+
+      <div class="lamp-bar"><div class="lamp-fill" id="p6-lamp"></div></div>
+      <div class="row dim" id="p6-readout">灯：—</div>
+      <div id="p6-page"></div>
+
+      <h3>已装载 App</h3>
+      <div id="p6-list" class="dim">空</div>
+
+      <h3>宿主 trace（每一次装 / 抢 / 拒 / 中断都留痕）</h3>
+      <div id="p6-trace" class="trace-box dim">尚无记录</div>
+    </section>
   </div>
 
   <footer>
-    <span class="dim">三层测试：① node 逻辑单测 176/176（13 套） · ② 本 Web 测试台（P0–P5） · ③ 微信开发者工具导入真机渲染 / 蓝牙 bench</span>
+    <span class="dim">三层测试：① node 逻辑单测 501 断言（24 套） · ② 本 Web 测试台（P0–P5） · ③ 微信开发者工具导入真机渲染 / 蓝牙 bench</span>
   </footer>
 </main>
 
 <script src="core.bundle.js"></script>
 <script src="daemon-client.js"></script>
+<script src="page-bridge.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

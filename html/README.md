@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层 + 23 个 Node 测试全绿（473 项）**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ 24 个 Node 测试全绿（501 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -51,8 +51,13 @@
 | 缓冲 | `core/record-buffer.js` | 缓存域（覆盖最旧）/ 证据域（拒收告警）+ 丢弃留痕（`droppedCount`/`gapRanges`/`gapBefore`） |
 | 同意 | `core/consent-gate.js` | 只能由数据主体授权；物理撤回独立入口；未同意记 `NOT_MEASURED + NO_CONSENT` |
 | 时序 | `core/sample-arbiter.js` | 采样窗口与调光窗口统一分配（`B11 §3.4` 代码化）+ 让路钳制 `superpose()` |
+| **宿主** | `core/app-host.js` | **把 manifest 装成会亮的灯**：全量校验→原子替换→按 priority 仲裁灯权→逐帧产出 `toCommand`；宿主中断盖一切；失败 3 次自动回滚 |
 
 **与写权仲裁的分工**：`write-arbiter` 决定"谁有权提交诉求"，`light-mixer` 决定"诉求怎么压成一条"，`light` 决定"这条是多少占空比"。三层不许合并。
+
+**`app-host` 是第四个不同的问题**：它决定"这一帧是谁在跑"。`write-arbiter` 管的是跨进程/跨终端的写权（租约 + seq + CAS），`app-host` 管的是单进程内存里"谁拿着灯"——**两者刻意不复用**：把租约和 CAS 塞进宿主内，只会让一个本来确定的比较变成一堆时序问题。
+
+**宿主已能真跑**：`web/index.html` 的 P6 面板装载 `apps/user/*/manifest.json`，preset 型直接跑（不写一行 JS），page/hybrid 型进 `sandbox="allow-scripts"` 的 iframe 走 postMessage。七类运行期证据都在 trace 里：`install` / `run` / `run.preempt` / `run.refused` / `abort` / `expire` / `auto_rollback`。
 知识依据：`H21`（合流）· `H23`（断连续跑）· `H24`（满载留痕）· `H25`（三主体与"测不到"）· `B11 §3.4`（采样窗口）。记录与采样时序的完整规格见 [apps/RECORD-SPEC.md](apps/RECORD-SPEC.md)；用户可改造到哪一层、色盲怎么改，见 [apps/CUSTOM-SPEC.md](apps/CUSTOM-SPEC.md)。
 
 ## 📚 关联知识教案
@@ -78,7 +83,7 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 23 个 Node 测试（473 项断言全绿）
+# 3. 跑 24 个 Node 测试（501 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
@@ -91,12 +96,12 @@ node web/build.js
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核（27 个 .js，零 wx.* 依赖）
+├── core/           ← 🔵🟠🟣 三层中立内核（30 个 .js，零 wx.* 依赖）
 ├── tools/          ← check-app.js：自制 App 离线校验（CUSTOM-SPEC §17 步骤 3）
 ├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格 + 改造边界（README.md / RECORD-SPEC.md / CUSTOM-SPEC.md）
-├── web/            ← 本地 HTML 调试台（index.html + serve.js + build.js）
+├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 23 个 Node 测试套件（473 项全绿）
+├── tests/          ← 24 个 Node 测试套件（501 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）

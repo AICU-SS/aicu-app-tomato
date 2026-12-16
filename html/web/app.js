@@ -172,7 +172,7 @@ function renderP3() {
   }).join('') || liveTip + '<div class="dim">暂无数据——完成会话并打勾知识点后给出 A/B/C</div>';
 }
 
-function renderAll() { renderP0(); renderP1(); renderP2(); renderP3(); renderP4(); renderP5(); }
+function renderAll() { renderP0(); renderP1(); renderP2(); renderP3(); renderP4(); renderP5(); renderP6(); }
 
 // ===== P4（M4/M5/M6 Web 面板：云 mock / 硬件占位） =====
 
@@ -429,6 +429,191 @@ $('btn-ble-adopt').addEventListener('click', () => {
   renderP4Ble();
 });
 
+// ===== P6 App 宿主（把 apps/user/* 真正跑起来） =====
+//
+// 为什么不把 manifest 内联一份进来：那会变成第二个权威源，改一处漏一处（README「断言校准」S3）。
+// 所以一律 fetch 原件；file:// 下浏览器拦 JSON，改用 node web/serve.js 起 http 即可。
+
+const APP_DIRS = ['example-night-focus', 'example-hybrid-page'];
+
+const appHost = Core.createAppHost({
+  now: () => clock.now,
+  logger: (m) => { if (window.__APP_DEBUG) console.log(m); }
+});
+
+let appCatalog = [];        // [{ dir, manifest, entryUrl }]
+let appBridge = null;       // 当前页面桥（只有 page/hybrid 才建）
+let appFrame = null;        // 最近一帧
+let appSelected = '';
+
+async function loadApps() {
+  const ok = [];
+  const bad = [];
+  for (const dir of APP_DIRS) {
+    const url = 'apps/user/' + dir + '/manifest.json';
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const mf = await r.json();
+      ok.push({ dir: dir, manifest: mf, entryUrl: 'apps/user/' + dir + '/' + (mf.entry || 'page.html') });
+    } catch (e) {
+      bad.push(dir + '（' + (e && e.message ? e.message : e) + '）');
+    }
+  }
+
+  if (!ok.length) {
+    $('p6-state').innerHTML =
+      '<b>读不到 manifest.json</b>：' + esc(bad.join('、')) +
+      '<br><span class="dim">多数情况是用 file:// 直接打开的——浏览器不允许读本地 JSON。' +
+      '请改用 <code>node web/serve.js</code>，然后访问 <code>http://127.0.0.1:8080</code>。</span>';
+    return;
+  }
+
+  appCatalog = ok;
+  // 装成功的只进列表与 trace（那是它们该待的地方）；装失败的必须留在状态行，
+  // 因为被拒的 App 不会出现在列表里——提示一没就等于什么都没发生。
+  const rejected = [];
+  for (const a of ok) {
+    const r = appHost.install(a.manifest);
+    if (!r.ok) rejected.push(a.manifest.name + '：被拒（' + r.errors.map((e) => e.code).join(',') + '）');
+  }
+  renderP6();
+  const problems = rejected.concat(bad);
+  if (problems.length) {
+    $('p6-state').innerHTML = '<b class="warn">部分未装载</b>：' + esc(problems.join(' · '));
+  }
+}
+
+function pickCatalog(id) {
+  for (const a of appCatalog) if (a.manifest.id === id) return a;
+  return null;
+}
+
+function renderP6() {
+  const st = appHost.state();
+  const apps = st.apps;
+
+  // 下拉：App 与相位
+  const sel = $('sel-app');
+  const keep = appSelected || sel.value;
+  sel.innerHTML = apps.length
+    ? apps.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name) +
+        (a.disabled ? '（已回滚）' : a.priorityName === 'active' ? '（占用档）' : '（提醒档）') + '</option>').join('')
+    : '<option value="">— 未装载 —</option>';
+  if (keep && apps.some((a) => a.id === keep)) sel.value = keep;
+  appSelected = sel.value;
+  syncPhaseOptions();
+
+  // 已装载列表
+  $('p6-list').innerHTML = apps.length
+    ? apps.map((a) =>
+        '<div class="app-row' + (a.disabled ? ' off' : '') + '">' +
+        '<b>' + esc(a.name) + '</b> ' +
+        '<span class="tag">' + esc(a.kind) + '</span> ' +
+        '<span class="tag">' + a.priorityName + '</span> ' +
+        '<span class="tag">' + a.phases.join('/') + '</span> ' +
+        (a.running ? '<span class="tag on">正在跑</span>' : '') +
+        (a.disabled ? '<span class="tag warn">已回滚（失败 ' + a.failCount + ' 次）</span>' : '') +
+        '</div>').join('')
+    : '<span class="dim">空</span>';
+
+  // trace：倒序取最近 10 条
+  const tr = st.trace.slice(-10).reverse();
+  $('p6-trace').innerHTML = tr.length
+    ? tr.map((r) => {
+        const d = new Date(r.t);
+        const hh = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+        return '<div class="trace-row"><span class="dim">' + hh + '</span> <b>' + esc(r.kind) + '</b> ' +
+          esc(r.app || '—') + ' <span class="dim">' + esc(r.detail || '') + '</span></div>';
+      }).join('')
+    : '<span class="dim">尚无记录</span>';
+
+  if (st.current) {
+    $('p6-state').innerHTML = '当前灯权：<b>' + esc(st.current.app) + '</b> · 相位 ' + esc(st.current.phase) +
+      ' · priority ' + st.current.priority + '（进度看下面读数行，那里逐帧更新）';
+  } else if (st.aborting) {
+    $('p6-state').innerHTML = '<b class="warn">宿主中断中</b>（中断盖过一切，结束后原 App 自动续上）';
+  } else {
+    $('p6-state').innerHTML = '灯权空闲';
+  }
+}
+
+function syncPhaseOptions() {
+  const id = $('sel-app').value;
+  const a = pickCatalog(id);
+  const phases = a ? Object.keys(a.manifest.phases || {}) : [];
+  const psel = $('sel-phase');
+  psel.innerHTML = phases.length
+    ? phases.map((p) => '<option value="' + esc(p) + '">' + esc(p) + '</option>').join('')
+    : '<option value="">— 无预设相位（页面自带曲线）—</option>';
+}
+
+// 100ms 一帧：宿主只产出「该提什么诉求」，PWM 是灯端的事
+function pumpApp() {
+  appFrame = appHost.tick(clock.now);
+  const lamp = $('p6-lamp');
+  const read = $('p6-readout');
+  if (!appFrame) {
+    lamp.style.width = '0%';
+    lamp.style.background = '';   // 不清颜色的话，下次亮起来会先闪一下上一位的颜色
+    read.textContent = '灯：—（无诉求）';
+    return;
+  }
+  const now2 = appFrame.light.now;
+  lamp.style.width = Math.max(0, Math.min(100, now2.perceptual)) + '%';
+  lamp.style.background = appFrame.light.color;
+  const s = appFrame.sound;
+  read.innerHTML = '感知亮度 <b>' + now2.perceptual + '%</b>' +
+    ' · 占空比 <b>' + now2.duty + '%</b>' +
+    ' · level ' + now2.level +
+    ' · 进度 ' + Math.round((appFrame.progress || 0) * 100) + '%' +
+    ' · ' + (appFrame.host ? '宿主中断' : esc(appFrame.app) + ' / ' + esc(appFrame.phase)) +
+    (s ? ' · 声音 ' + (s.on ? '<b>响</b>' : '静') + '（第 ' + s.round + '/' + s.total + ' 声，增益 ' + s.gain + '）' : ' · 无声音') +
+    // 页面到底有没有在说话——改造台上最该看得见的一项，否则「页面死了」和「页面很安静」分不清
+    (appBridge ? ' · 页面请求 ' + appBridge.stats().requests + ' 次' : '');
+}
+
+// 测试台专用调试出口：让「页面到底有没有在说话」可被外部查证。
+// 生产宿主（小程序/固件侧）不暴露这两个名字。
+window.__appHost = appHost;
+window.__appBridgeStats = () => (appBridge ? appBridge.stats() : null);
+
+$('btn-app-load').addEventListener('click', loadApps);
+
+$('sel-app').addEventListener('change', () => { appSelected = $('sel-app').value; syncPhaseOptions(); });
+
+$('btn-app-run').addEventListener('click', () => {
+  const id = $('sel-app').value;
+  if (!id) return;
+  const phase = $('sel-phase').value || undefined;
+  const r = appHost.run(id, phase);
+  if (!r.ok) {
+    // 被拒时绝不能紧跟着 renderP6()——那会把这条提示冲成「灯权空闲/当前灯权」，
+    // 用户只看到「点了一下，什么都没发生」。拒绝必须留在屏幕上。
+    $('p6-state').innerHTML = '<b class="warn">运行被拒</b>：' + esc(r.error.code) + ' · ' + esc(r.error.msg);
+    return;
+  }
+  {
+    const a = pickCatalog(id);
+    // page / hybrid：把页面关进沙箱挂上来；preset：没有页面，灯就是全部
+    if (a && a.manifest.kind !== 'preset' && window.createPageBridge) {
+      if (appBridge) appBridge.unmount();
+      appBridge = window.createPageBridge({ host: appHost, appId: id });
+      appBridge.mount($('p6-page'), a.entryUrl);
+    }
+  }
+  renderP6();
+});
+
+$('btn-app-stop').addEventListener('click', () => {
+  appHost.stop('manual');
+  if (appBridge) { appBridge.unmount(); appBridge = null; }
+  $('p6-page').innerHTML = '';
+  renderP6();
+});
+
+$('btn-app-abort').addEventListener('click', () => { appHost.abort('测试台手动'); renderP6(); });
+
 // ===== P5 事件接线（ESP32 习惯记录，模拟 + daemon 连接） =====
 
 // daemon 连接：连上后由 /status 轮询 + /events 订阅驱动 P5 表格；断连回落本地模拟
@@ -482,3 +667,6 @@ setInterval(() => {
 }, 200);
 
 renderAll();
+
+// App 宿主逐帧：灯是「持续诉求」，不是一次性指令——停这个定时器灯就不再更新
+setInterval(pumpApp, 100);

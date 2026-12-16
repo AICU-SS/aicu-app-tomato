@@ -40,7 +40,10 @@ const MODULES = [
   'record-buffer',
   'consent-gate',
   'sample-arbiter',
-  'palette'
+  'palette',
+  // App 层：校验器与宿主。必须在 palette 之后（两者都依赖 role → hex）
+  'app-manifest',
+  'app-host'
 ];
 
 // 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）
@@ -102,7 +105,14 @@ parts.push("    procForSource: require('./proc-model').procForSource,");
 parts.push("    createWitnessStore: require('./witness-store').createWitnessStore,");
 parts.push("    createWriteArbiter: require('./write-arbiter').createWriteArbiter,");
 parts.push("    WRITE_MODE: require('./write-arbiter').MODE,");
-parts.push("    WRITE_REASON: require('./write-arbiter').REASON");
+parts.push("    WRITE_REASON: require('./write-arbiter').REASON,");
+parts.push("    validateApp: require('./app-manifest').validate,");
+parts.push("    APP_CAP: require('./app-manifest').CAP,");
+parts.push("    APP_ERR: require('./app-manifest').ERR,");
+parts.push("    APP_PRIO: require('./app-manifest').PRIO,");
+parts.push("    appSandboxAttr: require('./app-manifest').sandboxAttr,");
+parts.push("    createAppHost: require('./app-host').createAppHost,");
+parts.push("    APP_HOST_ABORT: require('./app-host').HOST_ABORT");
 parts.push('  };');
 parts.push('});');
 
