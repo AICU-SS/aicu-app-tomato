@@ -2,6 +2,13 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-16 mock-bus 专属补测 + bundle 清单审计与 --check
+
+- **`tests/test_mock_bus.js`**（新增，21 项）：协议级 mock 总线（`core/mock-bus.js`）此前被测试引用 0 次。覆盖：CMD/EVT/SRC 枚举对齐协议头 / 下行指令回包 / 未 arm 守门 / 封印哈希链（64 hex、相邻锚点不同、只追加）/ 在线实时推送 vs 离线留存 NVS / `reconcile(since)` 过滤与不改动封印区 / 时钟加速与调试开关钳制 / 生命周期定时器清除。
+- **`core/mock-bus.js` 缺陷修复**：`clockScale` 误声明 `const`，`setClockScale()` 赋值抛「Assignment to constant variable」——改为 `let`，下限钳到 1 恢复生效。
+- **`web/build.js`**：core 目录动态发现 + 清单审计（新增 core 文件必须显式归入「打包进 bundle」或 `UNBUNDLED` 并写原因，否则构建报错，杜绝新模块被静默漏打包）；新增 `node web/build.js --check`：重生成到内存与磁盘 bundle 比对，不一致打印前 10 处差异并非 0 退出。
+- 全仓 **683/683（32 套）**（基线 662/662，31 套），bundle **33 模块**，6 项 smoke 全过。
+
 ## 2026-12-16 旋钮档位表：无极调档先做 APP 级，固件只留接入口
 
 用户拍板：**先不考虑硬件旋钮调无极，先在软件上给一个可能性（APP 级），固件上留一个接入口。**

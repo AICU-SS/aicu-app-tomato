@@ -15,7 +15,7 @@
 |---|---|---|
 | [01-pinout.md](🔵-physical/01-pinout.md) | GPIO 引脚分配 | `Firmware/now/v2.0.0/c6/config.h` |
 | [02-ESP32-C6-IO规划.md](🔵-physical/02-ESP32-C6-IO规划.md) | **ESP32-C6 物理 GPIO 总数/可用数/片选规则/strapping 坑/满配 IO 预算** | 所有 ESP32-C6 硬件规划 |
-| [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：C 侧 `test_api.cpp` / HTML 侧 **662 断言（31 套件）** / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
+| [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：C 侧 `test_api.cpp` / HTML 侧 **683 断言（32 套件）** / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
 | [03-资源占用与共享模型.md](🔵-physical/03-资源占用与共享模型.md) | **电/引脚/数据三分类 · 单写多读 · 写权仲裁归哪层 · push/pull 分工 · 唤醒占空比功耗账** | 不改引脚，无需同步 `config.h`；写权协议落地时同步 `HttpEventsApi.*` 与 `html/pc/*` |
 | [04-IO占用与复用清单.md](🔵-physical/04-IO占用与复用清单.md) | **已占 6 根脚各在产出什么 · 逐传感器能做什么/做不到什么 · 复用判定表 · 长占用 App 的副 App 四条通道与场景清单** | 不改引脚，无需同步 `config.h` |
 | [05-接收通道增补.md](🔵-physical/05-接收通道增补.md) | **数字脚富裕但 ADC 不富裕 · 四类引脚账目 · 接收通道候选与贡献排序 · 最小增补包 4 根（I2C + 第二键 + 旋钮）· 三个不加（触摸/NFC/麦克风录音）· 按键不走移位寄存器 · 每通道必进记录** | 5 根最小包已定；落地时回写 `02-ESP32-C6-IO规划.md` |

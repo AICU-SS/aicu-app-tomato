@@ -1,9 +1,14 @@
 // web/build.js — 把 core/ 中立内核打包为浏览器可用的 UMD bundle（零依赖）
 //
-// 用法：node web/build.js
-// 产出：web/core.bundle.js（勿手改，重新生成）
+// 用法：
+//   node web/build.js            生成 web/core.bundle.js + Node 端最小闭环自检
+//   node web/build.js --check     重生成到内存并与磁盘 bundle 比对；不一致打印差异并以非 0 退出
+//
 // 自检：打包后在 Node 端 require 该 bundle 跑一遍最小会话闭环，
 //       保证「浏览器将加载的同一份产物」在逻辑层可用（不双轨的证据）。
+//
+// 清单审计：core/ 下每个 .js 必须显式归入「打包进 bundle」或「刻意不打包」，
+//           新增 core 文件若两边都没登记，构建直接报错——避免新模块被静默漏打包。
 //
 // 为什么需要打包：core/ 是 CommonJS（小程序 require 直接用），
 // 浏览器无 require——本脚本把 core/*.js 包进一个微型模块注册表，
@@ -17,7 +22,8 @@ const path = require('path');
 const CORE_DIR = path.join(__dirname, '..', 'core');
 const OUT = path.join(__dirname, 'core.bundle.js');
 
-const MODULES = [
+// 打包进浏览器 bundle 的模块（加载顺序：被依赖者先注册；require 惰性解析，顺序仅影响可读性）
+const BUNDLE_MODULES = [
   'schema',
   'session-model',
   'session-runtime',
@@ -55,99 +61,169 @@ const MODULES = [
   // 旋钮档位表与绑定曲线：纯 JS，改造台要在页面里算"这一档多亮"，必须进 bundle
   'knob',
   'knob-binding'
-  // 刻意不含 app-trust：它用同步 node:crypto 验签，打包进浏览器会直接炸；
-  // 更要紧的是**验签不能发生在被验的一方**。安装入口（Node 侧/设备侧）验完，
-  // 只把 resolveTrust().effective 这个字符串交给宿主，前端拿不到也不该拿到验签能力。
 ];
 
-// 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）
-const parts = [];
-parts.push('// web/core.bundle.js — 由 web/build.js 自动生成，勿手改');
-parts.push('// 来源：core/（契约中立内核）；小程序与 Web 测试台共用同一份逻辑。');
-parts.push('(function (root, factory) {');
-parts.push('  const api = factory();');
-parts.push("  if (typeof module !== 'undefined' && module.exports) { module.exports = api; }");
-parts.push('  else { root.Core = api; }');
-parts.push("})(typeof self !== 'undefined' ? self : this, function () {");
-parts.push('  const __mods = {};');
-parts.push('  const __cache = {};');
-parts.push('  function require(name) {');
-parts.push("    const key = name.replace(/^\\.\\//, '').replace(/\\.js$/, '');");
-parts.push('    if (__cache[key]) return __cache[key].exports;');
-parts.push('    const m = { exports: {} };');
-parts.push('    __cache[key] = m;');
-parts.push('    if (!__mods[key]) throw new Error("bundle 缺少模块: " + key);');
-parts.push('    __mods[key](m, m.exports, require);');
-parts.push('    return m.exports;');
-parts.push('  }');
+// 刻意不进浏览器 bundle 的 core 模块 + 原因。
+// 审计纪律：core/ 新增文件必须在此或 BUNDLE_MODULES 显式登记去向，否则构建报错。
+const UNBUNDLED = {
+  // 同步 node:crypto 验签，打包进浏览器会直接炸；更要紧的是**验签不能发生在被验的一方**。
+  // 安装入口（Node 侧/设备侧）验完，只把 resolveTrust().effective 交给宿主，前端拿不到也不该拿到验签能力。
+  'app-trust': '同步 node:crypto 验签；验签不能发生在被验一方，前端不持有验签能力',
+  // 契约层已落、node 侧测试覆盖；浏览器面板尚未接线，暂不打包（面板落地后移入 BUNDLE_MODULES）。
+  'broadcast': '契约层 + node 测试已覆盖，浏览器面板待接线',
+  'dual-control': '契约层 + node 测试已覆盖，浏览器面板待接线',
+  'handoff': '契约层 + node 测试已覆盖，浏览器面板待接线',
+  'pairing': '契约层 + node 测试已覆盖，浏览器面板待接线',
+  // 协议级 mock，依赖 node Buffer 构造哈希占位；仅 node 测试/调试直连，不进浏览器。
+  'mock-bus': '协议级 mock，依赖 node Buffer；仅 node 测试/调试直连'
+};
 
-for (const name of MODULES) {
-  const src = fs.readFileSync(path.join(CORE_DIR, name + '.js'), 'utf8');
-  parts.push(`  __mods['${name}'] = function (module, exports, require) {`);
-  parts.push(src);
-  parts.push('  };');
+function discoverCoreModules() {
+  return fs.readdirSync(CORE_DIR)
+    .filter(f => f.endsWith('.js'))
+    .map(f => f.slice(0, -3))
+    .sort();
 }
 
-parts.push('  return {');
-parts.push("    schema: require('./schema'),");
-parts.push("    SessionModel: require('./session-model').SessionModel,");
-parts.push("    runtime: require('./session-runtime').runtime,");
-parts.push("    createModel: require('./session-runtime').createModel,");
-parts.push("    attribution: require('./attribution'),");
-parts.push("    createMockSource: require('./mock-source').createMockSource,");
-parts.push("    output: require('./output'),");
-parts.push("    efficiency: require('./efficiency'),");
-parts.push("    createCloud: require('./cloud').createCloud,");
-parts.push("    createBleSource: require('./ble-source').createBleSource,");
-parts.push("    createChannelSwitch: require('./ble-source').createChannelSwitch,");
-parts.push("    CognitionMode: require('./cognition').CognitionMode,");
-parts.push("    createCognition: require('./cognition').createCognition,");
-parts.push("    createManualSource: require('./sensor-source').createManualSource,");
-parts.push("    normalizeEvent: require('./sensor-source').normalizeEvent,");
-parts.push("    createEsp32HabitSource: require('./esp32-habit').createEsp32HabitSource,");
-parts.push("    createEsp32HabitRecorder: require('./esp32-habit').createEsp32HabitRecorder,");
-parts.push("    PROCS: require('./proc-model').PROCS,");
-parts.push("    PROC_REGISTRY_VERSION: require('./proc-model').PROC_REGISTRY_VERSION,");
-parts.push("    TRUST: require('./proc-model').TRUST,");
-parts.push("    normalizeProcEvent: require('./proc-model').normalizeProcEvent,");
-parts.push("    wrapEvent: require('./proc-model').wrapEvent,");
-parts.push("    createProc: require('./proc-model').createProc,");
-parts.push("    isKnownProc: require('./proc-model').isKnownProc,");
-parts.push("    getProc: require('./proc-model').getProc,");
-parts.push("    listProcs: require('./proc-model').listProcs,");
-parts.push("    procForSource: require('./proc-model').procForSource,");
-parts.push("    createWitnessStore: require('./witness-store').createWitnessStore,");
-parts.push("    createWriteArbiter: require('./write-arbiter').createWriteArbiter,");
-parts.push("    WRITE_MODE: require('./write-arbiter').MODE,");
-parts.push("    WRITE_REASON: require('./write-arbiter').REASON,");
-parts.push("    validateApp: require('./app-manifest').validate,");
-parts.push("    APP_CAP: require('./app-manifest').CAP,");
-parts.push("    APP_ERR: require('./app-manifest').ERR,");
-parts.push("    APP_PRIO: require('./app-manifest').PRIO,");
-parts.push("    appSandboxAttr: require('./app-manifest').sandboxAttr,");
-parts.push("    createAppHost: require('./app-host').createAppHost,");
-parts.push("    APP_HOST_ABORT: require('./app-host').HOST_ABORT,");
-parts.push("    ERR_CODES: require('./err-catalog').CODES,");
-parts.push("    ERR_SEV: require('./err-catalog').SEV,");
-parts.push("    evaluateErrors: require('./err-catalog').evaluate,");
-parts.push("    createErrChannel: require('./err-channel').createErrChannel,");
-parts.push("    CONFIG_SEALED: require('./config-layers').SEALED,");
-parts.push("    configDiff: require('./config-layers').diffOf,");
-parts.push("    resolveConfig: require('./config-layers').resolveAll,");
-parts.push("    createConfigSnapshot: require('./config-snapshot').createConfigSnapshot,");
-parts.push("    verifyConfigChain: require('./config-snapshot').verifyChain,");
-parts.push("    createIdleWindow: require('./idle-window').createIdleWindow,");
-parts.push("    daylightEnvelopeAt: require('./daylight').envelopeAt,");
-parts.push("    sunTimes: require('./daylight').sunTimes,");
-parts.push("    createKnob: require('./knob').createKnob,");
-parts.push("    evenDetents: require('./knob').evenDetents,");
-parts.push("    validateKnobTable: require('./knob').validateTable,");
-parts.push("    knobResolve: require('./knob-binding').resolveOf");
-parts.push('  };');
-parts.push('});');
+// 清单审计：BUNDLE_MODULES 指向的模块必须都在磁盘上；
+// 磁盘上的每个模块必须显式归入打包或不打包，不许静默漏网。
+function auditModuleSet() {
+  const disk = discoverCoreModules();
+  const missingOnDisk = BUNDLE_MODULES.filter(m => !disk.includes(m));
+  if (missingOnDisk.length) {
+    throw new Error('bundle 清单指向 core/ 不存在的模块: ' + missingOnDisk.join(', '));
+  }
+  const unlisted = disk.filter(m => !BUNDLE_MODULES.includes(m) && !UNBUNDLED[m]);
+  if (unlisted.length) {
+    throw new Error('core/ 新增模块未声明打包去向（加入 BUNDLE_MODULES 或 UNBUNDLED）: ' + unlisted.join(', '));
+  }
+  return disk;
+}
 
-fs.writeFileSync(OUT, parts.join('\n') + '\n', 'utf8');
-console.log('built: ' + OUT + ' (' + MODULES.length + ' modules)');
+// 依赖顺序即加载顺序（被依赖者先注册；require 惰性解析，顺序仅影响可读性）
+function renderBundle(modules) {
+  const parts = [];
+  parts.push('// web/core.bundle.js — 由 web/build.js 自动生成，勿手改');
+  parts.push('// 来源：core/（契约中立内核）；小程序与 Web 测试台共用同一份逻辑。');
+  parts.push('(function (root, factory) {');
+  parts.push('  const api = factory();');
+  parts.push("  if (typeof module !== 'undefined' && module.exports) { module.exports = api; }");
+  parts.push('  else { root.Core = api; }');
+  parts.push("})(typeof self !== 'undefined' ? self : this, function () {");
+  parts.push('  const __mods = {};');
+  parts.push('  const __cache = {};');
+  parts.push('  function require(name) {');
+  parts.push("    const key = name.replace(/^\\.\\//, '').replace(/\\.js$/, '');");
+  parts.push('    if (__cache[key]) return __cache[key].exports;');
+  parts.push('    const m = { exports: {} };');
+  parts.push('    __cache[key] = m;');
+  parts.push('    if (!__mods[key]) throw new Error("bundle 缺少模块: " + key);');
+  parts.push('    __mods[key](m, m.exports, require);');
+  parts.push('    return m.exports;');
+  parts.push('  }');
+
+  for (const name of modules) {
+    const src = fs.readFileSync(path.join(CORE_DIR, name + '.js'), 'utf8');
+    parts.push(`  __mods['${name}'] = function (module, exports, require) {`);
+    parts.push(src);
+    parts.push('  };');
+  }
+
+  parts.push('  return {');
+  parts.push("    schema: require('./schema'),");
+  parts.push("    SessionModel: require('./session-model').SessionModel,");
+  parts.push("    runtime: require('./session-runtime').runtime,");
+  parts.push("    createModel: require('./session-runtime').createModel,");
+  parts.push("    attribution: require('./attribution'),");
+  parts.push("    createMockSource: require('./mock-source').createMockSource,");
+  parts.push("    output: require('./output'),");
+  parts.push("    efficiency: require('./efficiency'),");
+  parts.push("    createCloud: require('./cloud').createCloud,");
+  parts.push("    createBleSource: require('./ble-source').createBleSource,");
+  parts.push("    createChannelSwitch: require('./ble-source').createChannelSwitch,");
+  parts.push("    CognitionMode: require('./cognition').CognitionMode,");
+  parts.push("    createCognition: require('./cognition').createCognition,");
+  parts.push("    createManualSource: require('./sensor-source').createManualSource,");
+  parts.push("    normalizeEvent: require('./sensor-source').normalizeEvent,");
+  parts.push("    createEsp32HabitSource: require('./esp32-habit').createEsp32HabitSource,");
+  parts.push("    createEsp32HabitRecorder: require('./esp32-habit').createEsp32HabitRecorder,");
+  parts.push("    PROCS: require('./proc-model').PROCS,");
+  parts.push("    PROC_REGISTRY_VERSION: require('./proc-model').PROC_REGISTRY_VERSION,");
+  parts.push("    TRUST: require('./proc-model').TRUST,");
+  parts.push("    normalizeProcEvent: require('./proc-model').normalizeProcEvent,");
+  parts.push("    wrapEvent: require('./proc-model').wrapEvent,");
+  parts.push("    createProc: require('./proc-model').createProc,");
+  parts.push("    isKnownProc: require('./proc-model').isKnownProc,");
+  parts.push("    getProc: require('./proc-model').getProc,");
+  parts.push("    listProcs: require('./proc-model').listProcs,");
+  parts.push("    procForSource: require('./proc-model').procForSource,");
+  parts.push("    createWitnessStore: require('./witness-store').createWitnessStore,");
+  parts.push("    createWriteArbiter: require('./write-arbiter').createWriteArbiter,");
+  parts.push("    WRITE_MODE: require('./write-arbiter').MODE,");
+  parts.push("    WRITE_REASON: require('./write-arbiter').REASON,");
+  parts.push("    validateApp: require('./app-manifest').validate,");
+  parts.push("    APP_CAP: require('./app-manifest').CAP,");
+  parts.push("    APP_ERR: require('./app-manifest').ERR,");
+  parts.push("    APP_PRIO: require('./app-manifest').PRIO,");
+  parts.push("    appSandboxAttr: require('./app-manifest').sandboxAttr,");
+  parts.push("    createAppHost: require('./app-host').createAppHost,");
+  parts.push("    APP_HOST_ABORT: require('./app-host').HOST_ABORT,");
+  parts.push("    ERR_CODES: require('./err-catalog').CODES,");
+  parts.push("    ERR_SEV: require('./err-catalog').SEV,");
+  parts.push("    evaluateErrors: require('./err-catalog').evaluate,");
+  parts.push("    createErrChannel: require('./err-channel').createErrChannel,");
+  parts.push("    CONFIG_SEALED: require('./config-layers').SEALED,");
+  parts.push("    configDiff: require('./config-layers').diffOf,");
+  parts.push("    resolveConfig: require('./config-layers').resolveAll,");
+  parts.push("    createConfigSnapshot: require('./config-snapshot').createConfigSnapshot,");
+  parts.push("    verifyConfigChain: require('./config-snapshot').verifyChain,");
+  parts.push("    createIdleWindow: require('./idle-window').createIdleWindow,");
+  parts.push("    daylightEnvelopeAt: require('./daylight').envelopeAt,");
+  parts.push("    sunTimes: require('./daylight').sunTimes,");
+  parts.push("    createKnob: require('./knob').createKnob,");
+  parts.push("    evenDetents: require('./knob').evenDetents,");
+  parts.push("    validateKnobTable: require('./knob').validateTable,");
+  parts.push("    knobResolve: require('./knob-binding').resolveOf");
+  parts.push('  };');
+  parts.push('});');
+
+  return parts.join('\n') + '\n';
+}
+
+// ===== 审计 + 生成 =====
+
+auditModuleSet();
+const bundleText = renderBundle(BUNDLE_MODULES);
+
+// --check：重生成到内存，与磁盘 bundle 比对；不一致打印差异并非 0 退出
+if (process.argv.includes('--check')) {
+  if (!fs.existsSync(OUT)) {
+    console.error('check: bundle 不存在: ' + OUT + '（先跑 node web/build.js 生成）');
+    process.exit(1);
+  }
+  const disk = fs.readFileSync(OUT, 'utf8');
+  if (disk === bundleText) {
+    console.log('check: bundle 与 core/ 源码一致（' + BUNDLE_MODULES.length + ' modules）');
+    process.exit(0);
+  }
+  const dl = disk.split('\n');
+  const bl = bundleText.split('\n');
+  console.error('check: bundle 与源码不一致（磁盘 ' + dl.length + ' 行 / 重生成 ' + bl.length + ' 行）');
+  let shown = 0;
+  for (let i = 0; i < Math.max(dl.length, bl.length) && shown < 10; i++) {
+    if (dl[i] !== bl[i]) {
+      console.error('  L' + (i + 1) + ' 磁盘: ' + JSON.stringify(dl[i]));
+      console.error('  L' + (i + 1) + ' 生成: ' + JSON.stringify(bl[i]));
+      shown++;
+    }
+  }
+  if (shown === 10) console.error('  …（其余差异略）');
+  console.error('修复：重跑 node web/build.js 重新生成 bundle。');
+  process.exit(1);
+}
+
+fs.writeFileSync(OUT, bundleText, 'utf8');
+console.log('built: ' + OUT + ' (' + BUNDLE_MODULES.length + ' modules)');
 
 // ===== 自检：Node 端 require 同一 bundle，跑最小闭环 =====
 
