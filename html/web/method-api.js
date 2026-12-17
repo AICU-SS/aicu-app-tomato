@@ -25,6 +25,68 @@
   let stream = null;
   let lastTaskId = null;
   let seq = 1;
+  let connected = false;
+  let hasTask = false;
+  let lastSnapshot = null;
+
+  const WF_STAGE_LABEL = {
+    init: '待准备', ready: '准备就绪 · 可开始专注', focus: '专注中', pause: '已暂停',
+    shortBreak: '短休中', longBreak: '长休中', done: '计划完成 · 可复盘',
+    aborted: '已中止 · 可复盘', exception: '异常 · 可点「从异常恢复」'
+  };
+
+  function setWfBadge(text, tone) {
+    const el = $('wf-now');
+    if (!el) return;
+    el.textContent = text;
+    if (tone) el.setAttribute('data-tone', tone);
+    else el.removeAttribute('data-tone');
+  }
+
+  function renderWorkflow(data) {
+    const steps = {};
+    document.querySelectorAll('#wf-steps li').forEach(function (li) {
+      steps[li.getAttribute('data-wf')] = li;
+    });
+    function setState(name, state) {
+      if (steps[name]) steps[name].setAttribute('data-state', state);
+    }
+    if (!steps.host) return;
+    if (!connected) {
+      setState('host', 'active');
+      setState('connect', 'todo');
+      setState('plan', 'todo');
+      setState('run', 'todo');
+      setState('review', 'todo');
+      setWfBadge('未连接', null);
+      return;
+    }
+    setState('host', 'done');
+    setState('connect', 'done');
+    if (!hasTask) {
+      setState('plan', 'active');
+      setState('run', 'todo');
+      setState('review', 'todo');
+      setWfBadge('已连接 · 下一步：建任务', 'active');
+      return;
+    }
+    setState('plan', 'done');
+    const snap = (data && data.snapshot) ? data.snapshot : data;
+    const stage = snap && snap.stage;
+    const activeStages = ['ready', 'focus', 'pause', 'shortBreak', 'longBreak'];
+    if (activeStages.indexOf(stage) >= 0) {
+      setState('run', 'active');
+      setState('review', (snap && snap.tomatoCount > 0) ? 'done' : 'todo');
+    } else if (stage === 'done' || stage === 'aborted' || stage === 'exception') {
+      setState('run', 'done');
+      setState('review', 'active');
+    } else {
+      setState('run', 'active');
+      setState('review', (snap && snap.tomatoCount > 0) ? 'done' : 'todo');
+    }
+    const bad = stage === 'exception' || stage === 'aborted';
+    setWfBadge(WF_STAGE_LABEL[stage] || ('阶段：' + (stage || '—')), bad ? 'warn' : 'active');
+  }
 
   function log(text) {
     const box = $('api-log');
@@ -40,7 +102,9 @@
 
   function renderSnapshot(data) {
     if (!data) return;
+    lastSnapshot = data;
     showJson('api-snapshot', data);
+    renderWorkflow(data);
   }
 
   function apiErrorText(res) {
@@ -84,6 +148,8 @@
 
   async function connect() {
     const c = ensureClient();
+    connected = false;
+    renderWorkflow(lastSnapshot);
     $('api-conn').textContent = '连接中…';
     try {
       const ping = await c.ping();
@@ -94,8 +160,17 @@
         log('info 失败：' + apiErrorText(info));
         return;
       }
+      connected = true;
+      try {
+        const tasksRes = await c.tasks();
+        if (tasksRes && tasksRes.ok) {
+          const list = tasksRes.data && Array.isArray(tasksRes.data.tasks) ? tasksRes.data.tasks : tasksRes.data;
+          hasTask = Array.isArray(list) && list.length > 0;
+        }
+      } catch (e) { /* 任务查询失败不阻塞连接 */ }
       $('api-conn').textContent = '已连接 · ' + (info.data.name || 'pomodoro-method') + ' API v' + info.data.apiVersion;
       log('已连接宿主：' + METHOD_API_DOCS());
+      renderWorkflow(lastSnapshot);
       await refreshSnapshot();
       await refreshExtensions();
       if (stream) stream.close();
@@ -135,6 +210,8 @@
       showJson('api-last', res);
       if (res.ok) {
         lastTaskId = res.data.task.id;
+        hasTask = true;
+        renderWorkflow(lastSnapshot);
         log('添加任务：' + res.data.task.title + '（' + lastTaskId + '）');
       } else log('添加任务失败：' + apiErrorText(res));
       await refreshSnapshot();

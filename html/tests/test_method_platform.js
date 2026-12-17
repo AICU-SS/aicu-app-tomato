@@ -527,6 +527,12 @@ t('P5 轻客户端与 API 控制台静态接线', async () => {
   ok(html.indexOf('src="method-client.js"') >= 0, '控制台引入 method-client.js');
   ok(html.indexOf('src="method-api.js"') >= 0, '控制台引入 method-api.js');
   ok(html.indexOf('http://') < 0 && html.indexOf('https://') < 0, '控制台不依赖外部资源');
+  ok(html.indexOf('id="workflow-standalone"') >= 0, '控制台开头有母体独立运行工作流');
+  ok(html.indexOf('id="workflow-standalone"') < html.indexOf('id="api-token"'), '工作流位于连接区之前');
+  ok(html.indexOf('传感器') >= 0 && html.indexOf('更高效') >= 0, '控制台使用说明覆盖传感器与高效工作');
+  ok(apiJs.indexOf('renderWorkflow') >= 0, '控制台按快照驱动工作流高亮');
+  const guidePath = path.join(__dirname, '..', '..', 'doc', '🟣-产品', '02-母体独立运行使用说明.md');
+  ok(fs.existsSync(guidePath), '使用说明文档存在');
   ok(apiJs.indexOf('createMethodClient') >= 0, '控制台通过客户端调用接口');
   ok(clientJs.indexOf('/api/events') >= 0 && clientJs.indexOf('/api/ops') >= 0, '客户端覆盖事件与扩展入口');
   ok(fs.existsSync(path.join(__dirname, '..', 'pc', 'method-daemon.js')), 'PC 宿主文件存在');

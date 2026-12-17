@@ -15,12 +15,81 @@
     pre { background: #f6f7f8; border-radius: 8px; padding: 10px; overflow: auto; max-height: 280px; font-size: 12px; }
     .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }
     .dim { color: #777; font-size: 12px; }
+    .workflow-start { margin: 14px 0; border-color: #b9d8cf; background: #f6fbf9; }
+    .wf-head { justify-content: space-between; }
+    .wf-head h2 { margin: 0; }
+    .wf-badge { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: #e8ecef; color: #555; }
+    .wf-badge[data-tone="active"] { background: #dff5ec; color: #0b6b53; }
+    .wf-badge[data-tone="warn"] { background: #fff0d9; color: #8a5300; }
+    .wf-steps { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 10px 0; padding: 0; counter-reset: wf; }
+    .wf-steps li { position: relative; background: #fff; border: 1px solid #e3e3e3; border-radius: 8px; padding: 10px 10px 10px 38px; counter-increment: wf; }
+    .wf-steps li::before { content: counter(wf); position: absolute; left: 10px; top: 10px; width: 20px; height: 20px; border-radius: 50%; background: #e8ecef; color: #555; font-size: 12px; line-height: 20px; text-align: center; }
+    .wf-steps li b { display: block; font-size: 13px; margin-bottom: 4px; }
+    .wf-steps li span { display: block; font-size: 12px; color: #555; line-height: 1.5; }
+    .wf-steps li[data-state="active"] { border-color: #0b9a78; box-shadow: 0 0 0 2px rgba(11,154,120,.12); }
+    .wf-steps li[data-state="active"]::before { background: #0b9a78; color: #fff; }
+    .wf-steps li[data-state="done"]::before { content: "✓"; background: #dff5ec; color: #0b6b53; }
+    .wf-tip { margin: 6px 0; }
+    .wf-guide { margin-top: 8px; border-top: 1px dashed #cfd8d4; padding-top: 8px; }
+    .wf-guide summary { cursor: pointer; font-weight: 600; font-size: 14px; color: #0b6b53; }
+    .wf-guide-body { font-size: 13px; line-height: 1.65; color: #333; }
+    .wf-guide-body h3 { font-size: 13px; margin: 10px 0 4px; color: #222; }
+    .wf-guide-body ul { margin: 0 0 6px 18px; padding: 0; }
+    .wf-guide-body li { margin: 2px 0; }
   </style>
 </head>
 <body>
 <main>
   <h1>番茄工作法母体 · 局域网宿主 API 控制台</h1>
   <p class="dim">由 <code>html/pc/method-daemon.js</code> 托管；本页通过标准接入接口（Integration API）读写母体，通过扩展开发接口（Authoring API）安装/启停规则扩展。手机/PC 在同一 WiFi 下打开同一地址即可。</p>
+
+  <!-- 母体独立运行：主工作流（置顶） -->
+  <section class="api-box workflow-start" id="workflow-standalone">
+    <div class="row wf-head">
+      <h2>母体独立运行 · 主要工作流</h2>
+      <span id="wf-now" class="wf-badge">未连接</span>
+    </div>
+    <p class="dim">不需要先启动番茄灯：母体默认自带模拟灯光 / 声音 / 通知子体，在 PC 局域网宿主上就能完整跑通「任务 → 专注 → 休息 → 记录 → 复盘」。以后接入番茄灯或传感器，这条流程不变。</p>
+    <ol class="wf-steps" id="wf-steps">
+      <li data-wf="host"><b>启动宿主</b><span>在仓库 <code>html/</code> 目录执行 <code>node pc/method-daemon.js --port 8787</code>，终端会打印访问令牌和局域网地址。</span></li>
+      <li data-wf="connect"><b>连接母体</b><span>在下方「连接」填入令牌并点连接；同一 WiFi 的手机/PC 打开宿主打印的地址，共用同一个母体。</span></li>
+      <li data-wf="plan"><b>建任务、定表达</b><span>添加一个任务（默认计划 1 个番茄）；按环境选专注力：0 完整 / 1 收窄 / 2 极简。</span></li>
+      <li data-wf="run"><b>跑一轮番茄</b><span>点「准备」→「开始专注」；需要时暂停/恢复，到点自动进短休或长休，收尾点「结束计划」。跳过不计番茄。</span></li>
+      <li data-wf="review"><b>复盘与调整</b><span>查看当前快照、投递、习惯记录、甘特和扩展留痕；下一轮回到第 3 步，或在「扩展开发接口」里改规则。</span></li>
+    </ol>
+    <p class="dim wf-tip">默认节奏 25 分钟专注 / 5 分钟短休 / 15 分钟长休（每 4 个番茄）；暂停、跳过、中止都会留痕。首次使用建议先不改扩展，完整跑完一轮再调。</p>
+    <details class="wf-guide" id="workflow-guide">
+      <summary>使用说明：工作流 · 传感器 · 如何工作更高效</summary>
+      <div class="wf-guide-body">
+        <h3>一、工作流（母体独立运行）</h3>
+        <ul>
+          <li><b>准备</b>：启动宿主 → 连接 → 添加任务（写清下一步要推进的具体事项，预估 1–4 个番茄）。</li>
+          <li><b>执行</b>：准备 → 开始专注；需要离开时暂停，回来后恢复；被事情打断用中止并写明原因，下一轮可恢复。</li>
+          <li><b>节律</b>：专注到点自动进入短休；每完成 4 个番茄进入长休；一轮计划做完点「结束计划」。</li>
+          <li><b>记录</b>：阶段迁移、任务、会话（含暂停/中断区间）、习惯记录和投递都在同一份数据里；甘特图直接读它，不另建进度源。</li>
+          <li><b>复盘</b>：看「习惯记录」确认候选、「甘特」看时间分布、「投递」查提醒是否送达/回执。</li>
+        </ul>
+        <h3>二、传感器（真机 + 独立运行的模拟子体）</h3>
+        <ul>
+          <li><b>PIR（人体红外）</b>：判断在座/离座。专注期间离座可产生干扰事件，用于提醒或习惯记录候选。</li>
+          <li><b>MIC（麦克风）</b>：识别持续语音/环境噪声，形成语音/噪声事件；不录音、不评判内容。</li>
+          <li><b>TOUCH（触摸）</b>：轻触事件，可作确认或自打断候选（有冷却窗口，避免连触）。</li>
+          <li><b>BUTTON（物理按键）</b>：物理入口，可作开始/确认等动作的事件来源。</li>
+          <li><b>独立运行时</b>：默认用模拟灯光 / 模拟声音 / 通知回执链 / 内存设备登记；传感器事件经标准接入接口 <code>device.event</code> 进入母体，先记为<b>候选</b>，不会自动改阶段；离线后用 <code>device.reconcile</code> 对账补报。</li>
+          <li><b>确认规则</b>：默认只有「手动」和「状态机」来源自动确认；设备与外部来源先候选，需人工确认后才计入习惯记录统计。</li>
+        </ul>
+        <h3>三、如何工作更高效</h3>
+        <ul>
+          <li><b>一次只推进一步</b>：任务拆到 25 分钟内能看见进展；预估番茄数宁少勿多，做完再加。</li>
+          <li><b>按环境选专注力</b>：开放办公选 1 收窄（灯/声减半、不通知），嘈杂或需要极简时选 2 极简；休息时回到 0 完整。</li>
+          <li><b>让提醒不打断</b>：专注中把灯光/提示当作状态信号；真正需要处理别的事时用暂停（留痕），不要硬扛到结束。</li>
+          <li><b>休息真的离开</b>：短休离开屏幕、长休起身活动；休息阶段传感器不参与干扰判定。</li>
+          <li><b>用规则扩展代替改代码</b>：在「扩展开发接口」里用 JSON manifest 调整时长（policy）、表达（sceneOverrides / noticeTemplates）或默认专注力，启停即时生效；alert 提醒不可降级。</li>
+          <li><b>按记录复盘而不是打分</b>：看甘特里时间花在哪、跳过/中止集中在哪类任务，下一轮调整计划番茄数，不追求满格数字。</li>
+        </ul>
+      </div>
+    </details>
+  </section>
 
   <section class="api-box">
     <h2>连接</h2>
