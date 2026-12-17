@@ -327,6 +327,12 @@ function createMethodState(opts) {
 
   function history() { return hist.slice(); }
 
+  // 运行期更新策略（扩展规则槽位 / 宿主重配置）：只影响之后的迁移，不改当前阶段已定的 stageEndsAt。
+  function setPolicy(input) {
+    policy = normalizePolicy(input && typeof input === 'object' ? Object.assign({}, policy, input) : policy);
+    return Object.assign({}, policy);
+  }
+
   // ===== 宿主持久化：导出 / 恢复领域状态（纯数据，无宿主依赖）=====
 
   function cloneTransition(t) {
@@ -384,6 +390,7 @@ function createMethodState(opts) {
     due: due,
     snapshot: snapshot,
     history: history,
+    setPolicy: setPolicy,
     exportState: exportState,
     importState: importState,
     getStage: () => stage,

@@ -50,10 +50,12 @@
 | P8 | 真机灯光接入与对账 | `html/core/tomato-light-adapter.js`（灯侧边界外）+ `fw/` 现有协议 | 离线/回执丢失/状态冲突可对账，业务不回滚 |
 | P9 | 专注力缩放 | `html/core/` | 收窄观测维度可断言，数据不丢 |
 | P10 | 自包含包（可跳出） | `html/core/method-*.js` 八模块（含宿主接口 `method-host.js`）+ 灯适配器 `tomato-light-adapter.js` 移出母体边界 | 八模块零外部依赖、原样复制可独立运行 + 持久化；未来独立运营可整体迁出（暂不搬目录） |
+| P11 | 平台型母体·标准接入接口 + PC 局域网宿主 | `html/core/method-integration.js` + `html/pc/method-daemon.js` + `html/web/method-client.js` + `method-api.html` | 令牌 + `clientId/seq` 幂等；事件接口/查询接口/SSE；PC 常驻宿主文件持久化，重启恢复 |
+| P12 | 平台型母体·扩展开发接口 | `html/core/method-authoring.js`（JSON manifest 校验/编译/槽位/观察钩子/生命周期） | 用户可自行编写与启停规则扩展；不能改状态机、不能碰硬件字段、alert 不可降级；生命周期原子替换 |
 
 > 未决项（权威计时位置 / 多灯协同 / 声音来源 / 习惯确认规则 / 离线恢复 / 甘特图粒度 / 专注力档位 / 错误恢复入口）见 H37 §11，**拍板前不写死**。
 
-> **进度（2026-12-17）**：P1–P9 核心层已落地 + P10 可跳出自包含包——`html/core/method-*.js` 八模块（状态机 / 端口契约 / 专注力 / 模拟子体 / 习惯记录 / 进度甘特 / 母体编排 / **宿主接口 method-host**）+ 番茄灯边界外适配器 `html/core/tomato-light-adapter.js`（唯一依赖 `light.js` 的文件）+ `html/web/` P7 调试台面板；`html` 侧测试 **35 套 713 项全绿**。母体八模块只互相 require、零外部依赖，可原样搬出独立运营（不启动番茄灯时用 mock 子体 + 宿主时钟/持久化即可单独使用）；当前暂不搬目录。P8 真机 `transport` 留注入点（当前默认本地 sink + mock 灯光，未接真实总线）；H37 §11 未决项以可覆盖默认值处理。能力清单见 [`html/README.md`](html/README.md)。
+> **进度（2026-12-17）**：P1–P9 核心层 + P10 可跳出自包含包 + **P11/P12 平台化**——`html/core/method-*.js` 八模块（状态机 / 端口契约 / 专注力 / 模拟子体 / 习惯记录 / 进度甘特 / 母体编排 / 宿主接口 `method-host`）+ 平台层（`method-integration` 标准接入接口、`method-authoring` 扩展开发接口）+ 番茄灯边界外适配器 `html/core/tomato-light-adapter.js` + PC 局域网宿主 `html/pc/method-daemon.js`（`/api/events`、查询、SSE、扩展 API、静态控制台）+ `html/web/` P7 调试台与 `method-api.html` API 控制台；`html` 侧测试 **36 套 718 项全绿**。母体八模块只互相 require、零外部依赖，可原样搬出独立运营（不启动番茄灯时用 mock 子体 + 宿主时钟/持久化即可单独使用）；当前暂不搬目录。P8 真机 `transport` 留注入点（当前默认本地 sink + mock 灯光，未接真实总线）；H37 §11 未决项以可覆盖默认值处理。能力清单见 [`html/README.md`](html/README.md)，接口规约见 `doc/🟠-decision/11-番茄工作法母体状态机与端口规约.md` §12–§15。
 
 ## 2. 仓结构变更说明（2026-12-15）
 
@@ -91,6 +93,10 @@ mingw32-make sim
 # 无硬件调试台
 cd html
 node web/serve.js  # 选 mock 通道
+
+# PC 局域网宿主（番茄工作法母体 + 标准接入接口 + 扩展开发接口 + 静态 API 控制台）
+node html/pc/method-daemon.js --port 8787
+# 启动后按打印的局域网地址打开 /method-api.html?token=...
 ```
 
 ## 4. 与主仓的关系

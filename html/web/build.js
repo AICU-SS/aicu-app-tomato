@@ -85,7 +85,10 @@ const UNBUNDLED = {
   'handoff': '契约层 + node 测试已覆盖，浏览器面板待接线',
   'pairing': '契约层 + node 测试已覆盖，浏览器面板待接线',
   // 协议级 mock，依赖 node Buffer 构造哈希占位；仅 node 测试/调试直连，不进浏览器。
-  'mock-bus': '协议级 mock，依赖 node Buffer；仅 node 测试/调试直连'
+  'mock-bus': '协议级 mock，依赖 node Buffer；仅 node 测试/调试直连',
+  // 番茄工作法母体平台层（P11/P12）：宿主侧执行，浏览器经 HTTP/SSE 契约调用，不直接打包。
+  'method-integration': '宿主侧标准接入接口（HTTP/SSE 由 pc/method-daemon 承载），浏览器不直接 require',
+  'method-authoring': '宿主侧扩展校验/规则编译；浏览器经 Authoring API 调用，不直接 require'
 };
 
 function discoverCoreModules() {

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>番茄工作法母体 · 局域网宿主 API 控制台</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { padding: 18px; }
+    .api-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .api-box { background: #fff; border: 1px solid #e3e3e3; border-radius: 10px; padding: 12px; }
+    .api-box h2 { margin: 0 0 8px; font-size: 16px; }
+    .api-box textarea { width: 100%; min-height: 120px; font-family: monospace; font-size: 12px; }
+    .api-box input, .api-box select { margin: 2px 0; }
+    pre { background: #f6f7f8; border-radius: 8px; padding: 10px; overflow: auto; max-height: 280px; font-size: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }
+    .dim { color: #777; font-size: 12px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>番茄工作法母体 · 局域网宿主 API 控制台</h1>
+  <p class="dim">由 <code>html/pc/method-daemon.js</code> 托管；本页通过标准接入接口（Integration API）读写母体，通过扩展开发接口（Authoring API）安装/启停规则扩展。手机/PC 在同一 WiFi 下打开同一地址即可。</p>
+
+  <section class="api-box">
+    <h2>连接</h2>
+    <div class="row">
+      <label>接入令牌 <input id="api-token" size="28" placeholder="启动宿主时打印的令牌"></label>
+      <button id="btn-api-connect">连接</button>
+      <button id="btn-api-refresh">刷新快照</button>
+      <span id="api-conn" class="dim">未连接</span>
+    </div>
+  </section>
+
+  <div class="api-grid">
+    <section class="api-box">
+      <h2>状态机操作（POST /api/events）</h2>
+      <div class="row">
+        <input id="api-task-title" placeholder="新任务名" value="写架构文档">
+        <button id="btn-api-addtask">添加任务</button>
+        <label>专注力
+          <select id="api-focus">
+            <option value="0">完整表达</option>
+            <option value="1">收窄表达</option>
+            <option value="2">极简表达</option>
+          </select>
+        </label>
+        <button id="btn-api-focus">设置</button>
+      </div>
+      <div class="row">
+        <button data-api-event="prepare">准备</button>
+        <button data-api-event="start">开始专注</button>
+        <button data-api-event="pause">暂停</button>
+        <button data-api-event="resume">恢复</button>
+        <button data-api-event="skip">跳过</button>
+        <button data-api-event="finish">结束计划</button>
+        <button data-api-event="abort">中止</button>
+        <button data-api-event="reset">重置</button>
+      </div>
+      <div class="row">
+        <button data-api-event="recover">从异常恢复</button>
+        <button id="btn-api-ssestate" class="dim">SSE 已订阅时自动刷新</button>
+      </div>
+      <h3>当前快照</h3>
+      <pre id="api-snapshot">尚无数据</pre>
+      <h3>最近一次响应</h3>
+      <pre id="api-last">—</pre>
+    </section>
+
+    <section class="api-box">
+      <h2>扩展开发接口（Authoring API）</h2>
+      <p class="dim">v1 只接受声明式 JSON（槽位：policy / focusLevel / sceneOverrides / noticeTemplates + 观察钩子）。不能写 events/transitions，不能出现 rgb/pwm/gpio 等硬件字段。</p>
+      <textarea id="api-manifest" spellcheck="false"></textarea>
+      <div class="row">
+        <button id="btn-api-validate">校验 manifest</button>
+        <button id="btn-api-install">安装</button>
+        <input id="api-ext-id" placeholder="扩展 id（启用/停用/卸载用）" size="30">
+      </div>
+      <div class="row">
+        <button id="btn-api-enable">启用</button>
+        <button id="btn-api-disable">停用</button>
+        <button id="btn-api-uninstall">卸载</button>
+        <button id="btn-api-extlist">刷新扩展列表</button>
+      </div>
+      <h3>已装扩展</h3>
+      <pre id="api-extensions">尚无数据</pre>
+      <h3>扩展留痕（hooks）</h3>
+      <pre id="api-trace">尚无数据</pre>
+    </section>
+
+    <section class="api-box">
+      <h2>查询与事件日志</h2>
+      <div class="row">
+        <button id="btn-api-history">历史</button>
+        <button id="btn-api-deliveries">投递</button>
+        <button id="btn-api-records">习惯记录</button>
+        <button id="btn-api-gantt">甘特</button>
+        <button id="btn-api-tasks">任务</button>
+        <button id="btn-api-sessions">会话</button>
+      </div>
+      <pre id="api-query">—</pre>
+      <h3>操作日志</h3>
+      <pre id="api-log">—</pre>
+    </section>
+  </div>
+</main>
+<script src="method-client.js"></script>
+<script src="method-api.js"></script>
+</body>
+</html>

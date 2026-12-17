@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ 35 个 Node 测试全绿（713 项）**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ pc/ 平台宿主 + 36 个 Node 测试全绿（718 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -52,11 +52,24 @@
 | P8 | 真机灯光接入与对账 | `core/` 灯光适配器 + `../fw/` 现有协议 | 设备离线/回执丢失/状态冲突可对账，业务不回滚 |
 | P9 | 专注力缩放 | `core/`（专注力策略） | 只缩放表达与反馈（灯光/声音/通知/记录展示），不改计时、记录与任务进度 |
 | P10 | 自包含包（可跳出） | `core/method-*.js` 八模块（含 `method-host.js`）+ 灯适配器 `core/tomato-light-adapter.js` 移出母体边界 | 八模块零外部 require、原样复制到临时目录即可独立运行 + 持久化；未来独立运营可整体迁出（暂不搬目录） |
+| P11 | 平台型母体·标准接入接口 + PC 局域网宿主 | `core/method-integration.js` + `pc/method-daemon.js` + `web/method-client.js` + `web/method-api.html/js` | 固定契约：令牌、`clientId/seq` 幂等、允许/禁止事件表、查询 + SSE、设备回执/对账/绑定；PC 常驻宿主文件持久化，重启恢复 |
+| P12 | 平台型母体·扩展开发接口 | `core/method-authoring.js` | 用户 JSON manifest 声明规则扩展（policy/focusLevel/sceneOverrides/noticeTemplates/hooks），校验后原子安装，启停/卸载生命周期；不可改状态机、不可碰硬件字段、alert 不可降级 |
 
 **可跳出自包含包（2026-12-17，P10）**：
 - **母体八模块**（`method-state / method-ports / method-focus / method-mock / method-records / method-progress / method-coordinator / method-host`）**只互相 require、零外部依赖**；`test_method_static.js` S6 把八个文件原样复制到临时目录后跑通「任务→专注→短休→完成 + 持久化恢复」。
 - **番茄灯适配器移到母体边界外**：`core/tomato-light-adapter.js`（原 `method-light-adapter.js`）是唯一 require `light.js`、调用 `toCommand` 的文件，属番茄灯侧子体；不启动番茄灯时母体不需要它，默认用 `method-mock.js` 模拟子体即可独立使用。
 - **宿主接口**（`method-host.js`）：① 计时驱动 `createClockDriver({ mother, now, schedule, cancel, sweepEveryMs })`——宿主注入调度函数（不传则手动 `pump(at)`），到点自动 `tick` + 周期 `sweep`；② 持久化 `createPersistence({ mother, storage, key })`——`storage` 同 Web Storage 形状（`getItem/setItem/removeItem`），母体 `exportState()/importState(data)` 导出/恢复领域数据（阶段/历史/任务/会话/习惯记录/专注力档位；投递与设备状态为易失不落盘）。
+
+**平台化（2026-12-17，P11/P12）**：母体对外提供两套信任隔离的接口，规约见 `doc/🟠-decision/11` §12–§15。
+- **Integration API v1（`core/method-integration.js` 网关）**：供前端/执行子体/第三方硬件接入。写入口统一 `{clientId, seq, op, payload}`，支持 `event / task.add / task.update / focus.set / notice.receipt / notice.ack / device.event / device.reconcile / device.bind`；外部只能发 `prepare/start/pause/resume/skip/finish/abort/recover/reset`，`stage-timeout` 与 `fault` 仅宿主时钟/系统可发；`clientId+seq` 幂等；另提供快照/历史/投递/记录/甘特/任务/会话/设备/错误查询。
+- **Authoring API v1（`core/method-authoring.js` 扩展宿主）**：用户/开发者用 JSON manifest（`user.<author>.<name>@<major>`、`kind:'rules'`）声明 `policy / focusLevel / sceneOverrides / noticeTemplates` 与观察钩子 `beforeCommand/onTransition/onDeliver/onRecord/onDeviceEvent`（v1 只留痕）。校验后编译生效，`install → enable → disable → uninstall`；不能改状态机、不能出现硬件字段、alert 场景不可降级；同 id 替换与导入导出先全量校验后原子替换；按 `order` 叠加，场景/通知在端口包装器（`wrapLightPort` / `wrapNotificationPort`）投递边界投影。
+- **PC 局域网宿主（`pc/method-daemon.js`）**：零依赖 Node 常驻服务，持有母体 + 真实时钟驱动 + 文件持久化（`pc/data/`，gitignore）+ 两套接口；同端口托管 `web/` 与 `/apps/` 静态页与 SSE `/api/stream`。启动：
+  ```bash
+  cd html
+  node pc/method-daemon.js [--port 8787] [--host 0.0.0.0] [--token 令牌] [--data-dir 目录]
+  ```
+  不带 `--token` 会随机生成并打印局域网 URL 与令牌；浏览器打开 `http://<PC局域网IP>:8787/method-api.html?token=...` 即 API 控制台（状态机按钮、任务/专注力、查询、扩展校验/安装/启停、SSE 刷新）。`web/method-client.js` 是配套轻客户端（UMD，浏览器 `MethodClient` / Node 可 require）。
+- **平台层不进母体八模块**：`method-integration` / `method-authoring` 属宿主侧平台层（`web/build.js` 的 UNBUNDLED 登记）；母体 `method-state/coordinator` 增加 `setPolicy` 供扩展策略生效（只影响之后迁移），八模块自包含边界不变。
 
 > 三层状态分开记：**领域状态 / 调度状态 / 设备状态**；阶段迁移不回滚去等灯光确认，设备上报只形成候选记录。未决 8 项（权威计时位置 / 多灯协同 / 声音来源 / 习惯确认规则 / 离线恢复 / 甘特图粒度 / 专注力档位 / 错误恢复入口）见 H37 §11，**拍板前不写死**。
 
@@ -74,6 +87,8 @@
 | P8 | `tomato-light-adapter.js`（边界外）+ coordinator 对账 | 场景→`light.js` 光对象→`toCommand` 协议形状（唯一适配器，属番茄灯侧）；离线/状态冲突只对账不回滚；设备事件去重成候选 | P8a–P8d、`test_method_static.js` S4 |
 | P9 | `method-focus.js` | 三档（full/focused/minimal）只缩放灯光/声音/通知/记录展示，不改计时、记录、进度 | P9a–P9b |
 | P10 | `method-host.js` + 八模块自包含边界 | 计时驱动（注入式 schedule/cancel + 手动 pump）；持久化（exportState/importState + storage save/load/clear）；母体八模块零外部 require、可原样搬出 | `test_method_host.js` H1–H5、`test_method_static.js` S2/S6 |
+| P11 | `method-integration.js` + `pc/method-daemon.js` + `web/method-client.js` + `web/method-api.html/js` | **Integration API v1**：令牌鉴权、`clientId/seq` 幂等、事件白名单（禁 `stage-timeout`/`fault`）、任务/专注力/通知回执/设备事件、GET 查询、SSE、静态控制台；PC 局域网宿主零依赖 Node，文件持久化 + 重启恢复 | `test_method_platform.js` P1/P4/P5 |
+| P12 | `method-authoring.js` | **Authoring API v1**：manifest 校验（schema/id/version/kind/槽位/order/钩子）；封禁状态机字段（`E_SEALED`）与硬件字段（`E_L3`）；alert 场景不可降级（`E_ALERT`）；`wrapLightPort` / `wrapNotificationPort` 投递边界投影；启停按 order 叠加；替换/导入原子校验；钩子 v1 只留痕 | `test_method_platform.js` P2/P3/P4 |
 
 > 草案默认值：时长 25/5/15 每 4 个长休、`colorRole→色` 色板、`priority→数字`、三档缩放系数、默认确认来源——均为 H37 §11 未决项的**可覆盖默认值**（经 `policy` / `rules` / `focusLevel` / 适配器 opts 注入）。P8 真机 `transport` 留注入点，当前默认本地 sink，未接真实总线。
 
@@ -131,13 +146,17 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 35 个 Node 测试（713 项断言全绿）
+# 3. 跑 36 个 Node 测试（718 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
 node web/build.js
 #    或只比对 bundle 是否与源码一致（不一致非 0 退出，CI/改 core 后自检）
 node web/build.js --check
+
+# 5. PC 局域网宿主（母体 + Integration/Authoring API + API 控制台）
+node pc/method-daemon.js --port 8787
+#    启动后打开打印的 http://<局域网IP>:8787/method-api.html?token=...
 ```
 
 ---
@@ -146,12 +165,12 @@ node web/build.js --check
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核 + 番茄工作法母体八模块 method-* + 边界外适配器 tomato-light-adapter（48 个 .js，零 wx.* 依赖）
+├── core/           ← 🔵🟠🟣 三层中立内核 + 番茄工作法母体八模块 method-* + 平台层 method-integration/authoring + 边界外适配器 tomato-light-adapter（50 个 .js，零 wx.* 依赖）
 ├── tools/          ← check-app.js：自制 App 离线校验（CUSTOM-SPEC §17 步骤 3）
 ├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格 + 改造边界（README.md / RECORD-SPEC.md / CUSTOM-SPEC.md）
-├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）
-├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 35 个 Node 测试套件（713 项全绿）
+├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）+ 平台 API 控制台（method-api.html/js + method-client.js）
+├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）+ method-daemon.js（番茄工作法母体 PC 局域网宿主；运行数据 pc/data/ 不入库）
+├── tests/          ← 36 个 Node 测试套件（718 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）

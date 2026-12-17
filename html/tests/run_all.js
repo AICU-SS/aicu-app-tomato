@@ -41,6 +41,7 @@
 //   test_method_core.js 番茄工作法母体 P1–P9：状态机/端口/模拟子体/编排/记录/进度甘特/回执链/对账/专注力（19 项）
 //   test_method_host.js 番茄工作法母体 P10 宿主接口：状态导出恢复/持久化/计时驱动/驱动接入全流程（5 项）
 //   test_method_static.js 番茄工作法母体分层与中立性：八模块导出/中立性/硬件词下沉边界适配器/构建与套件登记/可跳出闭包（6 项）
+//   test_method_platform.js 番茄工作法母体平台层：标准接入接口/扩展开发接口/PC 局域网宿主/SSE/持久化/轻客户端（5 项）
 
 'use strict';
 
@@ -83,7 +84,8 @@ const suites = [
   'test_mock_bus.js',
   'test_method_core.js',
   'test_method_host.js',
-  'test_method_static.js'
+  'test_method_static.js',
+  'test_method_platform.js'
 ];
 
 // 套件注释里带着「测什么」，用它自动生成文档表格——

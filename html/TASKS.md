@@ -16,7 +16,7 @@
 
 **当前条目**：
 
-（空 —— 2026-12-17「P10 可跳出自包含包」条目已收工并入 §6 末尾记录）
+（暂无进行中条目；2026-12-17「番茄工作法母体平台化 P11/P12」条目已收工并入 §6 末尾记录）
 
 （2026-12-17「§0 清账 + c6 编译尝试」条目已收工并入 §6 末尾两条记录）
 
@@ -39,7 +39,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | 构架改造 | ✅ **M0–M3 已完成**（2026-10-20） | `core/` 七模块 + P1/P2/P3 三页 + 测试 49/49 全绿 |
-| 测试基线 | **713/713**（node 零依赖，35 套，`node tests/run_all.js`；2026-12-17 本地实测） | 2026-12-17 method 轮 +30：**method_core 19（番茄工作法母体 P1–P9：状态机 / 端口契约 / 模拟子体 / 编排全流程 / 习惯记录 / 进度甘特 / 通知回执链 / 设备对账 / 专注力缩放）+ method_host 5（P10 宿主接口：状态导出恢复 / 持久化 / 计时驱动 / 驱动接入）+ method_static 6（分层与中立性 / 可跳出闭包）**；2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；**mock_bus 21（协议级 mock 总线：下行指令契约 / 封印哈希链 / 在线推送 vs 断网留存 / 对账与调试开关）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **dual_control 45（S4 双开双控：目标状态语义 / 禁 toggle / CAS / 回显过滤 / 离线更严者胜 / 断电恢复回默认态 / 一键静音只盖提醒类 / 手机第三控制点 / 一灯一会话 slot-busy / TTL 到期）** + **broadcast 35（S5 家人群广播：四档 / 键是 session / 户内一句话聚合 / 5 分钟向上量化 / 跨档才发 / 脱敏 / 未知不等于空闲，decision 06+07）** + **pairing 25（S6 设备标签：8 段量化 / 亮度曲线 / 循环调档 / 霍尔一次性凭证 / 户内扁平控制，decision 07）** + **handoff 23（S3 双灯无缝接续：幂等 / epoch 围栏 / remaining 重锚 / TTL / 扇出同步）** + **app_manifest 24（S2 自制 App 闸门：manifest 校验 / capability 白名单 / 页面协议 / 覆盖层，CUSTOM-SPEC §19）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
+| 测试基线 | **718/718**（node 零依赖，36 套，`node tests/run_all.js`；2026-12-17 本地实测） | 2026-12-17 P11/P12 轮 +5：**method_platform 5（Integration API 网关 / Authoring manifest 校验 / 扩展生命周期与端口包装 / daemon HTTP+SSE+重启恢复+静态页 / 轻客户端与控制台接线）**；2026-12-17 P1–P10 轮 +30：**method_core 19（番茄工作法母体 P1–P9：状态机 / 端口契约 / 模拟子体 / 编排全流程 / 习惯记录 / 进度甘特 / 通知回执链 / 设备对账 / 专注力缩放）+ method_host 5（P10 宿主接口：状态导出恢复 / 持久化 / 计时驱动 / 驱动接入）+ method_static 6（分层与中立性 / 可跳出闭包）**；2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；**mock_bus 21（协议级 mock 总线：下行指令契约 / 封印哈希链 / 在线推送 vs 断网留存 / 对账与调试开关）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **dual_control 45（S4 双开双控：目标状态语义 / 禁 toggle / CAS / 回显过滤 / 离线更严者胜 / 断电恢复回默认态 / 一键静音只盖提醒类 / 手机第三控制点 / 一灯一会话 slot-busy / TTL 到期）** + **broadcast 35（S5 家人群广播：四档 / 键是 session / 户内一句话聚合 / 5 分钟向上量化 / 跨档才发 / 脱敏 / 未知不等于空闲，decision 06+07）** + **pairing 25（S6 设备标签：8 段量化 / 亮度曲线 / 循环调档 / 霍尔一次性凭证 / 户内扁平控制，decision 07）** + **handoff 23（S3 双灯无缝接续：幂等 / epoch 围栏 / remaining 重锚 / TTL / 扇出同步）** + **app_manifest 24（S2 自制 App 闸门：manifest 校验 / capability 白名单 / 页面协议 / 覆盖层，CUSTOM-SPEC §19）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
 | Web 测试台 | ✅ **已建（2026-10-20）** | `web/`：`build.js`（core→UMD bundle + Node smoke）、`serve.js`（零依赖静态服务器）、`index.html/app.js/style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关）；bundle 由 core/ 生成——与小程序同一份逻辑，不双轨 |
 | P0 focus 页 | ✅ 已重构为 core 适配器（行为回归 10/10 不变） | `pages/focus/focus.js`；T1–T10 全绿 |
 | 中立内核 | ✅ `core/` 零 `wx.*` 调用（静态检查 S8） | 契约中立：小程序 / 未来 Web 归因前端 / 测试三方同 schema |
@@ -405,3 +405,15 @@
   - 测试：新增 `tests/test_method_host.js`（5 项：H1–H5）；`test_method_static.js` 升级为 6 项（八模块导出 / 中立性+require 闭包 / 硬件词只许 ports+边界适配器 / 不依赖适配器 / build+run_all 登记 / **S6 临时目录复制八文件独立运行+持久化**）；`test_method_core.js` 改用 `tomato-light-adapter`；`run_all.js` 登记 → **713/713 全绿（35 套）**。
   - 文档回灌：仓根 `README.md`、`html/README.md`、`doc/🟠-decision/11-番茄工作法母体状态机与端口规约.md`（§1/§9 改名 + 新增 §10 宿主接口、§11 可跳出边界）、`doc/README.md`、`doc/🔵-physical/02-模拟器说明书.md`；主仓 `H37` §9/§10 同步 P10。
   - 口径：`method_*` 模块数 8（47→48 个 core .js）；`web/core.bundle.js` 为生成物不入库。
+
+- **2026-12-17**：**番茄工作法母体平台化：Integration API v1 + Authoring API v1 + PC 局域网宿主（P11/P12）**（Doubao，本地 commit，未推送）。
+  背景：用户要求母体具备对应固件「多 APP 级呼叫和唤醒」的编辑能力，提供两套接口——「正儿八经自行去接入」的标准接入接口与「自行开发」的扩展开发接口；运行形态为局域网 WiFi + PC 常驻宿主；并先写入知识库再落码、回灌各级 README。
+  - 知识库：`aicu-ss/knowledge/H-架构与组织/H37-...md` 新增 §10 P11/P12 计划行与 §14「平台型母体：两套对外接口」（commit `7bae3d1`，未 push）。
+  - `core/method-state.js` / `method-coordinator.js`：新增 `setPolicy`（与现有 policy 合并规范化，只影响后续迁移，不改当前阶段 `stageEndsAt`）。
+  - `core/method-integration.js`（Integration API v1 网关）：`event / task.add / task.update / focus.set / notice.receipt / notice.ack / device.event / device.reconcile / device.bind`；允许外部事件 `prepare/start/pause/resume/skip/finish/abort/recover/reset`，禁 `stage-timeout`/`fault`；令牌 + `clientId/seq` 幂等；查询 snapshot/history/deliveries/records/gantt/tasks/sessions/devices/errors；设备事件时间由宿主覆盖。
+  - `core/method-authoring.js`（Authoring API v1）：manifest `user.<author>.<name>@<major>`、`schemaVersion:1`、`kind:'rules'`；槽位 `policy / focusLevel / sceneOverrides / noticeTemplates`、观察钩子 `beforeCommand/onTransition/onDeliver/onRecord/onDeviceEvent`（v1 只留痕）；递归封禁状态机字段（`E_SEALED`）与硬件字段（`E_L3`）；alert 不可降级（`E_ALERT`）；`wrapLightPort`/`wrapNotificationPort` 在投递边界投影；按 `order` 叠加；替换/导入先全量校验后原子替换；生命周期 install→enable→disable→uninstall，持久化恢复。
+  - `pc/method-daemon.js`（PC 局域网宿主）：零依赖 Node HTTP，`--port/--host/--token/--data-dir`；母体 + 真实 `setTimeout` 时钟驱动 + 文件持久化（`pc/data/` gitignore，原子写）+ SSE `/api/stream`；同端口托管 `html/web/` 与 `/apps/`；CLI 打印局域网 URL、令牌与控制台地址。
+  - `web/method-client.js`（UMD 轻客户端）+ `web/method-api.html/js`（静态 API 控制台：事件按钮、任务/专注力、查询、扩展校验/安装/启停、SSE 刷新、日志）。
+  - 构建/测试：`web/build.js` 将两个平台模块登记为 UNBUNDLED（bundle 仍 42 modules）；新增 `tests/test_method_platform.js`（5 项 P1–P5）并登记 `run_all.js` → **718/718 全绿（36 套）**；`node web/build.js` 与 `--check` 一致。
+  - 文档回灌：`doc/🟠-decision/11`（新增 §12 Integration API / §13 Authoring API / §14 PC 局域网宿主 / §15 测试与落点）、`doc/README.md`、仓根 `README.md`（P11/P12 行 + 进度）、`html/README.md`（计划/已落地/平台化用法/目录/基线）、`html/web/index.html` footer（718 断言 36 套 + API 控制台入口）。本文件 §0 收工转 §6、§2 基线更新。
+  - 未做/留后续：Authoring v1 仅 JSON 规则包，页面级扩展沙箱未做；PC 宿主未接真实番茄灯 adapter/transport（可注入 mock 端口）；P8 真机 transport 与 H37 §11 八项未决仍未拍板。

@@ -7,3 +7,6 @@ node_modules/
 
 # Web 测试台生成物（core/ 打包产物，改 core/ 后须重跑 node web/build.js）
 web/core.bundle.js
+
+# PC 局域网宿主运行数据（母体状态与扩展库，属本机运行态，不入库）
+pc/data/

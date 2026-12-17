@@ -694,6 +694,8 @@ function createMethodMother(opts) {
     setFocusLevel: setFocusLevel,
     focusProfile: focusProfileOf,
     viewOptions: viewOptions,
+    // 策略（扩展规则槽位合并后由宿主调用；只影响后续迁移）
+    setPolicy: (policy) => stateMachine.setPolicy(policy),
     // 查询
     getDeliveries: getDeliveries,
     getErrors: getErrors,
