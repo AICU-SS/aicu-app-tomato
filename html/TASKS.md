@@ -373,3 +373,6 @@
   3. **代码未跟上协议改名**（第二轮，仅 `ButtonSensor.cpp` 一个 TU 失败）：`SensorMeta` 里仍写 `BUTTON`，现行 `aicu_bus_protocol.h` 已改 `SRC_BUTTON`（编译器提示 "did you mean 'SRC_BUTTON'"）；同文件 `INPUT` 等标识与 Arduino core 4.x `esp32-hal-gpio.h` 的 GPIO 宏同名，hal 头在 `#define INPUT 0x01` 处报 `expected unqualified-id before numeric constant`，需改名或改用限定枚举。其余 3 个 TU（Buzzer / NVSConfigStorage / NVSStorage）在补齐前两条后已编过。
   另记 **`fw/Firmware/now/v2.0.0/c6/platformio.ini` 四处与现行规范/平台不符**（未改，留结构决策）：`src_dir` 与 `build_src_filter` 写在 `[env:]` 段（`src_dir` 只认 `[platformio]`，被静默忽略；且值 `c6` 相对它自身目录不成立）；`build_flags +=` 为未知写法（pio 报 unknown option 后忽略，`CONFIG_ARDUINO_LOOP_STACK_SIZE` 实际未生效）；`-I ../../../../../aicu-ss/specs` 是**跨仓 include**（违反零代码依赖硬约束，仓内已有 `fw/.vendor/specs/aicu_bus_protocol.h` 可指）；`platform = espressif32@^7.0` 见上，C6+Arduino 需换 pioarduino 平台。
   **口径**：以上均为本机 msys2/Windows 实测输出，非推断；「编不过」指平台层当前状态，不代表 sim 侧（47/47）或 html 侧（32 套 683 项）有任何回退。是否继续走 Arduino 路线、按上表修 include/改名/换平台属结构决策，等用户拍板。同时把 `.pio/` 加入 `.gitignore`（工具链缓存不入库）。
+
+- **2026-12-17**：**番茄工作法母体—子体开发计划写入各级 README**（Doubao，本地 commit，未推送）。
+  依据主仓 `knowledge/H-架构与组织/H37-母体与子体-番茄工作法如何经抽象端口协调番茄灯等执行子体.md` 讨论稿，把开发计划（P1 状态机与事件表 → P9 专注力缩放）写入：仓根 `../README.md`（定位 + 9 步总表 + 未决不写死）、`README.md`（本目录：P1–P9 落点/验收）、`../fw/README.md`（固件只留 P8 + 子体边界：不存任务/不判 25-5/不判习惯完成）、`../doc/README.md`（业务层表补 H37 行）、`apps/README.md` §11（相关知识表补 H37 行）。未改代码；P1–P9 均未开始。
