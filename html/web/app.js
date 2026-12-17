@@ -674,3 +674,165 @@ renderAll();
 
 // App 宿主逐帧：灯是「持续诉求」，不是一次性指令——停这个定时器灯就不再更新
 setInterval(pumpApp, 100);
+
+// ===== P7 番茄工作法母体（H37）：core/method-* 的 Web 调试台 =====
+
+const methodCoordinator = Core.methodCoordinator;
+const methodProgress = Core.methodProgress;
+const methodMother = methodCoordinator.createMethodMother({ now: () => clock.now });
+let methodTaskSeq = 0;
+let methodLightOnline = true;
+let methodCurrentTaskId = null;
+
+const METHOD_SCENE_COLOR = { workFocus: '#ffffff', break: '#ff9d4d', pause: '#9aa0a6', complete: '#7ddc7d', alert: '#ff3b30' };
+
+function methodLastLightDelivery() {
+  const arr = methodMother.getDeliveries({ kind: 'light' });
+  return arr.length ? arr[arr.length - 1] : null;
+}
+
+function methodNextNotice(states) {
+  const arr = methodMother.getDeliveries({ kind: 'notification' });
+  const wanted = states || ['dispatched'];
+  for (let i = arr.length - 1; i >= 0; i--) {
+    if (wanted.indexOf(arr[i].state) >= 0 && arr[i].noticeId) return arr[i];
+  }
+  return null;
+}
+
+function renderP7() {
+  const snap = methodMother.snapshot(clock.now);
+  $('p7-state').textContent = snap.stage + ' · ' + snap.stageLabel +
+    (snap.remainingMs > 0 ? ' · 剩余 ' + Math.ceil(snap.remainingMs / 1000) + 's' : '');
+  $('p7-domain').innerHTML = '番茄 <b>' + snap.tomatoCount + '</b>' +
+    (snap.plannedTomatoes > 0 ? ' / ' + snap.plannedTomatoes : '') +
+    ' · 任务 ' + (snap.activeTaskId ? '<b>' + esc(snap.activeTaskId) + '</b>' : '—') +
+    ' · 专注力 ' + snap.focusLevel +
+    ' · 投递 ' + snap.dispatch.total + '（acked ' + snap.dispatch.acked + ' / dispatched ' + snap.dispatch.dispatched +
+    ' / receipted ' + snap.dispatch.receipted + ' / failed ' + snap.dispatch.failed + ' / suppressed ' + snap.dispatch.suppressed + '）';
+
+  const ld = methodLastLightDelivery();
+  const lamp = $('p7-lamp');
+  const lampStyle = lamp && lamp.style;
+  if (ld && ld.method === 'applyScene' && ld.state === 'acked' && ld.scene) {
+    if (lampStyle) {
+      lampStyle.width = ld.scene.intensity + '%';
+      lampStyle.background = METHOD_SCENE_COLOR[ld.scene.kind] || '#fff';
+    }
+    $('p7-scene').innerHTML = '灯光场景：<b>' + esc(ld.scene.kind) + '</b> · ' + esc(ld.scene.label) +
+      ' · 强度 ' + ld.scene.intensity + '% · pulse ' + esc(ld.scene.pulse) + ' · colorRole ' + esc(ld.scene.colorRole);
+  } else {
+    if (lampStyle) {
+      lampStyle.width = '0%';
+      lampStyle.background = '';
+    }
+    $('p7-scene').textContent = '灯光场景：—' + (ld && ld.state === 'failed' ? '（最近一次投递失败：' + ld.lastError + '）' : '');
+  }
+
+  const deliveries = methodMother.getDeliveries().slice(-14).reverse();
+  $('p7-deliveries').innerHTML = deliveries.length ? deliveries.map(d =>
+    '#' + d.id + ' seq ' + (d.seq === null ? '—' : d.seq) + ' · ' + esc(d.kind) + '/' + esc(d.method) +
+    ' · <b>' + esc(d.state) + '</b>' + (d.lastError ? '（' + esc(d.lastError) + '）' : '') +
+    (d.noticeId ? ' · ' + esc(d.noticeId) : '') +
+    (d.scene ? ' · ' + esc(d.scene.kind) + '@' + d.scene.intensity : '') +
+    (d.record ? ' · ' + esc(d.record.kind) : '')
+  ).join('<br>') : '尚无投递';
+
+  const devs = Object.keys(snap.device);
+  $('p7-device').innerHTML = devs.length ? devs.map(id => {
+    const d = snap.device[id];
+    return esc(id) + ' · role ' + esc(d.role) + ' · online ' + d.online + ' · status <b>' + esc(d.status) + '</b>' +
+      ' · 最后场景 ' + (d.lastSceneKind || '—') + (d.lastError ? ' · 错误 ' + esc(d.lastError) : '');
+  }).join('<br>') : '尚无设备';
+
+  const recs = methodMother.ports.habitRecord.all();
+  $('p7-habits').innerHTML = recs.length ? recs.slice(-10).map(r =>
+    esc(r.kind) + ' · [' + esc(r.source) + '] · ' + esc(r.status) + (r.confirmed ? ' ✓' : '（候选）')
+  ).join(' · ') + ' ｜ <b>有效 ' + methodMother.ports.habitRecord.stats().valid + '</b> / 共 ' + recs.length : '尚无记录';
+
+  const g = methodProgress.buildGantt(methodMother.progressStore);
+  if (!g.rows.length) {
+    $('p7-gantt').innerHTML = '尚无任务';
+  } else {
+    const from = g.range.from;
+    const to = g.range.to;
+    const span = (from !== null && to !== null && to > from) ? (to - from) : 1;
+    $('p7-gantt').innerHTML = g.rows.map(row => {
+      const bars = row.bars.map(b => {
+        const left = from === null ? 0 : ((b.startedAt - from) / span * 100);
+        const width = Math.max(1, (((b.endedAt === null ? clock.now : b.endedAt) - b.startedAt) / span * 100));
+        const color = b.status === 'completed' ? '#7ddc7d' : (b.status === 'skipped' ? '#f0c674' : '#ff6b6b');
+        return '<div class="lamp-bar" style="height:10px;margin:2px 0"><div class="lamp-fill" style="margin-left:' +
+          left.toFixed(1) + '%;width:' + Math.max(1, Math.min(100 - left, width)).toFixed(1) + '%;background:' + color + '"></div></div>';
+      }).join('');
+      return '<div>' + esc(row.title) + ' · 番茄 ' + row.completedTomatoes + '/' + row.plannedTomatoes +
+        ' · 实际 ' + Math.round(row.actualMs / 1000) + 's' + bars + '</div>';
+    }).join('');
+  }
+
+  const errs = methodMother.getErrors();
+  $('p7-errors').innerHTML = errs.length
+    ? '错误通道：' + errs.slice(-5).map(e => '[' + esc(e.code) + '] ' + esc(e.message)).join(' ｜ ')
+    : '错误通道：空';
+}
+
+$('btn-method-addtask').addEventListener('click', () => {
+  methodTaskSeq += 1;
+  const title = ($('in-method-task').value || '').trim() || ('任务 ' + methodTaskSeq);
+  const task = methodMother.progressStore.addTask({ title: title, plannedTomatoes: 1 });
+  methodCurrentTaskId = task.id;
+  renderP7();
+});
+
+$('btn-method-prepare').addEventListener('click', () => { methodMother.prepare({ at: clock.now }); renderP7(); });
+$('btn-method-start').addEventListener('click', () => {
+  if (!methodCurrentTaskId) {
+    methodTaskSeq += 1;
+    const title = ($('in-method-task').value || '').trim() || ('任务 ' + methodTaskSeq);
+    methodCurrentTaskId = methodMother.progressStore.addTask({ title: title, plannedTomatoes: 1 }).id;
+  }
+  methodMother.start({ at: clock.now, taskId: methodCurrentTaskId });
+  renderP7();
+});
+$('btn-method-pause').addEventListener('click', () => { methodMother.pause({ at: clock.now }); renderP7(); });
+$('btn-method-resume').addEventListener('click', () => { methodMother.resume({ at: clock.now }); renderP7(); });
+$('btn-method-skip').addEventListener('click', () => { methodMother.skip({ at: clock.now }); renderP7(); });
+$('btn-method-finish').addEventListener('click', () => { methodMother.finish({ at: clock.now }); renderP7(); });
+$('btn-method-abort').addEventListener('click', () => { methodMother.abort({ at: clock.now, reason: 'web:user-abort' }); renderP7(); });
+$('btn-method-reset').addEventListener('click', () => { methodMother.reset({ at: clock.now }); methodCurrentTaskId = null; renderP7(); });
+
+$('btn-method-receipt').addEventListener('click', () => {
+  const d = methodNextNotice(['dispatched']);
+  if (d) {
+    methodMother.ports.notification.deliver(d.noticeId);
+    methodMother.onNotificationReceipt(d.noticeId);
+  }
+  renderP7();
+});
+$('btn-method-ack').addEventListener('click', () => {
+  const d = methodNextNotice(['receipted', 'dispatched']);
+  if (d) methodMother.acknowledgeNotification(d.noticeId);
+  renderP7();
+});
+$('btn-method-offline').addEventListener('click', () => {
+  methodLightOnline = !methodLightOnline;
+  methodMother.ports.light.setOnline(methodLightOnline);
+  renderP7();
+});
+$('btn-method-reconcile').addEventListener('click', () => {
+  methodMother.reconcileDevice({ reportedSceneKind: 'pause', online: methodLightOnline });
+  renderP7();
+});
+$('btn-method-sweep').addEventListener('click', () => { methodMother.sweep(clock.now); renderP7(); });
+$('sel-method-focus').addEventListener('change', () => {
+  methodMother.setFocusLevel(Number($('sel-method-focus').value));
+  renderP7();
+});
+
+// 母体逐帧：到点由页面定时器驱动（clock actor），其余阶段只刷新倒计时
+setInterval(() => {
+  methodMother.tick(clock.now);
+  renderP7();
+}, 500);
+
+renderP7();

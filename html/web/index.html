@@ -170,10 +170,61 @@
       <h3>宿主 trace（每一次装 / 抢 / 拒 / 中断都留痕）</h3>
       <div id="p6-trace" class="trace-box dim">尚无记录</div>
     </section>
+
+    <!-- P7 番茄工作法母体（H37）：状态机 + 六个抽象端口 + 本地模拟子体 -->
+    <section class="card wide" id="p7">
+      <h2>P7 番茄工作法母体（H37 母体 × 子体）</h2>
+      <p class="hint">
+        领域母体（<code>core/method-*</code>）：状态机 + 六个抽象端口（灯光 / 声音 / 通知 / 习惯记录 / 进度视图 / 设备登记）+ 本地模拟子体。
+        无硬件也能跑通整套流程；三层状态分开记（领域 / 调度 / 设备）；阶段迁移不回滚去等灯光确认。
+        专注力档位只缩放表达与反馈，不改计时、记录与进度。计时走页面加速时钟（默认 60x：25 分钟约 25 秒）。
+      </p>
+      <div class="row">
+        <input id="in-method-task" placeholder="任务名（如：写架构文档）" class="short" value="写架构文档">
+        <button id="btn-method-addtask">添加任务</button>
+        <label class="speed">专注力
+          <select id="sel-method-focus">
+            <option value="0">完整表达</option>
+            <option value="1">收窄表达</option>
+            <option value="2">极简表达</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <button id="btn-method-prepare" class="primary">准备</button>
+        <button id="btn-method-start">开始专注</button>
+        <button id="btn-method-pause">暂停</button>
+        <button id="btn-method-resume">恢复</button>
+        <button id="btn-method-skip">跳过</button>
+        <button id="btn-method-finish">结束计划</button>
+        <button id="btn-method-abort" class="danger">中止</button>
+        <button id="btn-method-reset" class="ghost">重置</button>
+      </div>
+      <div class="row">
+        <button id="btn-method-receipt">模拟通知回执</button>
+        <button id="btn-method-ack">ACK 通知</button>
+        <button id="btn-method-offline">灯光离线/在线切换</button>
+        <button id="btn-method-reconcile">对账（上报 pause）</button>
+        <button id="btn-method-sweep">扫描超时</button>
+      </div>
+      <div id="p7-state" class="status">init</div>
+      <div id="p7-domain" class="row"></div>
+      <div class="lamp-bar"><div class="lamp-fill" id="p7-lamp"></div></div>
+      <div id="p7-scene" class="row dim">灯光场景：—</div>
+      <h3>调度状态（投递）</h3>
+      <div id="p7-deliveries" class="trace-box dim">尚无投递</div>
+      <h3>设备状态</h3>
+      <div id="p7-device" class="trace-box dim">尚无设备</div>
+      <h3>习惯记录（候选 / 确认）</h3>
+      <div id="p7-habits" class="row dim">尚无记录</div>
+      <h3>任务进度 · 甘特（读同一份会话数据）</h3>
+      <div id="p7-gantt" class="trace-box dim">尚无任务</div>
+      <div id="p7-errors" class="row dim">错误通道：空</div>
+    </section>
   </div>
 
   <footer>
-    <span class="dim">三层测试：① node 逻辑单测 501 断言（24 套） · ② 本 Web 测试台（P0–P5） · ③ 微信开发者工具导入真机渲染 / 蓝牙 bench</span>
+    <span class="dim">三层测试：① node 逻辑单测 707 断言（34 套） · ② 本 Web 测试台（P0–P7） · ③ 微信开发者工具导入真机渲染 / 蓝牙 bench</span>
   </footer>
 </main>
 

@@ -60,7 +60,16 @@ const BUNDLE_MODULES = [
   'daylight',
   // 旋钮档位表与绑定曲线：纯 JS，改造台要在页面里算"这一档多亮"，必须进 bundle
   'knob',
-  'knob-binding'
+  'knob-binding',
+  // 番茄工作法母体（H37）：纯逻辑 + 抽象端口 + 本地模拟子体，无宿主依赖，进 bundle
+  'method-state',
+  'method-ports',
+  'method-focus',
+  'method-mock',
+  'method-records',
+  'method-progress',
+  'method-coordinator',
+  'method-light-adapter'
 ];
 
 // 刻意不进浏览器 bundle 的 core 模块 + 原因。
@@ -183,7 +192,16 @@ function renderBundle(modules) {
   parts.push("    createKnob: require('./knob').createKnob,");
   parts.push("    evenDetents: require('./knob').evenDetents,");
   parts.push("    validateKnobTable: require('./knob').validateTable,");
-  parts.push("    knobResolve: require('./knob-binding').resolveOf");
+  parts.push("    knobResolve: require('./knob-binding').resolveOf,");
+  parts.push("    // 番茄工作法母体（H37）：状态机 / 端口 / 专注力 / 模拟子体 / 记录 / 进度甘特 / 编排 / 灯光适配器");
+  parts.push("    methodState: require('./method-state'),");
+  parts.push("    methodPorts: require('./method-ports'),");
+  parts.push("    methodFocus: require('./method-focus'),");
+  parts.push("    methodMock: require('./method-mock'),");
+  parts.push("    methodRecords: require('./method-records'),");
+  parts.push("    methodProgress: require('./method-progress'),");
+  parts.push("    methodCoordinator: require('./method-coordinator'),");
+  parts.push("    methodLightAdapter: require('./method-light-adapter')");
   parts.push('  };');
   parts.push('});');
 
@@ -332,3 +350,26 @@ if (!wc1.ok || wc2.ok) throw new Error('smoke-write: 单写者未生效 ' + JSON
 const wv = wa.write('tab1', wc1.token, { expectedSeq: 0 });
 if (!wv.ok || wv.seq !== 1) throw new Error('smoke-write: CAS 写入异常 ' + JSON.stringify(wv));
 console.log('smoke-write: ok（第二前端被拒 reason=' + wc2.reason + ' + CAS seq=' + wv.seq + '）');
+
+// 番茄工作法母体 smoke（H37 P1–P9）：无硬件模拟子体跑完整一轮番茄
+const { methodCoordinator } = Core;
+let mNow = 1700000000000;
+const mother = methodCoordinator.createMethodMother({
+  now: () => mNow,
+  policy: { focusMs: 1000, shortBreakMs: 200, longBreakMs: 500, longBreakEvery: 4 },
+  plannedTomatoes: 1
+});
+mother.progressStore.addTask({ id: 'smoke-task', title: '冒烟任务', plannedTomatoes: 1 });
+mother.prepare();
+mother.start({ taskId: 'smoke-task' });
+mNow += 1000;
+const mtr1 = mother.tick(mNow);
+if (!mtr1.ok || mother.snapshot(mNow).stage !== 'shortBreak') throw new Error('smoke-method: 到点未进短休');
+mNow += 200;
+const mtr2 = mother.tick(mNow);
+if (!mtr2.ok || mother.snapshot(mNow).stage !== 'done') throw new Error('smoke-method: 计划完成未进 done');
+const mGantt = mother.ports.progressView.buildGantt();
+if (mGantt.rows.length !== 1 || mGantt.rows[0].completedTomatoes !== 1) throw new Error('smoke-method: 甘特数据异常');
+const mHabits = mother.ports.habitRecord.stats();
+if (mHabits.valid < 3) throw new Error('smoke-method: 习惯记录异常 ' + JSON.stringify(mHabits));
+console.log('smoke-method: ok（准备→专注→到点短休→到点 done，甘特 1 番茄，习惯有效 ' + mHabits.valid + ' 条）');
