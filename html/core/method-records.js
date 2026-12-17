@@ -159,6 +159,30 @@ function createRecordStore(opts) {
 
   function all() { return records.map(r => Object.assign({}, r)); }
 
+  // 宿主持久化：导出 / 恢复记录与序号（纯数据）
+  function exportState() {
+    return {
+      version: 1,
+      seq: seq,
+      records: records.map(r => Object.assign({}, r))
+    };
+  }
+
+  function importState(snap) {
+    if (!snap || typeof snap !== 'object') return { ok: false, error: 'BAD_STATE' };
+    if (!Array.isArray(snap.records)) return { ok: false, error: 'BAD_RECORDS' };
+    const nextRecords = [];
+    for (const r of snap.records) {
+      if (!r || typeof r !== 'object') return { ok: false, error: 'BAD_RECORD' };
+      if (SOURCE_LIST.indexOf(r.source) < 0) return { ok: false, error: 'BAD_SOURCE' };
+      nextRecords.push(Object.assign({}, r));
+    }
+    records.length = 0;
+    for (const r of nextRecords) records.push(r);
+    seq = Number.isFinite(Number(snap.seq)) ? Number(snap.seq) : records.length;
+    return { ok: true };
+  }
+
   return {
     add: add,
     query: query,
@@ -167,6 +191,8 @@ function createRecordStore(opts) {
     stats: stats,
     get: get,
     all: all,
+    exportState: exportState,
+    importState: importState,
     rules: () => ({ confirmSources: rules.confirmSources.slice() })
   };
 }

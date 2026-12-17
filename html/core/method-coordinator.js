@@ -620,11 +620,54 @@ function createMethodMother(opts) {
 
   function history() { return stateMachine.history(); }
 
+  // ===== 宿主持久化：导出 / 恢复母体领域数据（调度/设备状态为易失，不落盘）=====
+
+  function exportState() {
+    return {
+      version: 1,
+      domain: stateMachine.exportState(),
+      records: (ports.habitRecord && typeof ports.habitRecord.exportState === 'function')
+        ? ports.habitRecord.exportState() : null,
+      progress: (progressStore && typeof progressStore.exportState === 'function')
+        ? progressStore.exportState() : null,
+      focusLevel: focusProfile.level
+    };
+  }
+
+  function importState(data) {
+    if (!data || typeof data !== 'object') return { ok: false, error: 'BAD_STATE' };
+    if (data.version !== 1) return { ok: false, error: 'BAD_VERSION' };
+    const sr = stateMachine.importState(data.domain);
+    if (!sr || sr.ok === false) return { ok: false, error: 'DOMAIN_' + ((sr && sr.error) || 'IMPORT_FAILED') };
+    if (data.records !== null && data.records !== undefined) {
+      if (!ports.habitRecord || typeof ports.habitRecord.importState !== 'function') {
+        return { ok: false, error: 'RECORD_PORT_NOT_RESTORABLE' };
+      }
+      const rr = ports.habitRecord.importState(data.records);
+      if (!rr || rr.ok === false) return { ok: false, error: 'RECORDS_' + ((rr && rr.error) || 'IMPORT_FAILED') };
+    }
+    if (data.progress !== null && data.progress !== undefined) {
+      if (!progressStore || typeof progressStore.importState !== 'function') {
+        return { ok: false, error: 'PROGRESS_NOT_RESTORABLE' };
+      }
+      const pr = progressStore.importState(data.progress);
+      if (!pr || pr.ok === false) return { ok: false, error: 'PROGRESS_' + ((pr && pr.error) || 'IMPORT_FAILED') };
+    }
+    if (data.focusLevel !== undefined) {
+      try { focusProfile = focusMod.getFocusProfile(data.focusLevel); }
+      catch (e) { return { ok: false, error: 'BAD_FOCUS_LEVEL' }; }
+    }
+    return { ok: true };
+  }
+
   return {
     // 状态机与端口
     stateMachine: stateMachine,
     ports: ports,
     progressStore: progressStore,
+    // 宿主持久化
+    exportState: exportState,
+    importState: importState,
     // 命令
     command: command,
     prepare: prepare,

@@ -61,7 +61,7 @@ const BUNDLE_MODULES = [
   // 旋钮档位表与绑定曲线：纯 JS，改造台要在页面里算"这一档多亮"，必须进 bundle
   'knob',
   'knob-binding',
-  // 番茄工作法母体（H37）：纯逻辑 + 抽象端口 + 本地模拟子体，无宿主依赖，进 bundle
+  // 番茄工作法母体（H37）：可跳出的自包含八模块（零外部依赖）+ 番茄灯边界外适配器，进 bundle
   'method-state',
   'method-ports',
   'method-focus',
@@ -69,7 +69,8 @@ const BUNDLE_MODULES = [
   'method-records',
   'method-progress',
   'method-coordinator',
-  'method-light-adapter'
+  'method-host',
+  'tomato-light-adapter'
 ];
 
 // 刻意不进浏览器 bundle 的 core 模块 + 原因。
@@ -193,7 +194,7 @@ function renderBundle(modules) {
   parts.push("    evenDetents: require('./knob').evenDetents,");
   parts.push("    validateKnobTable: require('./knob').validateTable,");
   parts.push("    knobResolve: require('./knob-binding').resolveOf,");
-  parts.push("    // 番茄工作法母体（H37）：状态机 / 端口 / 专注力 / 模拟子体 / 记录 / 进度甘特 / 编排 / 灯光适配器");
+  parts.push("    // 番茄工作法母体（H37）：自包含八模块（状态机 / 端口 / 专注力 / 模拟子体 / 记录 / 进度甘特 / 编排 / 宿主接口）+ 番茄灯边界外适配器");
   parts.push("    methodState: require('./method-state'),");
   parts.push("    methodPorts: require('./method-ports'),");
   parts.push("    methodFocus: require('./method-focus'),");
@@ -201,7 +202,8 @@ function renderBundle(modules) {
   parts.push("    methodRecords: require('./method-records'),");
   parts.push("    methodProgress: require('./method-progress'),");
   parts.push("    methodCoordinator: require('./method-coordinator'),");
-  parts.push("    methodLightAdapter: require('./method-light-adapter')");
+  parts.push("    methodHost: require('./method-host'),");
+  parts.push("    tomatoLightAdapter: require('./tomato-light-adapter')");
   parts.push('  };');
   parts.push('});');
 

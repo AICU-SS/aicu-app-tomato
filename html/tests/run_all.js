@@ -39,7 +39,8 @@
 //   test_knob.js        S15 旋钮档位表：表空=连续/表满吸附/滞回不抖/离散拒连续/租期回落/宿主接入（30 项，decision 10）
 //   test_mock_bus.js    协议级 mock 总线：下行指令契约 / 封印哈希链 / 在线推送 vs 断网留存 / 对账与调试开关（21 项）
 //   test_method_core.js 番茄工作法母体 P1–P9：状态机/端口/模拟子体/编排/记录/进度甘特/回执链/对账/专注力（19 项）
-//   test_method_static.js 番茄工作法母体分层与中立性：八模块导出/中立性/硬件词下沉适配器/构建与套件登记（5 项）
+//   test_method_host.js 番茄工作法母体 P10 宿主接口：状态导出恢复/持久化/计时驱动/驱动接入全流程（5 项）
+//   test_method_static.js 番茄工作法母体分层与中立性：八模块导出/中立性/硬件词下沉边界适配器/构建与套件登记/可跳出闭包（6 项）
 
 'use strict';
 
@@ -81,6 +82,7 @@ const suites = [
   'test_knob.js',
   'test_mock_bus.js',
   'test_method_core.js',
+  'test_method_host.js',
   'test_method_static.js'
 ];
 

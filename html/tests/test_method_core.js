@@ -19,7 +19,7 @@ const focusMod = require('../core/method-focus');
 const mockMod = require('../core/method-mock');
 const recordsMod = require('../core/method-records');
 const progressMod = require('../core/method-progress');
-const adapterMod = require('../core/method-light-adapter');
+const adapterMod = require('../core/tomato-light-adapter');
 const { createMethodMother } = require('../core/method-coordinator');
 
 const STAGES = stateMod.STAGES;

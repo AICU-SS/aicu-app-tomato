@@ -221,6 +221,60 @@ function createProgressStore(opts) {
     return s ? cloneSession(s) : null;
   }
 
+  // ===== 宿主持久化：导出 / 恢复任务、会话与当前指针（纯数据）=====
+
+  function exportState() {
+    return {
+      version: 1,
+      taskSeq: taskSeq,
+      sessionSeq: sessionSeq,
+      currentSessionId: currentSession ? currentSession.id : null,
+      tasks: tasks.map(t => Object.assign({}, t)),
+      sessions: sessions.map(cloneSession)
+    };
+  }
+
+  function importState(snap) {
+    if (!snap || typeof snap !== 'object') return { ok: false, error: 'BAD_STATE' };
+    if (!Array.isArray(snap.tasks) || !Array.isArray(snap.sessions)) {
+      return { ok: false, error: 'BAD_COLLECTIONS' };
+    }
+    const nextTasks = [];
+    const nextSessions = [];
+    for (const t of snap.tasks) {
+      if (!t || typeof t !== 'object' || typeof t.id !== 'string') return { ok: false, error: 'BAD_TASK' };
+      nextTasks.push(Object.assign({}, t));
+    }
+    for (const s of snap.sessions) {
+      if (!s || typeof s !== 'object' || typeof s.id !== 'string' || !Array.isArray(s.pauses) || !Array.isArray(s.interruptions)) {
+        return { ok: false, error: 'BAD_SESSION' };
+      }
+      nextSessions.push({
+        id: s.id,
+        taskId: s.taskId === undefined ? null : s.taskId,
+        plannedMs: s.plannedMs === undefined ? 0 : s.plannedMs,
+        startedAt: s.startedAt,
+        endedAt: s.endedAt === undefined ? null : s.endedAt,
+        actualMs: s.actualMs === undefined ? 0 : s.actualMs,
+        pauses: s.pauses.map(p => ({ from: p.from, to: p.to === undefined ? null : p.to })),
+        interruptions: s.interruptions.map(i => Object.assign({}, i)),
+        status: s.status || 'completed'
+      });
+    }
+    const currentId = snap.currentSessionId === undefined ? null : snap.currentSessionId;
+    let nextCurrent = null;
+    if (currentId !== null) {
+      nextCurrent = nextSessions.find(s => s.id === currentId) || null;
+      if (!nextCurrent) return { ok: false, error: 'BAD_CURRENT_SESSION' };
+    }
+    tasks.length = 0; for (const t of nextTasks) tasks.push(t);
+    sessions.length = 0; for (const s of nextSessions) sessions.push(s);
+    taskSeq = Number.isFinite(Number(snap.taskSeq)) ? Number(snap.taskSeq) : nextTasks.length;
+    sessionSeq = Number.isFinite(Number(snap.sessionSeq)) ? Number(snap.sessionSeq) : nextSessions.length;
+    currentSession = nextCurrent;
+    return { ok: true };
+  }
+
   return {
     addTask: addTask,
     updateTask: updateTask,
@@ -233,7 +287,9 @@ function createProgressStore(opts) {
     closeSession: closeSession,
     current: current,
     listSessions: listSessions,
-    getSession: getSession
+    getSession: getSession,
+    exportState: exportState,
+    importState: importState
   };
 }
 

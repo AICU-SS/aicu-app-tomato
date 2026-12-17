@@ -15,7 +15,7 @@
 |---|---|---|
 | [01-pinout.md](🔵-physical/01-pinout.md) | GPIO 引脚分配 | `Firmware/now/v2.0.0/c6/config.h` |
 | [02-ESP32-C6-IO规划.md](🔵-physical/02-ESP32-C6-IO规划.md) | **ESP32-C6 物理 GPIO 总数/可用数/片选规则/strapping 坑/满配 IO 预算** | 所有 ESP32-C6 硬件规划 |
-| [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：C 侧 `test_api.cpp` / HTML 侧 **707 断言（34 套件）** / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
+| [02-模拟器说明书.md](🔵-physical/02-模拟器说明书.md) | **PC C 模拟器 + HTML 模拟器**：C 侧 `test_api.cpp` / HTML 侧 **713 断言（35 套件）** / CSV 双源融合 / 边界纪律 | `Firmware/now/v2.0.0/sim/*.cpp` / html/core/*.js |
 | [03-资源占用与共享模型.md](🔵-physical/03-资源占用与共享模型.md) | **电/引脚/数据三分类 · 单写多读 · 写权仲裁归哪层 · push/pull 分工 · 唤醒占空比功耗账** | 不改引脚，无需同步 `config.h`；写权协议落地时同步 `HttpEventsApi.*` 与 `html/pc/*` |
 | [04-IO占用与复用清单.md](🔵-physical/04-IO占用与复用清单.md) | **已占 6 根脚各在产出什么 · 逐传感器能做什么/做不到什么 · 复用判定表 · 长占用 App 的副 App 四条通道与场景清单** | 不改引脚，无需同步 `config.h` |
 | [05-接收通道增补.md](🔵-physical/05-接收通道增补.md) | **数字脚富裕但 ADC 不富裕 · 四类引脚账目 · 接收通道候选与贡献排序 · 最小增补包 4 根（I2C + 第二键 + 旋钮）· 三个不加（触摸/NFC/麦克风录音）· 按键不走移位寄存器 · 每通道必进记录** | 5 根最小包已定；落地时回写 `02-ESP32-C6-IO规划.md` |
@@ -24,7 +24,7 @@
 | [08-错误通道与错误模块.md](🟠-decision/08-错误通道与错误模块.md) | **错误通道本仓落点**：错误=会话/协作失配 · `REASON`/`TAP_REASON`/`mustRecord` 是 catalog 雏形要收拢 · APP 级 HTTP 三端 · 三端下行冲突复刻"离线更严者胜" · 上报前必须先有账本记录 · 私有码段 `0x1xxx` | ✅ 已落 `html/core/err-catalog.js`（27 条码，五段）+ `err-channel.js`（31 项断言）；不改 `dual-control.js` |
 | [09-信息降级与溢出.md](🟠-decision/09-信息降级与溢出.md) | **聚焦时次要信息怎么让位**：Win 11 三层（折叠省布局 / 溢出省空间 / `x:Load` 才省内存，代价 600B/元素）· 断点按"能看清多少"不按物理尺寸 · 同行四级（LVGL hidden≠省内存 / 墨水屏双稳态"不刷=零成本" / 航空 REJ1-REJ2 离散档 / 汽车 progressive disclosure）· **稀缺的是通道/槽位不是像素面积**（§4 修正）· 收起是有损的（停采样=数据不存在）· 判据是"能不能等"不是"放不下" · 安全/授权/必打断三类不许进溢出 | 📋 机制已调研，规约未落码；抽象已升主仓 `H33`；具体缩哪些对象/场景另议；疑问见 §7 |
 | [10-旋钮抽象与档位表.md](🟠-decision/10-旋钮抽象与档位表.md) | **无极调档该做成一个模块还是两个**：不做两个，做「旋钮抽象 + 可配置档位表」（表空=无极、表满=分段）· 三层驱动/抽象/绑定 · **物理段落 vs 虚拟吸附**（双重吸附 = 拧两格才动一下）· 吸附必须带滞回（同 `B01`）· **无极只能用于连续量，离散语义必须吸附**（否则双控对不齐、快照被噪声淹没）· 专注力离散 / 强度无极 · 权限靠物理在场不靠账号 | 📋 抽象已定，代码未落（`core/knob.js` 待写）；疑问 4 条 |
-| [11-番茄工作法母体状态机与端口规约.md](🟠-decision/11-番茄工作法母体状态机与端口规约.md) | **番茄工作法母体草案（H37）**：阶段/11 事件迁移表 · 迁移必记 `seq/at/event/from/to/actor/reason` · 六端口契约 · 语义场景拒硬件字段 · 三层状态（领域/调度/设备）· 回执链与错误码 · 草案默认值（可注入覆盖）· 固件边界 | ✅ 已落 `html/core/method-*.js`（8 模块）+ `html/web/` P7 面板；`html/tests/test_method_core.js`（19 项）+ `test_method_static.js`（5 项）；未决 8 项未写死 |
+| [11-番茄工作法母体状态机与端口规约.md](🟠-decision/11-番茄工作法母体状态机与端口规约.md) | **番茄工作法母体草案（H37）**：阶段/11 事件迁移表 · 迁移必记 `seq/at/event/from/to/actor/reason` · 六端口契约 · 语义场景拒硬件字段 · 三层状态（领域/调度/设备）· 回执链与错误码 · 草案默认值（可注入覆盖）· 固件边界 · **P10 宿主接口（计时驱动/持久化）与可跳出边界** | ✅ 已落 `html/core/method-*.js` 八模块（含 `method-host.js`）+ 番茄灯边界外适配器 `tomato-light-adapter.js` + `html/web/` P7 面板；`html/tests/test_method_core.js`（19 项）+ `test_method_host.js`（5 项）+ `test_method_static.js`（6 项）；未决 8 项未写死 |
 | [07-设备标签与一灯一会话.md](🟠-decision/07-设备标签与一灯一会话.md) | **作废 5 档位号 · 三样东西各归各位（会话/昵称/一次性在场凭证）· 广播键下沉到 session · 临时码两个方向与容差/时效 · 一灯一会话写成"不可达"（动作枚举里没有 takeover）· 物理键与 TTL 双兜底** | `html/core/pairing.js`（25 项）+ `dual-control.js`（45 项，含 slot-busy/TTL）+ `broadcast.js`（35 项，键已改 session） |
 | [pinout-C6.json](🔵-physical/pinout-C6.json) | **L2 pinout 数据** — Level 分配 + 芯片事实 + 预期违规标注 | `fw/tools/check_l2.py` 静态校验 |
 | [pinout-S3.json](🔵-physical/pinout-S3.json) | **跨芯片占位** — ESP32-S3 对应 pinout（验证换芯片重跑） | `fw/tools/check_l2.py` 静态校验 |

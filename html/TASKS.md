@@ -16,7 +16,9 @@
 
 **当前条目**：
 
-（空 —— 2026-12-17「§0 清账 + c6 编译尝试」条目已收工并入 §6 末尾两条记录）
+（空 —— 2026-12-17「P10 可跳出自包含包」条目已收工并入 §6 末尾记录）
+
+（2026-12-17「§0 清账 + c6 编译尝试」条目已收工并入 §6 末尾两条记录）
 
 > 📌 待做事项统一看仓根 [NEXT-STEPS.md](../NEXT-STEPS.md)（P0 固件冲突标记 / 协议定 curve / 限流 → P1 SDK / 沙箱 / 配置快照 / T9 → P2 文档修正）。本区只登记「正在做」，计划看那份。
 
@@ -37,7 +39,7 @@
 | 项 | 状态 | 证据 |
 |---|---|---|
 | 构架改造 | ✅ **M0–M3 已完成**（2026-10-20） | `core/` 七模块 + P1/P2/P3 三页 + 测试 49/49 全绿 |
-| 测试基线 | **707/707**（node 零依赖，34 套，`node tests/run_all.js`；2026-12-17 本地实测） | 2026-12-17 method 轮 +24：**method_core 19（番茄工作法母体 P1–P9：状态机 / 端口契约 / 模拟子体 / 编排全流程 / 习惯记录 / 进度甘特 / 通知回执链 / 设备对账 / 专注力缩放）+ method_static 5（分层与中立性静态检查）**；2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；**mock_bus 21（协议级 mock 总线：下行指令契约 / 封印哈希链 / 在线推送 vs 断网留存 / 对账与调试开关）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **dual_control 45（S4 双开双控：目标状态语义 / 禁 toggle / CAS / 回显过滤 / 离线更严者胜 / 断电恢复回默认态 / 一键静音只盖提醒类 / 手机第三控制点 / 一灯一会话 slot-busy / TTL 到期）** + **broadcast 35（S5 家人群广播：四档 / 键是 session / 户内一句话聚合 / 5 分钟向上量化 / 跨档才发 / 脱敏 / 未知不等于空闲，decision 06+07）** + **pairing 25（S6 设备标签：8 段量化 / 亮度曲线 / 循环调档 / 霍尔一次性凭证 / 户内扁平控制，decision 07）** + **handoff 23（S3 双灯无缝接续：幂等 / epoch 围栏 / remaining 重锚 / TTL / 扇出同步）** + **app_manifest 24（S2 自制 App 闸门：manifest 校验 / capability 白名单 / 页面协议 / 覆盖层，CUSTOM-SPEC §19）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
+| 测试基线 | **713/713**（node 零依赖，35 套，`node tests/run_all.js`；2026-12-17 本地实测） | 2026-12-17 method 轮 +30：**method_core 19（番茄工作法母体 P1–P9：状态机 / 端口契约 / 模拟子体 / 编排全流程 / 习惯记录 / 进度甘特 / 通知回执链 / 设备对账 / 专注力缩放）+ method_host 5（P10 宿主接口：状态导出恢复 / 持久化 / 计时驱动 / 驱动接入）+ method_static 6（分层与中立性 / 可跳出闭包）**；2026-12-16 L 轮 +48：**light 31（感知↔占空比↔电平 / 六类曲线 / 生命周期 / 指令口径 / 12 预设）+ light_mixer 17（待机回落 / 优先级 / 同级取 max / 交叉淡入 / 过期剔除 / trace 可追溯）**；W 轮 +33：**write_arbiter 33（W 写权仲裁：W1 单写者 / W2 租约惰性过期 / CAS by seq / 非持有者不可写 / HTTP /claim|/renew|/release|/write + /writer）**；**mock_bus 21（协议级 mock 总线：下行指令契约 / 封印哈希链 / 在线推送 vs 断网留存 / 对账与调试开关）**；其余见下行口径 | schema 20（M0 + S7b/S9 abort）+ attribution 8（M1）+ output 8（M2）+ efficiency 8（M3）+ web_glue 6（外壳层回归，含 P4/P5 面板与 W7/W8；focus 页已随小程序归档移入 `_archive/wechat-miniprogram/`）+ cloud 7（M4 对比池契约）+ ble_source 7（M5 蓝牙源/双通道切换）+ cognition 7（M6 认知接口统一）+ sensor_flow 8（M7 三端传感器通讯层）+ witness_store 6（S1 见证链落档）+ **proc_model 41（M8 S-A proc 契约层：注册表/封套/派生/生命周期/at 预约/双消费对拍）** + **dual_control 45（S4 双开双控：目标状态语义 / 禁 toggle / CAS / 回显过滤 / 离线更严者胜 / 断电恢复回默认态 / 一键静音只盖提醒类 / 手机第三控制点 / 一灯一会话 slot-busy / TTL 到期）** + **broadcast 35（S5 家人群广播：四档 / 键是 session / 户内一句话聚合 / 5 分钟向上量化 / 跨档才发 / 脱敏 / 未知不等于空闲，decision 06+07）** + **pairing 25（S6 设备标签：8 段量化 / 亮度曲线 / 循环调档 / 霍尔一次性凭证 / 户内扁平控制，decision 07）** + **handoff 23（S3 双灯无缝接续：幂等 / epoch 围栏 / remaining 重锚 / TTL / 扇出同步）** + **app_manifest 24（S2 自制 App 闸门：manifest 校验 / capability 白名单 / 页面协议 / 覆盖层，CUSTOM-SPEC §19）** + **proc_daemon 53（M8 S-B+S-D PC 守护：进程组/独立封印/双流水线对拍/崩溃重启/无泄漏/transport 可插拔/SSE /status+/events/串口-WiFi-BLE 字节流 NDJSON 解码 J1–J8）** |
 | Web 测试台 | ✅ **已建（2026-10-20）** | `web/`：`build.js`（core→UMD bundle + Node smoke）、`serve.js`（零依赖静态服务器）、`index.html/app.js/style.css`（P0–P3 全流程 + 加速时钟 1x/60x/600x + 模拟源开关）；bundle 由 core/ 生成——与小程序同一份逻辑，不双轨 |
 | P0 focus 页 | ✅ 已重构为 core 适配器（行为回归 10/10 不变） | `pages/focus/focus.js`；T1–T10 全绿 |
 | 中立内核 | ✅ `core/` 零 `wx.*` 调用（静态检查 S8） | 契约中立：小程序 / 未来 Web 归因前端 / 测试三方同 schema |
@@ -392,3 +394,14 @@
   构建：`web/build.js` 登记 8 个模块进 bundle（41 模块）+ 导出 + `smoke-method`；`web/core.bundle.js` 已重生成且 `--check` 一致。
   测试：新增 `tests/test_method_core.js`（19 项，覆盖 P1–P9 行为）+ `tests/test_method_static.js`（5 项：八模块导出 / 中立性 / 硬件词只许在 ports 与 adapter / 母体不依赖具体适配器 / build 与 run_all 登记）；`run_all.js` 登记 → **707/707 全绿（34 套）**。
   未决项（H37 §11）：权威计时位置 / 多灯协同 / 声音来源 / 习惯确认规则 / 离线恢复 / 甘特图粒度 / 专注力档位 / 错误恢复入口——代码里统一用可注入 policy/默认值 + 注释标明「草案」，未写死。P8 真机 transport 留注入点（现用适配器默认本地 sink 与 mock 灯光），未接真实总线。
+
+- **2026-12-17**：**番茄工作法母体做成可跳出的自包含包（P10：灯适配器移出母体边界 + 宿主计时/持久化接口）**（Doubao，本地 commit，未推送）。
+  背景：用户指出番茄工作法可脱离番茄灯单独使用、未来独立运营时应能跳出 aicu 组；经对话拍板「先做成随时可跳出的自包含包，暂不搬目录」。
+  落点：`html/core/` 仍为本仓落点（暂不搬目录）。
+  - **母体八模块自包含**：`method-state` / `method-ports` / `method-focus` / `method-mock` / `method-records` / `method-progress` / `method-coordinator` / **新增 `method-host.js`**；八模块只互相 require、零外部依赖、零宿主全局（静态检查 S2/S4）。`method-state/records/progress/coordinator` 新增 `exportState()/importState()`（纯数据导出/恢复，先校验后落值）。
+  - **灯适配器移出母体边界**：`method-light-adapter.js` → `tomato-light-adapter.js`（唯一 require `core/light.js`、唯一调用 `toCommand` 的文件，属番茄灯侧子体；不启动番茄灯时母体不需要它，默认 mock 子体即可独立用）。
+  - **宿主接口 `method-host.js`**：`createClockDriver({ mother, now, schedule, cancel, sweepEveryMs })`（注入式到点 tick + 周期 sweep，手动模式 `pump(at)`）；`createPersistence({ mother, storage, key })`（`getItem/setItem/removeItem` 存储契约 + `createMemoryStorage`，`save/load/clear/has`，负载 `{format:'pomodoro-method',version:1,data}`）；只落领域数据（阶段/历史/任务/会话/习惯记录/专注力档位），调度/设备状态易失不落盘。
+  - Web/构建：`web/build.js` 模块表改登记 `method-host` + `tomato-light-adapter`，bundle 导出 `methodHost` / `tomatoLightAdapter`（共 42 模块），`smoke-method` 通过。
+  - 测试：新增 `tests/test_method_host.js`（5 项：H1–H5）；`test_method_static.js` 升级为 6 项（八模块导出 / 中立性+require 闭包 / 硬件词只许 ports+边界适配器 / 不依赖适配器 / build+run_all 登记 / **S6 临时目录复制八文件独立运行+持久化**）；`test_method_core.js` 改用 `tomato-light-adapter`；`run_all.js` 登记 → **713/713 全绿（35 套）**。
+  - 文档回灌：仓根 `README.md`、`html/README.md`、`doc/🟠-decision/11-番茄工作法母体状态机与端口规约.md`（§1/§9 改名 + 新增 §10 宿主接口、§11 可跳出边界）、`doc/README.md`、`doc/🔵-physical/02-模拟器说明书.md`；主仓 `H37` §9/§10 同步 P10。
+  - 口径：`method_*` 模块数 8（47→48 个 core .js）；`web/core.bundle.js` 为生成物不入库。

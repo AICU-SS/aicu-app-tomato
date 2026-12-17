@@ -7,7 +7,7 @@
 > 4. 做新业务：写 `core/business-你的业务.js`，固件不改
 
 > 🏷️ **已降级**（2026-12-14）：原微信小程序端**归档到 `_archive/wechat-miniprogram/`**（pages/ + app.json + app.wxss + project.config.json + test_focus.js）。
-> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ 34 个 Node 测试全绿（707 项）**。
+> 本仓现为 **core/ 中立内核 + web/ 本地调试台 + apps/ 多 App 承载层（含可运行宿主）+ 35 个 Node 测试全绿（713 项）**。
 > 📁 **本地归组**：`aicu-app-tomato/html`（远端仓名仍为 `aicu-app-tomato-wechat`，clone URL 不变）。
 
 > 📌 **固件 v2.0.0 新结构对齐**（2026-12-14 同步）：
@@ -51,6 +51,12 @@
 | P7 | 通知回执链 | `core/`（通知端口与投递状态） | 发送 → 回执 → ACK；超时进重试/错误通道；重复事件可去重 |
 | P8 | 真机灯光接入与对账 | `core/` 灯光适配器 + `../fw/` 现有协议 | 设备离线/回执丢失/状态冲突可对账，业务不回滚 |
 | P9 | 专注力缩放 | `core/`（专注力策略） | 只缩放表达与反馈（灯光/声音/通知/记录展示），不改计时、记录与任务进度 |
+| P10 | 自包含包（可跳出） | `core/method-*.js` 八模块（含 `method-host.js`）+ 灯适配器 `core/tomato-light-adapter.js` 移出母体边界 | 八模块零外部 require、原样复制到临时目录即可独立运行 + 持久化；未来独立运营可整体迁出（暂不搬目录） |
+
+**可跳出自包含包（2026-12-17，P10）**：
+- **母体八模块**（`method-state / method-ports / method-focus / method-mock / method-records / method-progress / method-coordinator / method-host`）**只互相 require、零外部依赖**；`test_method_static.js` S6 把八个文件原样复制到临时目录后跑通「任务→专注→短休→完成 + 持久化恢复」。
+- **番茄灯适配器移到母体边界外**：`core/tomato-light-adapter.js`（原 `method-light-adapter.js`）是唯一 require `light.js`、调用 `toCommand` 的文件，属番茄灯侧子体；不启动番茄灯时母体不需要它，默认用 `method-mock.js` 模拟子体即可独立使用。
+- **宿主接口**（`method-host.js`）：① 计时驱动 `createClockDriver({ mother, now, schedule, cancel, sweepEveryMs })`——宿主注入调度函数（不传则手动 `pump(at)`），到点自动 `tick` + 周期 `sweep`；② 持久化 `createPersistence({ mother, storage, key })`——`storage` 同 Web Storage 形状（`getItem/setItem/removeItem`），母体 `exportState()/importState(data)` 导出/恢复领域数据（阶段/历史/任务/会话/习惯记录/专注力档位；投递与设备状态为易失不落盘）。
 
 > 三层状态分开记：**领域状态 / 调度状态 / 设备状态**；阶段迁移不回滚去等灯光确认，设备上报只形成候选记录。未决 8 项（权威计时位置 / 多灯协同 / 声音来源 / 习惯确认规则 / 离线恢复 / 甘特图粒度 / 专注力档位 / 错误恢复入口）见 H37 §11，**拍板前不写死**。
 
@@ -65,8 +71,9 @@
 | P5 | `method-records.js` | 四来源记录；默认 manual+state_machine 自动确认，设备/外部先候选；规则可注入；`valid` 只算 confirmed | P5 |
 | P6 | `method-progress.js` | 任务/会话（暂停区间、中断、actualMs 扣暂停）；区间重叠查询；`buildGantt` 与查询同源；`createProgressView` 端口适配 | P6、P4 甘特断言 |
 | P7 | `method-coordinator.js` | 通知回执链：发送→回执→ACK（未回执不许 ACK）；超时重试、重试耗尽进错误通道 | P7、P7b |
-| P8 | `method-light-adapter.js` + coordinator 对账 | 场景→`light.js` 光对象→`toCommand` 协议形状（唯一适配器）；离线/状态冲突只对账不回滚；设备事件去重成候选 | P8a–P8d、`test_method_static.js` S4 |
+| P8 | `tomato-light-adapter.js`（边界外）+ coordinator 对账 | 场景→`light.js` 光对象→`toCommand` 协议形状（唯一适配器，属番茄灯侧）；离线/状态冲突只对账不回滚；设备事件去重成候选 | P8a–P8d、`test_method_static.js` S4 |
 | P9 | `method-focus.js` | 三档（full/focused/minimal）只缩放灯光/声音/通知/记录展示，不改计时、记录、进度 | P9a–P9b |
+| P10 | `method-host.js` + 八模块自包含边界 | 计时驱动（注入式 schedule/cancel + 手动 pump）；持久化（exportState/importState + storage save/load/clear）；母体八模块零外部 require、可原样搬出 | `test_method_host.js` H1–H5、`test_method_static.js` S2/S6 |
 
 > 草案默认值：时长 25/5/15 每 4 个长休、`colorRole→色` 色板、`priority→数字`、三档缩放系数、默认确认来源——均为 H37 §11 未决项的**可覆盖默认值**（经 `policy` / `rules` / `focusLevel` / 适配器 opts 注入）。P8 真机 `transport` 留注入点，当前默认本地 sink，未接真实总线。
 
@@ -124,7 +131,7 @@ node web/serve.js [port]    # 默认 8080
 
 # 2. 浏览器打开 http://localhost:8080/
 
-# 3. 跑 34 个 Node 测试（707 项断言全绿）
+# 3. 跑 35 个 Node 测试（713 项断言全绿）
 node tests/run_all.js
 
 # 4. 重新打包 core/ → web/core.bundle.js
@@ -139,12 +146,12 @@ node web/build.js --check
 
 ```
 tomato/html/
-├── core/           ← 🔵🟠🟣 三层中立内核 + 番茄工作法母体 method-*（47 个 .js，零 wx.* 依赖）
+├── core/           ← 🔵🟠🟣 三层中立内核 + 番茄工作法母体八模块 method-* + 边界外适配器 tomato-light-adapter（48 个 .js，零 wx.* 依赖）
 ├── tools/          ← check-app.js：自制 App 离线校验（CUSTOM-SPEC §17 步骤 3）
 ├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格 + 改造边界（README.md / RECORD-SPEC.md / CUSTOM-SPEC.md）
 ├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）
-├── tests/          ← 34 个 Node 测试套件（707 项全绿）
+├── tests/          ← 35 个 Node 测试套件（713 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
 ├── app.js          ← 保留（无 wx.* 引用）

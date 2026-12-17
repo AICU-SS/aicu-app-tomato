@@ -1,6 +1,8 @@
-// core/method-light-adapter.js — 番茄工作法母体 · 灯光场景适配器（P8，H37 §6 LightPort 适配器）
+// core/tomato-light-adapter.js — 番茄灯侧 · 灯光场景适配器（P8，H37 §6 LightPort 适配器）
 //
-// 定位：唯一允许把「语义场景」翻译成「光原语 / 协议形状」的地方。
+// 定位：**番茄灯边界外**的适配器（不属于可跳出的母体八模块 method-*）：
+//   母体八模块零外部依赖；需要接番茄灯时才由宿主把本适配器作为 LightPort 子体注入。
+//   本模块是唯一允许把「语义场景」翻译成「光原语 / 协议形状」的地方：
 //   母体与场景对象（method-ports）不碰 RGB / PWM / 帧；本适配器把
 //   WorkFocusScene 等 → light.js 的 Light 对象（感知亮度曲线）→ toCommand 协议形状，
 //   再经注入的 transport（真机 / 模拟）下发。
@@ -51,7 +53,7 @@ function priorityToNumber(p, map) {
 function sceneToLightSpec(scene, opts) {
   const o = opts || {};
   const v = portsMod.validateScene(scene);
-  if (!v.ok) throw new Error('method-light-adapter: 场景不合法: ' + v.errors.join('; '));
+  if (!v.ok) throw new Error('tomato-light-adapter: 场景不合法: ' + v.errors.join('; '));
 
   const curveType = PULSE_TO_CURVE[scene.pulse] || lightMod.CURVE.HOLD;
   const intensity = Math.max(0, Math.min(100, Number(scene.intensity)));

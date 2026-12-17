@@ -196,7 +196,7 @@ function defaultActor(event) {
 function createMethodState(opts) {
   const o = opts || {};
   const nowFn = o.now || (() => Date.now());
-  const policy = normalizePolicy(o.policy);
+  let policy = normalizePolicy(o.policy);
 
   let stage = STAGES.INIT;
   let seq = 0;
@@ -327,6 +327,55 @@ function createMethodState(opts) {
 
   function history() { return hist.slice(); }
 
+  // ===== 宿主持久化：导出 / 恢复领域状态（纯数据，无宿主依赖）=====
+
+  function cloneTransition(t) {
+    const c = Object.assign({}, t);
+    c.payload = t.payload === null || t.payload === undefined ? null : JSON.parse(JSON.stringify(t.payload));
+    return c;
+  }
+
+  function exportState() {
+    return {
+      version: 1,
+      stage: stage,
+      seq: seq,
+      stageStartedAt: stageStartedAt,
+      stageEndsAt: stageEndsAt,
+      pausedRemainingMs: pausedRemainingMs,
+      tomatoCount: tomatoCount,
+      plannedTomatoes: plannedTomatoes,
+      activeTaskId: activeTaskId,
+      policy: Object.assign({}, policy),
+      history: hist.map(cloneTransition)
+    };
+  }
+
+  function importState(snap) {
+    if (!snap || typeof snap !== 'object') return { ok: false, error: 'BAD_STATE' };
+    if (!STAGE_LABELS[snap.stage]) return { ok: false, error: 'BAD_STAGE' };
+    let p;
+    try { p = normalizePolicy(snap.policy || policy); }
+    catch (e) { return { ok: false, error: 'BAD_POLICY' }; }
+    const numOrNull = (v) => (v === null || v === undefined || !Number.isFinite(Number(v))) ? null : Number(v);
+    stage = snap.stage;
+    seq = Number.isFinite(Number(snap.seq)) ? Number(snap.seq) : 0;
+    stageStartedAt = numOrNull(snap.stageStartedAt);
+    stageEndsAt = numOrNull(snap.stageEndsAt);
+    pausedRemainingMs = numOrNull(snap.pausedRemainingMs);
+    tomatoCount = Number.isFinite(Number(snap.tomatoCount)) ? Number(snap.tomatoCount) : 0;
+    plannedTomatoes = normalizePlanned(snap.plannedTomatoes);
+    activeTaskId = snap.activeTaskId === undefined ? null : snap.activeTaskId;
+    policy = p;
+    hist.length = 0;
+    if (Array.isArray(snap.history)) {
+      for (const t of snap.history) {
+        if (t && typeof t === 'object') hist.push(cloneTransition(t));
+      }
+    }
+    return { ok: true };
+  }
+
   return {
     dispatch: dispatch,
     can: can,
@@ -335,6 +384,8 @@ function createMethodState(opts) {
     due: due,
     snapshot: snapshot,
     history: history,
+    exportState: exportState,
+    importState: importState,
     getStage: () => stage,
     getTomatoCount: () => tomatoCount,
     setPlannedTomatoes: (n) => { plannedTomatoes = normalizePlanned(n); return plannedTomatoes; }
