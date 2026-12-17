@@ -16,15 +16,10 @@
 
 **当前条目**：
 
+（空 —— 2026-12-17「§0 清账 + c6 编译尝试」条目已收工并入 §6 末尾两条记录）
+
 > 📌 待做事项统一看仓根 [NEXT-STEPS.md](../NEXT-STEPS.md)（P0 固件冲突标记 / 协议定 curve / 限流 → P1 SDK / 沙箱 / 配置快照 / T9 → P2 文档修正）。本区只登记「正在做」，计划看那份。
 
-- [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/knob.js`（新增）· `core/knob-binding.js`（新增）· `tests/test_knob.js`（新增）· `core/app-manifest.js` · `core/app-host.js` · `web/build.js` · `web/core.bundle.js`· `tests/run_all.js` · `doc/🟠-decision/10-旋钮抽象与档位表.md`（新增）· `doc/🟠-decision/09`（§4.5 聚焦/维度）· `doc/README.md` · `doc/🔵-physical/02`（662/31 表）· `README.md` · `CHANGELOG.md` · **旋钮档位表：无极/分段同一模块（表空/表满）、吸附带滞回、离散语义拒连续、APP 下发带租期回落、绑定曲线统一入口、宿主 `knobOf` 与页面 `knob.set`；30 项断言全绿（662/662），不改固件、不做硬件旋钮无极**
-- [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/dual-control.js`（新增）· `tests/test_dual_control.js`（新增）· `doc/🟠-decision/05`（§11–§17）· `tests/run_all.js` · `README.md` · `CHANGELOG.md` · **双开双控：按钮发目标状态而非 toggle、CAS + 回执 + 离线更严者胜、回显按 seq 过滤；控制对称、输出不对称（声音只给 epoch 持有者），20 项断言全绿**
-- [进行中] 豆包AI(Doubao) · 2026-12-16 · `doc/🟠-decision/05-双灯无缝接续.md`（新增）· `core/handoff.js`（新增）· `tests/test_handoff.js`（新增）· `tests/run_all.js` · `README.md` · `doc/README.md` · `CHANGELOG.md` · **双灯无缝接续：迁移 vs 复制呈现定案（选复制）、session/intent/presentation 三分、幂等键 + epoch 围栏 + remaining 重锚 + TTL 迟到留痕 + 串台拒收，23 项断言全绿**
-- [进行中] 豆包AI(Doubao) · 2026-12-16 · `doc/🔵-physical/04-IO占用与复用清单.md`（新增）· `doc/README.md` · `doc/🔵-physical/02`/`03`（仅加交叉引用）· `html/apps/README.md` §14 · **IO 占用后的可复用清单 + 长占用 App 的副 App 插入位：已占 6 脚各在产出什么 / 逐传感器可做与不可做 / 三资源复用判定 / 四条非视觉通道 / 场景清单（学习 L1–L6、生活 H1–H8）；不改引脚、不触发 config.h 同步**
-- [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/app-manifest.js`（新增）· `tests/test_app_manifest.js`（新增）· `tools/check-app.js`（新增）· `apps/user/`（两个样例 + README，新增）· `apps/CUSTOM-SPEC.md`（§12–§20）· `apps/README.md` §13 · `apps/user/README.md` · `tests/run_all.js` · `README.md` · **改造台二版：用户自制 App 的包结构 / manifest 校验 / capability 白名单 / 页面协议 / 覆盖层 / 回滚，把"用户能不能改自己买的设备"从结论落到可执行闸门（未改固件、未接线沙箱）**
-- [进行中] 豆包AI(Doubao) · 2026-12-16 · `core/write-arbiter.js`（新增）· `tests/test_write_arbiter.js`（新增）· `pc/proc-daemon.js` · `web/build.js` · `web/core.bundle.js`（再生成）· `tests/run_all.js` · `README.md` · `doc/README.md` · `TASKS.md` · **W 轮：写权仲裁落地（W1 单写者 / W2 租约 / CAS by seq + HTTP /claim /renew /release /write + /writer），依据 tomato `doc/🔵-physical/03` 与 `doc/🟠-decision/02` §10；不改 W1 既有读通道契约**
-- [进行中] 豆包AI(Doubao) · 2026-12-15 · `doc/🔵-physical/pinout-C6.json`、`doc/🔵-physical/01-pinout.md`（仅加告警块）· 按 `aicu-ss/knowledge` E11/E12/E14 修正 C6 引脚口径并重排满配 pinout（不含 fw 改动）
 - （历史）扩展 Web 测试台回归（P4/P5 面板 DOM 回归）——web_glue 4→6，已推送 `d9e0a89`；S1 已推送 `2ffc7fc`；M4~M6/M7 均已推送。P4 小程序页 / 真云池部署 / 硬件蓝牙 bench 留作后续接线点。（该轮基线 95/95；现行基线 136/136 见 §2）
 > 注：看门狗仓（A1/A2/A3）用户明确"等通知再做"，本会话不碰；M5 硬件侧（thetomatolight 固件蓝牙）本地无该仓且需硬件 bench，真蓝牙读取留契约占位。
 
@@ -360,3 +355,21 @@
 - **2026-12-17**：**msys2 实机编译验证 sim 模拟器**（doubao-subagent-tomato）。工具链 g++ 16.2.0 / GNU make 4.4.1（UCRT64）；`make clean && make` 编译链接零错误零警告；`make test-api` = **PASS 47 / FAIL 0**（exit 0，12 条 SHA-256 KAT 全过：empty/abc/quickbrownfox/aicu-ss/55/56/63/64/65/119/120/1000）；`./aicu-sim --test --duration 10 --clock 60` 10 秒场景正常退出无崩溃。
   本轮冲突修复后的 `shared/RCIntegrator.{h,cpp}`、`shared/ISensor.h`、`fw/.vendor/specs/aicu_bus_protocol.h` 均通过真实编译；**无源码修复**（未发现真实编译/链接/运行错误）。产物已 `make clean` 清理。
   口径回灌：`fw/README.md` 快速验证段 45/45 → 47/47，并补 2026-12-17 实机复跑记录；`fw/doc/sim-test-report.md` 为 2026-12-14 第二轮历史报告（当时 45 断言），按历史记录保留未改。
+- **2026-12-17**：**§0 陈旧「进行中」条目清账**（doubao-subagent-tomato）。逐条 `git log` + 工作区文件/现行基线核对，七条对应工作均已在历史提交完成、测试落在现行 32 套 683 项基线内，归档如下：
+  1. 旋钮档位表（`core/knob.js` · `core/knob-binding.js` · `tests/test_knob.js` · `core/app-host.js` · decision 10）→ `04099cf` + `62da25f`；test_knob 30 项。
+  2. 双开双控（`core/dual-control.js` · `tests/test_dual_control.js` · decision 05 §11–17）→ `f9a5c52` + `63ece02`；test_dual_control 45 项。
+  3. 双灯无缝接续（`core/handoff.js` · `tests/test_handoff.js` · decision 05）→ `a7d27b7`；test_handoff 23 项。
+  4. IO 占用与复用清单（`doc/🔵-physical/04-IO占用与复用清单.md` · `html/apps/README.md` §14）→ `71ddef3`。
+  5. 改造台二版（`core/app-manifest.js` · `tests/test_app_manifest.js` · `tools/check-app.js` · `apps/user/` 两样例 · CUSTOM-SPEC §12–20）→ `42c5514`；后续 S9/S10 见本条目录前述记录；test_app_manifest 29 项。
+  6. 写权仲裁（`core/write-arbiter.js` · `tests/test_write_arbiter.js` · `pc/proc-daemon.js`）→ `dc328ca`；test_write_arbiter 33 项。
+  7. C6 pinout 口径重排（`doc/🔵-physical/pinout-C6.json` · `01-pinout.md` 告警块）→ `85b6076` + `1feb24b`。
+  无存疑保留条目；§0 仅保留历史说明注记（web 测试台回归 / 看门狗仓范围）。
+
+- **2026-12-17**：**c6 / ESP32 平台层编译可行性实试（结论：编不过，缺陷已定位，未改仓库代码）**（doubao-subagent-tomato）。
+  工具链：PlatformIO Core 6.2.0（豆包沙盒自带 `pio`）+ pioarduino `espressif32@9.0.0`（含 `framework-arduinoespressif32` 4.0.0、`toolchain-riscv32-esp` 15.2.0、`framework-arduinoespressif32-esp32c6-libs`）可正常拉取并跑完依赖安装、库解析、`main.ino → main.cpp` 转换，**工具链不再是阻塞项**；官方 `espressif32@7.1.3` 的 C6 板型只声明 `espidf`，`framework = arduino` 会在 BuildFrameworks 阶段被直接拒绝（`This board doesn't support arduino framework!`），因此 Arduino 路线必须走 pioarduino 9.x。
+  为不把探针污染进仓，编译在仓外影子工程 `…\agent_mode\workspace\pio_c6probe`（拷 c6/ + shared/ + `.vendor/specs/aicu_bus_protocol.h`）进行，仓库 `fw/` 零改动。实跑得到三类确定缺陷（按发现顺序）：
+  1. **include 路径多一级**（15 处，首次编译即止步）：`c6/main.ino` 用 `"../../../shared/X.h"`、`c6/{ButtonSensor,Buzzer,PirSensor,WS2812LED}.cpp`、`{ArduinoTimeProvider,NVSConfigStorage,NVSStorage}.h` 用 `"../../shared/X.h"`；而现布局 `v2.0.0/{c6,shared}` 是兄弟目录，应为 `"../shared/X.h"`（路径解析到 `Firmware/shared`、`now/shared`，均不存在）。
+  2. **`c6/NVSStorage.h:12` `#include ../../shared/IEventStorage.h` 缺引号**：整行是非法预处理行（`'#include' expects "FILENAME"`），连带 `IEventStorage` 未声明、`aicu_evt_record_t` 一系列 `override/未声明` 级联报错。
+  3. **代码未跟上协议改名**（第二轮，仅 `ButtonSensor.cpp` 一个 TU 失败）：`SensorMeta` 里仍写 `BUTTON`，现行 `aicu_bus_protocol.h` 已改 `SRC_BUTTON`（编译器提示 "did you mean 'SRC_BUTTON'"）；同文件 `INPUT` 等标识与 Arduino core 4.x `esp32-hal-gpio.h` 的 GPIO 宏同名，hal 头在 `#define INPUT 0x01` 处报 `expected unqualified-id before numeric constant`，需改名或改用限定枚举。其余 3 个 TU（Buzzer / NVSConfigStorage / NVSStorage）在补齐前两条后已编过。
+  另记 **`fw/Firmware/now/v2.0.0/c6/platformio.ini` 四处与现行规范/平台不符**（未改，留结构决策）：`src_dir` 与 `build_src_filter` 写在 `[env:]` 段（`src_dir` 只认 `[platformio]`，被静默忽略；且值 `c6` 相对它自身目录不成立）；`build_flags +=` 为未知写法（pio 报 unknown option 后忽略，`CONFIG_ARDUINO_LOOP_STACK_SIZE` 实际未生效）；`-I ../../../../../aicu-ss/specs` 是**跨仓 include**（违反零代码依赖硬约束，仓内已有 `fw/.vendor/specs/aicu_bus_protocol.h` 可指）；`platform = espressif32@^7.0` 见上，C6+Arduino 需换 pioarduino 平台。
+  **口径**：以上均为本机 msys2/Windows 实测输出，非推断；「编不过」指平台层当前状态，不代表 sim 侧（47/47）或 html 侧（32 套 683 项）有任何回退。是否继续走 Arduino 路线、按上表修 include/改名/换平台属结构决策，等用户拍板。同时把 `.pio/` 加入 `.gitignore`（工具链缓存不入库）。

@@ -21,3 +21,6 @@ Thumbs.db
 # 本地临时
 vc_tmp/
 build/
+
+# PlatformIO 本地构建产物（工具链/依赖缓存，不入库）
+.pio/
