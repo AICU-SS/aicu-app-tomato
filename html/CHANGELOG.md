@@ -8,10 +8,11 @@
 
 - **形态判据**（`doc/🟠-decision/13` §1）：`TYPE_APPLICATION_OVERLAY` 悬浮窗 vs 画中画 / 气泡 / 桌面小组件——四件硬需求（始终最前、自由拖动、自绘半透明、无宿主 UI）只有悬浮窗全满足；PiP 有系统外框、气泡形状由系统定、小组件出不了桌面。
 - **提问里没出现但决定成败的四条**（§2）：① `SYSTEM_ALERT_WINDOW` 只能用户去系统设置开 → 必须有引导页（悬浮窗 / 电池不优化 / 自启动）；② 计时必须挂前台服务 + 常驻通知，且 **Android 14+ 必须声明 `foregroundServiceType`，否则启动即崩**（移植期第一大崩溃源），计时用 `elapsedRealtime()`；③ 模糊只能"申请"不能"保证"；④ 别的 App 可 `HIDE_OVERLAY_WINDOWS` 主动藏掉悬浮窗（银行/支付）——属预期，不做对抗。
-- **模糊三级降级**（§2.3）：L0 系统 blur（API 31+，监听 `isCrossWindowBlurEnabled`，省电模式/低端 GPU 会被系统关）→ L1 伪磨砂（默认主力，与 PC `draw_glass()` 同一套参数）→ L2 纯半透明。**明确不采屏、不用 MediaProjection**（每次弹授权 + 状态栏常驻录制指示，代价大于收益）。状态色与呼吸在三档不变，只换底子。
+- **模糊两级**（§2.3）：L1 伪磨砂（唯一主力，与 PC `draw_glass()` 同一套参数）+ L2 纯半透明（不透明度 <60% 或省电模式）。**明确不采屏、不用 MediaProjection**（每次弹授权 + 状态栏常驻录制指示，代价大于收益）。状态色与呼吸在两档不变，只换底子。
 - **与 PC 版差异**（§3）：贴边收条**不做**（抢系统返回手势，且手机无标题栏/任务栏可附着）→ 改为捏合缩成 `72dp` 圆灯、下限 `56dp`；三枚角标语义重映射为 静音 / 缩圆灯 / 关闭本轮；新增"熄屏停帧、计时不停"。
-- **工程**：Kotlin 单模块、零第三方依赖、不引 Compose（省掉 3–5 MB 运行时），估算 150–300 KB；一期离线自持（`SharedPreferences`）不接母体，二期接 `LightPort`。**本机无 JDK/Gradle/Android SDK/adb（实测全无），出 APK 需先装工具链或由 Android Studio 构建。**
-- 未决 Q1–Q6（构建方式 / minSdk / 要不要真模糊 / 圆灯下限 / 关闭语义 / 是否同期补 knowledge 教案）按用户口径走对话，不进 `NEXT-STEPS.md`。
+- **工程**：Kotlin 单模块、零第三方依赖、不引 Compose（省掉 3–5 MB 运行时），估算 150–300 KB；一期离线自持（`SharedPreferences`）不接母体，二期接 `LightPort`。**本机无 JDK/Gradle/Android SDK/adb（实测全无），已拍板在本机装工具链产出 APK。**
+- **同日拍板三条**：Q1 本机装工具链出 APK（不走"只交工程"）/ Q2 **minSdk 31**（不为吃系统模糊，而是砍掉旧版通知与前台服务双分支）/ Q3 **不做系统真模糊 L0**——只要伪磨砂 + 纯半透明，不接 `isCrossWindowBlurEnabled`，少一条"系统什么时候关你不知道"的分支。
+- 剩 Q4 圆灯缩放下限 / Q5 关闭语义 / Q6 是否同期补 knowledge 教案，按用户口径走对话，不进 `NEXT-STEPS.md`。
 
 ## 2026-12-16 mock-bus 专属补测 + bundle 清单审计与 --check
 

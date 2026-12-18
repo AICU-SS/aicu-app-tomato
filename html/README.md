@@ -152,12 +152,14 @@
 | 形态 | `TYPE_APPLICATION_OVERLAY` 悬浮窗（PiP / 气泡 / 小组件均不满足"自绘 + 始终最前 + 无宿主 UI"） |
 | 授权 | `SYSTEM_ALERT_WINDOW` 只能用户去系统设置开 → 一期必须有**引导页**（悬浮窗 / 电池不优化 / 自启动三项） |
 | 常驻 | 前台服务 + 常驻通知；Android 14+ 必须声明 `foregroundServiceType`（**移植期第一大崩溃源**）；计时用 `elapsedRealtime()` |
-| 模糊 | 三级降级：L0 系统 blur（API 31+，需监听 `isCrossWindowBlurEnabled`，省电模式会被系统关）→ L1 伪磨砂（默认主力，与 PC `draw_glass()` 同参数）→ L2 纯半透明。**不采屏**（不用 MediaProjection） |
+| 模糊 | 两级降级：L1 伪磨砂（默认唯一主力，与 PC `draw_glass()` 同参数）+ L2 纯半透明（不透明度 <60% 或省电模式）。**系统 blur（L0）经用户拍板不做**，因此不接 `isCrossWindowBlurEnabled`；**不采屏**（不用 MediaProjection） |
+| 版本 | **minSdk 31（Android 12）**——不是为吃系统模糊，而是砍掉旧版通知/前台服务双分支 |
 | 与 PC 差异 | 贴边收条**不做**（抢系统返回手势）→ 改为捏合缩成 `72dp/56dp` 圆灯；红黄绿角标语义重映射为 静音 / 缩圆灯 / 关闭本轮 |
 | 边界 | 别的 App 可 `HIDE_OVERLAY_WINDOWS` 主动隐藏悬浮窗（银行/支付），锁屏与权限弹窗也不显示——属预期，不是 bug |
 | 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，估算 150–300 KB；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort` |
 
-**构建前置**：本机当前无 JDK / Gradle / Android SDK / adb（2026-12-18 实测全无），出 APK 需先装工具链，或交付工程由 Android Studio 构建（未决 Q1）。
+**构建前置**：本机当前无 JDK / Gradle / Android SDK / adb（2026-12-18 实测全无）。已拍板：**在本机装 JDK + commandline-tools + platform-35，直接产出可安装 APK**，不要求用户开 Android Studio。
+**已拍板项**（2026-12-18）：Q1 本机出 APK / Q2 minSdk 31 / Q3 不做系统真模糊。剩 Q4 圆灯下限、Q5 关闭语义、Q6 是否补 knowledge 教案。
 
 ### ✅ 已落地（2026-12-17，P1–P9 核心层 + Web 调试台 P7）
 
