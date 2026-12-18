@@ -2,6 +2,17 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-18 安卓端原生悬浮灯：代码落盘，release APK 58.4 KB
+
+接上一轮方案：`html/android/tomato-light/` 从"只立方案"变成**可编译、可出 APK** 的 Kotlin 单模块工程。**本机编译通过（debug + release 都过），aapt2 校验清单正确；未上机实测。**
+
+- **9 个源文件，零第三方依赖，不引 Compose**：`TomatoLight`（状态机 + `elapsedRealtime` 时间模型 + 可存可恢复快照）/ `Prefs`（位置、尺寸、不透明度、圆灯态、快照）/ `GlassPainter`（渐变 + 64×64 噪点 tile + 白边 + 内高光，参数对齐 PC `draw_glass()`）/ `LightView`（四态面板、圆灯、角标、拖动缩放触摸分发）/ `Synth`（`AudioTrack` 运行时合成投币音与 21 音过关音，不落音频文件）/ `OverlayService`（前台服务 + `TYPE_APPLICATION_OVERLAY` + 100ms 循环 + 常驻通知 + 熄屏停帧）/ `SetupActivity`（纯代码授权引导页）/ 清单 / 矢量图标。
+- **实测体积 58.4 KB**（`app-release.apk` = 59,865 字节），比方案里估的 150–300 KB 小一半以上：无 Compose、无 AndroidX、无依赖，R8 + `shrinkResources` 上阵。
+- **两处按运行时风险改了实现**：① 音效从 `MODE_STATIC` 改 `MODE_STREAM` —— 静态模式对小于设备最小缓冲区的音频会直接抛 `IllegalArgumentException`，投币音只有 250ms 正好踩这个坑；② 去掉 `fitInsetsTypes = 0` —— 否则窗口会铺到状态栏/导航栏下面，被系统栏压住一截。
+- **减一条空权限**：`RECEIVE_BOOT_COMPLETED` 原为"开机自恢复"预留，但服务没实现开机拉起，先删权限不留空承诺（二期再做）。
+- **构建**：`build.cmd` 自带 `JAVA_HOME`/`ANDROID_HOME`/Gradle 路径（`C:\Users\load\Android\`），不依赖系统环境变量；增量 27 秒，冷启约 1.5 分钟。`.cmd` 内容全英文 + CRLF，避免 cmd 代码页把中文注释变 `???`。
+- **文档**：新增 `html/android/tomato-light/README.md`（构建 / 装机 / 文件职责 / 6 条已知限制 / 12 条装机验收 / 二期未做），`html/README.md` 安卓小节与目录树同步为"代码已落"。
+
 ## 2026-12-18 安卓端原生悬浮灯：只立方案，先钉三条边界
 
 用户口径：手机端**不贴状态栏**，始终在最前、可拖动、可缩放、可关闭、带透明度。落点定在 `html/android/tomato-light/`（与 `pc/tomato-light-mvp/` 同级）。**本轮纯文档，未落代码。**

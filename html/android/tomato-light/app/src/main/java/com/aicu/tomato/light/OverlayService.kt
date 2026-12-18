@@ -1,0 +1,371 @@
+package com.aicu.tomato.light
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * 悬浮灯本体：前台服务 + TYPE_APPLICATION_OVERLAY 窗口 + 100ms 驱动循环。
+ * 计时只认 elapsedRealtime；熄屏停帧但不停计时（与 PC 版"收灯条计时继续"同一口径）。
+ */
+class OverlayService : Service(), LightView.Host {
+
+    companion object {
+        const val ACTION_SHOW = "com.aicu.tomato.light.SHOW"
+        const val ACTION_HIDE = "com.aicu.tomato.light.HIDE"
+        private const val CH_ID = "tomato_light"
+        private const val NOTI_ID = 1001
+        private const val MIN_DP = 56f
+        private const val MAX_W_DP = 320f
+        private const val MAX_H_DP = 420f
+        private const val ROUND_DP = 72f
+        private const val BREAKPOINT_ROUND_DP = 110f
+
+        fun show(ctx: Context) {
+            val i = Intent(ctx, OverlayService::class.java).setAction(ACTION_SHOW)
+            ctx.startForegroundService(i)
+        }
+
+        fun hide(ctx: Context) {
+            val i = Intent(ctx, OverlayService::class.java).setAction(ACTION_HIDE)
+            ctx.startService(i)
+        }
+    }
+
+    private lateinit var wm: WindowManager
+    private lateinit var prefs: Prefs
+    private lateinit var lp: WindowManager.LayoutParams
+    private lateinit var handler: Handler
+
+    private var view: LightView? = null
+    private var light: TomatoLight? = null
+    private var shown = false
+    private var screenOn = true
+    private var lastSecond = -1L
+    private var lastSaveAt = 0L
+
+    private val density by lazy { resources.displayMetrics.density }
+
+    private fun dp(v: Float) = (v * density).roundToInt()
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOn = false
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenOn = true
+                    view?.invalidate()
+                }
+            }
+        }
+    }
+
+    private val loop = object : Runnable {
+        override fun run() {
+            tick()
+            handler.postDelayed(this, 100L)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        prefs = Prefs(this)
+        handler = Handler(Looper.getMainLooper())
+        val lg = TomatoLight()
+        lg.restore(prefs.loadState())
+        light = lg
+        createChannel()
+        registerReceiver(
+            screenOffReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SCREEN_ON)
+                addAction(Intent.ACTION_USER_PRESENT)
+            }
+        )
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_HIDE -> {
+                stopEverything()
+                return START_NOT_STICKY
+            }
+            else -> Unit
+        }
+        // 前台服务必须在 5 秒内 startForeground，先立起来再谈悬浮窗
+        startForegroundCompat()
+        if (!Settings.canDrawOverlays(this)) {
+            stopEverything()
+            return START_NOT_STICKY
+        }
+        if (!shown) showOverlay()
+        handler.removeCallbacks(loop)
+        handler.post(loop)
+        return START_STICKY
+    }
+
+    // ---------------- 悬浮窗 ----------------
+
+    private fun showOverlay() {
+        val lg = light ?: return
+        val round = prefs.round
+        val wPx = if (round) dp(ROUND_DP) else dp(prefs.wDp.toFloat())
+        val hPx = if (round) dp(ROUND_DP) else dp(prefs.hDp.toFloat())
+
+        lp = WindowManager.LayoutParams(
+            wPx, hPx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = prefs.x
+            y = prefs.y
+        }
+
+        val v = LightView(this).apply {
+            this.light = lg
+            host = this@OverlayService
+            dim = prefs.opacity / 100f
+            this.round = round
+        }
+        view = v
+        runCatching { wm.addView(v, lp) }
+            .onFailure {
+                // 权限被撤 / 窗口被拒：干净退出，不留半截服务
+                shown = false
+                stopEverything()
+                return
+            }
+        clampInto()
+        shown = true
+    }
+
+    private fun removeOverlay() {
+        val v = view ?: return
+        runCatching { wm.removeView(v) }
+        view = null
+        shown = false
+    }
+
+    private fun clampInto() {
+        val b = wm.currentWindowMetrics.bounds
+        lp.x = lp.x.coerceIn(0, max(0, b.width() - lp.width))
+        lp.y = lp.y.coerceIn(0, max(0, b.height() - lp.height))
+        if (shown) runCatching { wm.updateViewLayout(view, lp) }
+    }
+
+    private fun applySize(wDp: Float, hDp: Float) {
+        val w = dp(wDp.coerceIn(MIN_DP, MAX_W_DP))
+        val h = dp(hDp.coerceIn(MIN_DP, MAX_H_DP))
+        lp.width = w
+        lp.height = h
+        val shouldRound = min(wDp, hDp) < BREAKPOINT_ROUND_DP
+        view?.round = shouldRound
+        prefs.round = shouldRound
+        if (!shouldRound) {
+            prefs.wDp = (w / density).roundToInt()
+            prefs.hDp = (h / density).roundToInt()
+        }
+        clampInto()
+    }
+
+    // ---------------- LightView.Host ----------------
+
+    override fun moveBy(dx: Float, dy: Float) {
+        lp.x += dx.roundToInt()
+        lp.y += dy.roundToInt()
+        clampInto()
+    }
+
+    override fun onResize(wDp: Float, hDp: Float) {
+        applySize(wDp, hDp)
+    }
+
+    override fun onTapBody() {
+        val lg = light ?: return
+        when (lg.stage) {
+            Stage.IDLE -> {
+                lg.start()
+                if (!lg.muted) Synth.coin()
+            }
+            Stage.FOCUS, Stage.BREAK -> lg.togglePause()
+            Stage.COMPLETED -> lg.idle()
+        }
+        prefs.saveState(lg)
+        updateNotification()
+        view?.invalidate()
+    }
+
+    override fun onBadge(badge: LightView.Badge) {
+        val lg = light ?: return
+        when (badge) {
+            LightView.Badge.MUTE -> {
+                lg.muted = !lg.muted
+                prefs.saveState(lg)
+            }
+            LightView.Badge.SHRINK -> {
+                // 面板 ↔ 圆灯
+                val round = !(view?.round ?: false)
+                if (round) {
+                    prefs.wDp = min(prefs.wDp, 200)
+                    prefs.hDp = min(prefs.hDp, 260)
+                    applySize(ROUND_DP, ROUND_DP)
+                } else {
+                    applySize(200f, 260f)
+                }
+            }
+            LightView.Badge.CLOSE -> {
+                lg.abort()
+                prefs.saveState(lg)
+                stopEverything()
+                return
+            }
+        }
+        view?.invalidate()
+    }
+
+    // ---------------- 驱动循环 ----------------
+
+    private fun tick() {
+        val lg = light ?: return
+        val now = SystemClock.elapsedRealtime()
+        when (lg.tick(now)) {
+            Transition.FOCUS_DONE -> {
+                if (!lg.muted) Synth.coin()
+                prefs.saveState(lg)
+            }
+            Transition.BREAK_DONE -> {
+                if (!lg.muted) Synth.clear()
+                prefs.saveState(lg)
+            }
+            Transition.NONE -> Unit
+        }
+
+        // 订阅者只在屏幕亮时重绘：熄屏不烧电，计时照样走
+        if (screenOn) view?.invalidate()
+
+        val sec = lg.remainingMs(now) / 1000L
+        if (sec != lastSecond) {
+            lastSecond = sec
+            updateNotification()
+        }
+        if (now - lastSaveAt > 5000L) {
+            lastSaveAt = now
+            prefs.saveState(lg)
+        }
+    }
+
+    // ---------------- 通知 ----------------
+
+    private fun createChannel() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(CH_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CH_ID, "番茄灯计时", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "悬浮灯在后台计时时显示的常驻通知"
+                    setShowBadge(false)
+                    enableVibration(false)
+                }
+            )
+        }
+    }
+
+    private fun buildNotification(): Notification {
+        val lg = light
+        val text = when (lg?.stage) {
+            Stage.FOCUS -> if (lg.isPaused()) "专注已暂停 · ${mmss(lg.remainingMs())}" else "专注中 · ${mmss(lg.remainingMs())}"
+            Stage.BREAK -> if (lg.isPaused()) "休息已暂停 · ${mmss(lg.remainingMs())}" else "休息中 · ${mmss(lg.remainingMs())}"
+            Stage.COMPLETED -> "完成一个番茄 · 已完成 ${lg.completed} 个"
+            else -> "待机 · 点悬浮灯开始 25 分钟专注"
+        }
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, SetupActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val stop = PendingIntent.getService(
+            this, 1, Intent(this, OverlayService::class.java).setAction(ACTION_HIDE),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        return Notification.Builder(this, CH_ID)
+            .setSmallIcon(R.drawable.ic_tomato)
+            .setContentTitle("番茄灯")
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(open)
+            .addAction(
+                Notification.Action.Builder(
+                    Icon.createWithResource(this, R.drawable.ic_tomato),
+                    "收灯",
+                    stop
+                ).build()
+            )
+            .build()
+    }
+
+    private fun startForegroundCompat() {
+        val n = buildNotification()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTI_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTI_ID, n)
+        }
+    }
+
+    private fun updateNotification() {
+        runCatching {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTI_ID, buildNotification())
+        }
+    }
+
+    private fun mmss(ms: Long): String {
+        val t = (ms / 1000L).coerceAtLeast(0L)
+        return String.format("%02d:%02d", t / 60L, t % 60L)
+    }
+
+    // ---------------- 收尾 ----------------
+
+    private fun stopEverything() {
+        light?.let { prefs.saveState(it) }
+        handler.removeCallbacks(loop)
+        removeOverlay()
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(loop)
+        light?.let { prefs.saveState(it) }
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        removeOverlay()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}

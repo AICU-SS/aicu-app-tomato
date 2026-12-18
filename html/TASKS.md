@@ -18,7 +18,7 @@
 
 （暂无进行中条目；2026-12-18「README 增补节律评估节」已收工并入 §6 末尾记录）
 
-- [进行中] Doubao · 2026-12-18 · `doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md` / `html/README.md` / `doc/README.md` / 仓根 `README.md` / 本文件 · 安卓端第二原生形态（与 `pc/tomato-light-mvp/` 同级，落点 `html/android/tomato-light/`）：**体现阶段=方案与边界已立档，代码未落**，Q1–Q3 已拍板 2026-12-18（本机装工具链出 APK / minSdk 31 / 不做系统真模糊，只走伪磨砂 + 纯半透明），剩 Q4–Q6（圆灯下限 / 关闭语义 / 是否补 knowledge 教案）
+- [进行中] Doubao · 2026-12-18 · `html/android/tomato-light/**`（9 个源文件 + `build.cmd` + `README.md`）/ `html/README.md` / `html/CHANGELOG.md` / 本文件 · 安卓端第二原生形态**代码已落**：悬浮窗 + 自绘磨砂玻璃 + 前台服务 + 授权引导页，`build.cmd` 本机出 `app-release.apk` **58.4 KB**（编译通过、**未上机实测**）；Q1–Q3 已拍板（本机出 APK / minSdk 31 / 不做系统真模糊），Q4–Q6 按倾向先实现（圆灯 72dp、下限 56dp / 关闭=回待机 / knowledge 教案另轮）
 
 （此前：2026-12-17「使用说明移到页面末尾」条目已收工并入 §6 末尾记录）
 

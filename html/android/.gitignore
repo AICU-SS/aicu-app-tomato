@@ -1,0 +1,11 @@
+Gradle 构建目录
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+*.apk
+*.aab
+.kotlin/

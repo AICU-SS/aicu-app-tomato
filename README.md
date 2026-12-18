@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 |---|---|
 | `fw/` | 番茄灯固件 + C6 通用固件（Level 1 起步），含 `Firmware/now/v2.0.0/` 与 PC 模拟器 |
-| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）+ **安卓端原生悬浮灯**（`html/android/tomato-light/`，方案已立、代码未落）|
+| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）+ **安卓端原生悬浮灯**（`html/android/tomato-light/`，release APK 58.4 KB）|
 | `wechat/` | 预留（当前为空目录；小程序侧未落地）|
 | `doc/` | 📚 三层截断规约文档入口（2026-12-15 从 fw/doc/ 和 html/ 统一归组）|
 
