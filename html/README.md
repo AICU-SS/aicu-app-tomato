@@ -142,6 +142,23 @@
 细节、坑位与验收脚本见 [`pc/tomato-light-mvp/README.md`](pc/tomato-light-mvp/README.md)。
 **exe 不入库**（仓根 `.gitignore` 的 `*.exe`），`build.cmd` 现场编。
 
+### 📱 Android 端原生悬浮灯（`android/tomato-light/`，2026-12-18 立方案）
+
+**定位**：与 `pc/tomato-light-mvp/` **同级**的第二个原生形态。用户口径：不贴状态栏，始终在最前、可拖动、可缩放、可关闭、带透明度。方案与边界见 [`../doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md`](../doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md)。
+**本轮只立方案，代码未落**（2026-12-18）。
+
+| 维度 | 结论 |
+|---|---|
+| 形态 | `TYPE_APPLICATION_OVERLAY` 悬浮窗（PiP / 气泡 / 小组件均不满足"自绘 + 始终最前 + 无宿主 UI"） |
+| 授权 | `SYSTEM_ALERT_WINDOW` 只能用户去系统设置开 → 一期必须有**引导页**（悬浮窗 / 电池不优化 / 自启动三项） |
+| 常驻 | 前台服务 + 常驻通知；Android 14+ 必须声明 `foregroundServiceType`（**移植期第一大崩溃源**）；计时用 `elapsedRealtime()` |
+| 模糊 | 三级降级：L0 系统 blur（API 31+，需监听 `isCrossWindowBlurEnabled`，省电模式会被系统关）→ L1 伪磨砂（默认主力，与 PC `draw_glass()` 同参数）→ L2 纯半透明。**不采屏**（不用 MediaProjection） |
+| 与 PC 差异 | 贴边收条**不做**（抢系统返回手势）→ 改为捏合缩成 `72dp/56dp` 圆灯；红黄绿角标语义重映射为 静音 / 缩圆灯 / 关闭本轮 |
+| 边界 | 别的 App 可 `HIDE_OVERLAY_WINDOWS` 主动隐藏悬浮窗（银行/支付），锁屏与权限弹窗也不显示——属预期，不是 bug |
+| 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，估算 150–300 KB；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort` |
+
+**构建前置**：本机当前无 JDK / Gradle / Android SDK / adb（2026-12-18 实测全无），出 APK 需先装工具链，或交付工程由 Android Studio 构建（未决 Q1）。
+
 ### ✅ 已落地（2026-12-17，P1–P9 核心层 + Web 调试台 P7）
 
 | 序 | 模块（`core/`） | 能力 | 验收证据 |
@@ -240,6 +257,8 @@ tomato/html/
 ├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）+ 平台 API 控制台（method-api.html/js + method-client.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）+ method-daemon.js（番茄工作法母体 PC 局域网宿主；运行数据 pc/data/ 不入库）
 │                       └ tomato-light-mvp/ ← 🖥️ PC 端**原生 exe**形态（纯 Win32/GDI 单文件，复刻 v0.0.0-mvp 固件显示与状态机；不依赖 Node、不接总线）
+├── android/        ← 📱 安卓端**原生悬浮灯**形态（与 pc/ 同级；Kotlin 单模块零依赖，一期只立方案，见 doc/🟠-decision/13）
+│                       └ tomato-light/ ← 悬浮窗 + 自绘玻璃 + 前台服务；不接母体，二期接 LightPort
 ├── tests/          ← 36 个 Node 测试套件（718 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）

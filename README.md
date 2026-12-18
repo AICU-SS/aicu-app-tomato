@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 |---|---|
 | `fw/` | 番茄灯固件 + C6 通用固件（Level 1 起步），含 `Firmware/now/v2.0.0/` 与 PC 模拟器 |
-| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）|
+| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）+ **安卓端原生悬浮灯**（`html/android/tomato-light/`，方案已立、代码未落）|
 | `wechat/` | 预留（当前为空目录；小程序侧未落地）|
 | `doc/` | 📚 三层截断规约文档入口（2026-12-15 从 fw/doc/ 和 html/ 统一归组）|
 
@@ -22,6 +22,7 @@
 - [🟠-decision/设计决策](doc/🟠-decision/02-设计决策规约.md) · 架构决策规约（含 §9 多源融合：同量纲异源渠道分区，2026-12-15 新增）
 - [🟠-decision/sim测试](doc/🟠-decision/03-sim测试规约.md) · sim 架构与测试规约
 - [🟠-decision/自检清单](doc/🟠-decision/04-自检清单规约.md) · 固件抽象纪律自检
+- [🟠-decision/安卓端原生悬浮灯](doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md) · 悬浮窗形态判据 / 三项授权与前台服务 / 模糊三级降级（不采屏）/ 与 PC 版差异 / 未决 Q1–Q6
 - [🟣-产品/使用手册](doc/🟣-产品/01-使用手册.md) · 用户使用说明
 - 历史设计文档已移至主仓外部归档 `_archive/tomato-history/`
 - 抽 knowledge 教案已写入 `aicu-ss/knowledge/I-项目专题/TW-番茄灯/`

@@ -2,6 +2,17 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-18 安卓端原生悬浮灯：只立方案，先钉三条边界
+
+用户口径：手机端**不贴状态栏**，始终在最前、可拖动、可缩放、可关闭、带透明度。落点定在 `html/android/tomato-light/`（与 `pc/tomato-light-mvp/` 同级）。**本轮纯文档，未落代码。**
+
+- **形态判据**（`doc/🟠-decision/13` §1）：`TYPE_APPLICATION_OVERLAY` 悬浮窗 vs 画中画 / 气泡 / 桌面小组件——四件硬需求（始终最前、自由拖动、自绘半透明、无宿主 UI）只有悬浮窗全满足；PiP 有系统外框、气泡形状由系统定、小组件出不了桌面。
+- **提问里没出现但决定成败的四条**（§2）：① `SYSTEM_ALERT_WINDOW` 只能用户去系统设置开 → 必须有引导页（悬浮窗 / 电池不优化 / 自启动）；② 计时必须挂前台服务 + 常驻通知，且 **Android 14+ 必须声明 `foregroundServiceType`，否则启动即崩**（移植期第一大崩溃源），计时用 `elapsedRealtime()`；③ 模糊只能"申请"不能"保证"；④ 别的 App 可 `HIDE_OVERLAY_WINDOWS` 主动藏掉悬浮窗（银行/支付）——属预期，不做对抗。
+- **模糊三级降级**（§2.3）：L0 系统 blur（API 31+，监听 `isCrossWindowBlurEnabled`，省电模式/低端 GPU 会被系统关）→ L1 伪磨砂（默认主力，与 PC `draw_glass()` 同一套参数）→ L2 纯半透明。**明确不采屏、不用 MediaProjection**（每次弹授权 + 状态栏常驻录制指示，代价大于收益）。状态色与呼吸在三档不变，只换底子。
+- **与 PC 版差异**（§3）：贴边收条**不做**（抢系统返回手势，且手机无标题栏/任务栏可附着）→ 改为捏合缩成 `72dp` 圆灯、下限 `56dp`；三枚角标语义重映射为 静音 / 缩圆灯 / 关闭本轮；新增"熄屏停帧、计时不停"。
+- **工程**：Kotlin 单模块、零第三方依赖、不引 Compose（省掉 3–5 MB 运行时），估算 150–300 KB；一期离线自持（`SharedPreferences`）不接母体，二期接 `LightPort`。**本机无 JDK/Gradle/Android SDK/adb（实测全无），出 APK 需先装工具链或由 Android Studio 构建。**
+- 未决 Q1–Q6（构建方式 / minSdk / 要不要真模糊 / 圆灯下限 / 关闭语义 / 是否同期补 knowledge 教案）按用户口径走对话，不进 `NEXT-STEPS.md`。
+
 ## 2026-12-16 mock-bus 专属补测 + bundle 清单审计与 --check
 
 - **`tests/test_mock_bus.js`**（新增，21 项）：协议级 mock 总线（`core/mock-bus.js`）此前被测试引用 0 次。覆盖：CMD/EVT/SRC 枚举对齐协议头 / 下行指令回包 / 未 arm 守门 / 封印哈希链（64 hex、相邻锚点不同、只追加）/ 在线实时推送 vs 离线留存 NVS / `reconcile(since)` 过滤与不改动封印区 / 时钟加速与调试开关钳制 / 生命周期定时器清除。
