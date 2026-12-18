@@ -30,6 +30,8 @@ class LightView(context: Context) : View(context) {
         fun onDragEnd(dx: Float, dy: Float)
         /** 点/长按灯条，要求回到面板 */
         fun onExpand()
+        /** 长按「关闭本轮」角标：彻底收灯（停服务、撤通知），不是只关本轮 */
+        fun onQuit()
     }
 
     enum class Badge { MUTE, SHRINK, CLOSE }
@@ -306,37 +308,47 @@ class LightView(context: Context) : View(context) {
 
     // ---------------- 角标 ----------------
 
-    // 角标按触摸屏来定尺寸：视觉直径 28dp，命中区再放大 5dp（合计 38dp，接近
-    // Material 的 48dp 触摸目标下限，面板最窄 110dp 时仍放得下三枚）
+    // 角标按触摸屏来定尺寸：视觉直径 36dp，命中区再放大 6dp（直径 48dp = Material
+    // 触摸目标下限）。窄面板按宽度等比收缩，最小 110dp 面板时三枚仍放得下。
     private fun layoutBadges(w: Float) {
-        // 面板窄的时候按宽度收一点，避免三枚角标把标题行挤满
-        val r = min(dp(14f), w * 0.072f)
-        val gap = r * 0.5f
-        var x = w - dp(12f) * (r / dp(14f)) - r
-        val y = dp(12f) * (r / dp(14f)) + r
+        val r = badgeRadius(w)
+        val gap = r * 0.55f
+        val margin = r * 0.85f
+        var x = w - margin - r
+        val y = margin + r
         for (i in 0 until 3) {
             badgeRects[i].set(x - r, y - r, x + r, y + r)
             x -= (2 * r + gap)
         }
     }
 
+    private fun badgeRadius(w: Float = width.toFloat()) = min(dp(18f), w * 0.095f)
+
+    /**
+     * 命中判定：每枚按"圆心 + 半径"的圆来算，取圆心最近的那枚。
+     * 旧版用外扩矩形并按 0→1→2 顺序先命中先返回，圆直径放大后相邻命中圈会重叠，
+     * 接缝处点右边那枚会误触发左边那枚。
+     */
     private fun badgeAt(x: Float, y: Float): Badge? {
-        val pad = dp(5f)
+        val pad = min(dp(6f), badgeRadius() * 0.34f)
+        var best = -1
+        var bestD = Float.MAX_VALUE
         for (i in 0 until 3) {
-            if (badgeRects[i].contains(x, y) ||
-                RectF(
-                    badgeRects[i].left - pad, badgeRects[i].top - pad,
-                    badgeRects[i].right + pad, badgeRects[i].bottom + pad
-                ).contains(x, y)
-            ) {
-                return when (i) {
-                    0 -> Badge.MUTE
-                    1 -> Badge.SHRINK
-                    else -> Badge.CLOSE
-                }
+            val box = badgeRects[i]
+            val dx = x - box.centerX()
+            val dy = y - box.centerY()
+            val d = hypot(dx, dy)
+            if (d <= box.width() / 2f + pad && d < bestD) {
+                bestD = d
+                best = i
             }
         }
-        return null
+        return when (best) {
+            0 -> Badge.MUTE
+            1 -> Badge.SHRINK
+            2 -> Badge.CLOSE
+            else -> null
+        }
     }
 
     private fun drawBadge(canvas: Canvas, index: Int, active: Boolean, alpha: Float) {
@@ -345,15 +357,16 @@ class LightView(context: Context) : View(context) {
         val cy = box.centerY()
         val rr = box.width() / 2f
 
-        badgeBg.color = Color.argb((255 * 0.12f * alpha).toInt().coerceIn(0, 255), 255, 255, 255)
+        badgeBg.color = Color.argb((255 * 0.18f * alpha).toInt().coerceIn(0, 255), 255, 255, 255)
         canvas.drawCircle(cx, cy, rr, badgeBg)
 
         glyphPaint.style = Paint.Style.STROKE
-        glyphPaint.strokeWidth = dp(2.0f)
+        glyphPaint.strokeWidth = min(dp(2.4f), rr * 0.135f)
         glyphPaint.color = if (active) Color.rgb(0, 208, 154) else Color.WHITE
         glyphPaint.alpha = (255 * (if (active) 0.95f else 0.80f) * alpha).toInt().coerceIn(0, 255)
 
-        val g = dp(5.6f)
+        // 图形占圆直径的 0.55（旧版 0.40 显得圈大图小），窄面板时跟着半径一起缩
+        val g = min(dp(8.5f), rr * 0.55f)
         when (index) {
             0 -> { // 喇叭：静音时加一道斜杠
                 val p = Path()
@@ -451,7 +464,12 @@ class LightView(context: Context) : View(context) {
                         round -> if (held) host?.onExpand() else host?.onTapBody()
                         else -> {
                             val badge = badgeAt(e.x, e.y)
-                            if (badge != null) host?.onBadge(badge) else host?.onTapBody()
+                            when {
+                                // 长按「关闭本轮」= 彻底收灯（停服务 + 撤通知），短按仍只关本轮
+                                badge == Badge.CLOSE && held -> host?.onQuit()
+                                badge != null -> host?.onBadge(badge)
+                                else -> host?.onTapBody()
+                            }
                         }
                     }
                 }

@@ -17,6 +17,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowInsets
@@ -361,6 +363,17 @@ class OverlayService : Service(), LightView.Host {
         if (shown) runCatching { wm.updateViewLayout(view, lp) }
         savePos()
         view?.invalidate()
+    }
+
+    override fun onQuit() {
+        // 长按「关闭本轮」= 彻底收灯。先给一次重击振动，让手指知道这一下不是只关本轮
+        runCatching {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vm.defaultVibrator.vibrate(
+                VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE)
+            )
+        }
+        stopEverything()
     }
 
     override fun onTapBody() {
