@@ -179,6 +179,33 @@ AVD `t31`（API 35，1080×2340）上 `install -r` 两个 release 包均 Success
 - 出灯与状态：MVP 面板 `mAttrs={(40,240)(550x715)}`，通知「待机 · 点悬浮灯开始 25 分钟专注」；点灯体后 1 秒内通知变「专注中 · 24:58」。
 - **共存**：两版同时出灯时 `dumpsys window windows` 里 `Window{... com.aicu.tomato.light}` 与 `Window{... com.aicu.tomato.mvp}` 同时存在，互不冲突（各自 data 目录、通知渠道、图标）。
 
+## 许可（Apache License 2.0）
+
+本仓（含本安卓工程）采用 **Apache License 2.0**，与主仓 `aicu-ss` 同一许可、同一署名，英文全文见仓根 [`LICENSE`](../../../LICENSE)。
+
+```
+Copyright (c) 2026 悦和美物（YinHarmonoy，chider）
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+```
+
+改本工程文件即视为按 Apache 2.0 第 5 条向本项目提交贡献。
+
+**两件容易混的事**：
+
+- **许可**（Apache 2.0 + 上述署名）是本项目的法律条款，随分发附上；本 README 即为其在安卓工程侧的位置。
+- **控灯协议 v1**（`assets/protocol.html`）是设备/端之间的通信约定，不是许可。App 里「查看控灯协议 v1」入口现在指向后者。
+
+> 待办（下一版，本轮不改程序）：设置页再加一个「许可」入口显示 Apache 2.0 全文；固件仓的许可声明下一次修改时同步补上。
 ## 未做（二期）
 
 - 接母体 `LightPort` / 状态上报（当前完全离线自持）。协议与降级规则见 [`../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md`](../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md)。
