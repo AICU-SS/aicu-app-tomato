@@ -4,8 +4,9 @@
 但不是把 PC 版塞进模拟器：形态换成了 Android 系统自带的悬浮窗层。
 
 - 点一下灯 = 开始 25 分钟专注；点开始后**窗口里不再有任何控件**，只剩光晕与计时。
-- 单指拖动、双指捏合缩放（缩到 110dp 以下自动变圆灯，下限 56dp）。
-- 右上角三枚角标：**静音 / 缩成圆灯 / 关闭本轮**（PC 版红黄绿角标的语义重映射）。
+- 单指拖动；双指捏合缩放，或用**右下角抓手**单指缩放（缩到 110dp 以下自动变圆灯，下限 56dp；面板最大 360×480dp）。
+- 右上角三枚角标：**静音 / 缩成圆灯 / 关闭本轮**（PC 版红黄绿角标的语义重映射），半径按面板宽度自适应，命中区外扩到约 38dp 以适应触摸屏。
+- **贴边收灯条**：拖到屏幕左/右边缘收成竖条（46dp 宽），拖到上/下边缘收成横条；灯条保留玻璃底、状态色与呼吸光晕，点一下或长按即回面板，把它拖离贴着的那条边 30dp 以上也会自动还原面板。
 - 不透明度 30%–100% 可调；四态（待机 / 专注 / 休息 / 完成）都是自绘磨砂玻璃。
 - 熄屏停帧、计时不停；重新亮屏即恢复当前帧。
 
@@ -53,16 +54,16 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | 文件 | 职责 |
 |---|---|
 | `TomatoLight.kt` | 纯状态机与时间模型：`IDLE/FOCUS/BREAK/COMPLETED` + `spent/runStart`，暂停折进 `spent`；`elapsedRealtime()` 驱动，`Snapshot` 可存可恢复（重启判定 `now < runStart`） |
-| `Prefs.kt` | `SharedPreferences`：位置、尺寸、不透明度、圆灯态、上列 Snapshot 字段 |
+| `Prefs.kt` | `SharedPreferences`：位置、尺寸、不透明度、形态（`form`：面板/圆灯/竖条/横条）、灯条长度、上列 Snapshot 字段 |
 | `GlassPainter.kt` | 磨砂玻璃绘制：竖向渐变 `#1E2129→#0C0D10` + 64×64 噪点 tile + 1dp 白边 + 顶部内高光；`stageAccent` 四态强调色；`breath()` 0.3Hz（待机 0.12Hz） |
-| `LightView.kt` | 自绘视图：面板四态、圆灯态、角标、触摸分发（拖动 / 捏合 / 点按优先命中角标） |
+| `LightView.kt` | 自绘视图：`Form{PANEL,ROUND,BAR_V,BAR_H}` 四形态、角标（半径随面板宽自适应 + 5dp 命中外扩）、右下抓手、灯条绘制（横条 / 旋转 90° 的竖条）、触摸分发（拖动 / 抓手缩放 / 捏合 / 点按优先命中角标） |
 | `Synth.kt` | 运行时合成音效（`AudioTrack` PCM，不落音频文件）：投币音 800→1000Hz，完成音 21 音上行琶音 |
-| `OverlayService.kt` | 前台服务 + `TYPE_APPLICATION_OVERLAY` 窗口 + 100ms 驱动循环 + 常驻通知 + 熄屏停帧 + 位置尺寸落盘 + 边界夹取 |
+| `OverlayService.kt` | 前台服务 + `TYPE_APPLICATION_OVERLAY` 窗口 + 100ms 驱动循环 + 常驻通知 + 熄屏停帧 + 位置尺寸落盘 + 边界夹取 + `snapOrRelease()`（面板↔竖条/横条互转，含角落手势方向判定与 `barEdge` 记录） |
 | `SetupActivity.kt` | 授权引导页（纯代码 UI，无 XML 布局）：三项检查、不透明度 SeekBar、显示/收起、ROM 提示 |
 | `AndroidManifest.xml` | `specialUse` 前台服务类型 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE=pomodoro_timer_overlay` |
 | `res/drawable/ic_tomato.xml` | 应用图标与通知小图标（矢量，随 R8 后仍很小） |
 
-版本：`com.aicu.tomato.light` / versionName 0.1.1 / versionCode 1 / minSdk 31 / targetSdk 35。
+版本：`com.aicu.tomato.light` / versionName 0.1.2 / versionCode 2 / minSdk 31 / targetSdk 35。
 
 ## 已知限制（预期行为，不是 bug）
 
@@ -70,9 +71,10 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 2. **别的 App 可以把灯藏掉**：银行/支付类 App 会设 `HIDE_OVERLAY_WINDOWS`，进入这类页面临时看不到灯属正常。
 3. **锁屏与权限弹窗不显示**：系统层级高于悬浮窗，同样不做对抗。
 4. **常驻通知去不掉**：Android 不允许"长期后台计时却不显示通知"。要彻底退出请点通知里的「收灯」。
-5. **贴边收灯条不做**：手机上贴边会和系统返回手势打架，改用捏合缩圆灯。
+5. **贴边收灯条只做"贴边"，不做"自动隐藏"**：手指从屏幕边缘向里划仍会触发系统返回手势，所以灯条贴在左右边缘时会吃掉一部分手势区，长度上限压到 280dp，且可拖离边缘 30dp 以上还原面板。
 6. **圆灯形态没有角标**：缩成圆灯后三枚角标不画（会挤成一团），改用**长按 600ms 回面板**，短按仍是"点一下"语义。
-7. **模拟器不等于真机**：已在 Android 12（API 31、x86_64、1080×2340）模拟器跑通主流程，见下节；国产 ROM 的后台策略仍需真机复核。
+7. **灯条形态没有角标**：46dp 宽的条塞不下三枚角标，点一下（或长按）就回面板，静音/关闭在面板里点。
+8. **模拟器不等于真机**：已在 Android 12（API 31、x86_64、1080×2340）模拟器跑通主流程，见下节；国产 ROM 的后台策略仍需真机复核。
 
 ## 模拟器实测（Android 12 / API 31 / x86_64 / 1080×2340 / density 2.75）
 
@@ -106,8 +108,20 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | 11 | 下拉通知 | 文案随剩余时间变化，「收灯」能停服务并移除窗口 | ✅ |
 | 12 | 关闭本轮角标 | 回待机（灯还在），不是杀掉服务 | ✅ |
 | 13 | 休息 5 分钟到点 | 橙卡「完成」+ 完成音 + 计数 +1 | ✅ |
+| 14 | 触摸屏点三枚角标 | 角标随面板变大（上限半径 14dp），指腹能一次点中 | ✅（550×715 与 454×619 两种面板） |
+| 15 | 拖右下角抓手 | 单指连续改窗口宽高，最小 96dp 以下抓手失效 | ✅（550×715 → 454×619） |
+| 16 | 拖到屏幕上/下/左/右边缘 | 收成对应方向的灯条（46dp 厚、长度 150–280dp），保留状态色与呼吸 | ✅（右 127×715、左 127×619、下 550×127、上 454×127） |
+| 17 | 点一下灯条 | 回面板，尺寸取上次面板尺寸，位置围绕原灯条居中 | ✅ |
+| 18 | 把灯条拖离贴着的边 30dp 以上 | 自动还原成面板（角落贴双边时只看贴着的那条边） | ✅ |
 
-模拟器复现技巧（调试用）：`adb root` 后直接改 `/data/data/com.aicu.tomato.light/shared_prefs/tomato_light.xml` 的 `stage/spent/runStart` 再造临期快照，能免等 25 分钟验证状态迁移；`dumpsys notification --noredact` 抓通知文案；`dumpsys window windows` 看 `mAttrs` 与 `mFrame` 核对窗口实际位置。
+模拟器复现技巧（调试用）：`adb root` 后直接改 `/data/data/com.aicu.tomato.light/shared_prefs/tomato_light.xml` 的 `stage/spent/runStart` 再造临期快照，能免等 25 分钟验证状态迁移；`dumpsys notification --noredact` 抓通知文案；`dumpsys window windows` 看 `mAttrs` 与 `mFrame` 核对窗口实际位置（**`lp.y` 相对 app bounds，本机 `mAppBounds.top=136`，实际屏幕 y = lp.y + 136**）。
+
+第二轮实测（角标 / 抓手 / 贴边灯条）又抓到 1 个逻辑缺陷：
+
+| 现象 | 根因 | 修法 |
+|---|---|---|
+| 贴在上边缘的横条拖到屏幕中间也不还原面板 | 判"离边缘多远"取四条边的最小值，而贴角的灯条同时贴着两条边（左边 0），另一条边把还原拦住了 | 记 `barEdge`（0 左 / 1 右 / 2 上 / 3 下），只按"贴着的那条边"判断；重启后按落点离哪条边更近反推 |
+
 
 ## 未做（二期）
 

@@ -28,10 +28,15 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("opacity", 100)
         set(v) = sp.edit().putInt("opacity", v.coerceIn(30, 100)).apply()
 
-    /** 是否处于"圆灯"形态 */
-    var round: Boolean
-        get() = sp.getBoolean("round", false)
-        set(v) = sp.edit().putBoolean("round", v).apply()
+    /** 形态：PANEL / ROUND / BAR_V / BAR_H（贴边灯条也记住，重启就还是灯条） */
+    var form: String
+        get() = sp.getString("form", LightView.Form.PANEL.name) ?: LightView.Form.PANEL.name
+        set(v) = sp.edit().putString("form", v).apply()
+
+    /** 灯条长度（dp），贴边时记下来，还原时按原长度放回 */
+    var barLen: Int
+        get() = sp.getInt("barLen", 220)
+        set(v) = sp.edit().putInt("barLen", v).apply()
 
     fun saveState(light: TomatoLight) {
         val s = light.snapshot()

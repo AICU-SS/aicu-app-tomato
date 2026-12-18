@@ -19,6 +19,7 @@
 （暂无进行中条目；2026-12-18「README 增补节律评估节」已收工并入 §6 末尾记录）
 
 - [已收工] Doubao · 2026-12-18 · `html/android/tomato-light/**`（3 个 `.kt` 修复 + `README.md` 实测节）/ `html/README.md` / `html/CHANGELOG.md` / 本文件 · 安卓端第二原生形态**模拟器上机实测通过**：AVD `t31`（API 31 / x86_64 / 1080×2340）跑通出灯 → 开始 → 暂停 → 恢复 → 缩圆 → 长按回面板 → 拖动夹取 → 重启位置恢复 → 熄屏计时 → 专注→休息→完成 → 静音 → 收灯；**修掉 1 个致命崩溃**（`GlassPainter` 字段初始化顺序致 `Matrix.setScale` NPE）+ 4 个交互缺陷（拖动坐标系、位置不落盘、圆灯无出口、关闭语义）+ 边界夹取扣系统栏；release APK 重编 **59.2 KB / 60,613 字节**。过程与复现手法见 `html/CHANGELOG.md` 同日条与 `html/android/tomato-light/README.md`「模拟器实测」节
+- [已收工] Doubao · 2026-12-18 · `html/android/tomato-light/**`（4 个 `.kt` + `build.gradle.kts` 版本 0.1.2）/ 该目录 `README.md` / `html/README.md` / `html/CHANGELOG.md` · 安卓端**触摸化与形态细化**：右上角三枚角标半径 `9dp → min(14dp, 面板宽×0.072)`、命中区外扩 5dp（合计约 38dp）；新增右下 36dp 抓手单指缩放（550×715→454×619，双指捏合保留）；`Form{PANEL,ROUND,BAR_V,BAR_H}` 取代布尔圆灯态——贴左右边缘收 46dp 竖条、贴上下收横条（长 150–280dp，保留玻璃/状态色/呼吸，点一下回面板、拖离贴着那条边 30dp 还原），角落同时贴双边时按手势主方向判定；修「贴角灯条拖到屏幕中间不还原」（新增 `barEdge` 只判贴着的那条边）与 `showOverlay()` 里 `clampInto()` 早于 `shown=true` 的落位 bug。模拟器逐条通过（竖条 127×715 / 横条 550×127 / 454×127），圆灯视觉**按用户口径未改**；release APK 重编 **63.7 KB / 65,189 字节**。
 
 （此前：2026-12-17「使用说明移到页面末尾」条目已收工并入 §6 末尾记录）
 
