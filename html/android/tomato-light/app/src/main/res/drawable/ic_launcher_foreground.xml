@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 绿色圆环：外径 31、内径 24（环宽 7），落在自适应图标 66dp 安全区内 -->
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M54,23 a31,31 0 1,0 0,62 a31,31 0 1,0 0,-62 Z M54,30 a24,24 0 1,1 0,48 a24,24 0 1,1 0,-48 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="26"
+                android:startY="24"
+                android:endX="84"
+                android:endY="86">
+                <item android:offset="0" android:color="#FF7DFFCE" />
+                <item android:offset="0.45" android:color="#FF00D09A" />
+                <item android:offset="1" android:color="#FF009E7C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- 环内一道极淡的呼吸光弧，让纯环不至于像系统加载圈 -->
+    <path
+        android:pathData="M54,34 a20,20 0 0,1 14,6"
+        android:strokeColor="#4DDFFFF2"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round" />
+</vector>

@@ -43,7 +43,15 @@ class SetupActivity : Activity() {
             setBackgroundColor(Color.rgb(14, 17, 22))
         }
 
-        root.addView(title("番茄灯 · 安卓端"))
+        root.addView(title(getString(R.string.app_label) + " · 安卓端"))
+        root.addView(
+            TextView(this).apply {
+                text = "v" + BuildConfig.VERSION_NAME + "（" + BuildConfig.VERSION_CODE + "）· " + packageName
+                textSize = 12f
+                setTextColor(Color.rgb(0, 208, 154))
+                setPadding(0, 0, 0, dp(10))
+            }
+        )
         root.addView(
             hint(
                 "一盏常驻最前的专注灯：四态同 PC 版，点开始后不显示任何控件，只剩光晕与计时。" +
@@ -101,6 +109,17 @@ class SetupActivity : Activity() {
                 }
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) }
+        )
+
+        root.addView(
+            Button(this).apply {
+                text = "查看控灯协议 v1"
+                isAllCaps = false
+                setOnClickListener {
+                    startActivity(Intent(this@SetupActivity, ProtocolActivity::class.java))
+                }
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) }
         )
 
         root.addView(hint("怎么用：点一下灯 = 开始 25 分钟专注；专注中点一下 = 暂停 / 继续；右上角三枚角标分别是 静音 / 缩成圆灯 / 关闭本轮。"))

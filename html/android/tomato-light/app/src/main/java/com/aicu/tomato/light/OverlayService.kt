@@ -493,7 +493,7 @@ class OverlayService : Service(), LightView.Host {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return Notification.Builder(this, CH_ID)
-            .setSmallIcon(R.drawable.ic_tomato)
+            .setSmallIcon(R.drawable.ic_ring)
             .setContentTitle("番茄灯")
             .setContentText(text)
             .setOngoing(true)
@@ -501,7 +501,7 @@ class OverlayService : Service(), LightView.Host {
             .setContentIntent(open)
             .addAction(
                 Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_tomato),
+                    Icon.createWithResource(this, R.drawable.ic_ring),
                     "收灯",
                     stop
                 ).build()

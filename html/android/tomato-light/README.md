@@ -18,27 +18,46 @@
 
 工具链已装在 `C:\Users\load\Android\`（JDK 17 / commandline-tools 13114758 / platform-35 / build-tools 35.0.0 / Gradle 8.9）。
 
+### 两个 flavor：正式版 / MVP 演示版
+
+同一份源码出两个包，**包名不同，可以同时装在一台机器上**（各自的 data 目录、通知渠道、桌面图标互不干扰）：
+
+| flavor | applicationId | 桌面标签 | 说明 |
+|---|---|---|---|
+| `hw` | `com.aicu.tomato.light` | 番茄灯 | 正式版，后续接硬件 |
+| `mvp` | `com.aicu.tomato.mvp` | 番茄MVP | 纯本机演示版，**不含任何连硬件代码**，功能与当前完全一致 |
+
 ```
 cd html\android\tomato-light
-build.cmd
+C:\Users\load\Android\gradle\gradle-8.9\bin\gradle.bat --no-daemon assembleHwRelease assembleMvpRelease
 ```
 
-输出：`app\build\outputs\apk\release\app-release.apk`（**59.2 KB / 60,613 字节**，R8 + shrinkResources，用 debug 密钥签名，仅供自装）。
-增量构建约 27 秒，首次需拉依赖约 1.5 分钟。仓库 `.gitignore` 不跟踪 `app/build/`、`*.apk`。
+输出（R8 + shrinkResources，用 debug 密钥签名，仅供自装）：
 
-不想用 `build.cmd` 时手动等价：
+- 正式版：`app\build\outputs\apk\hw\release\app-hw-release.apk`（**73.1 KB / 74,811 字节**）
+- MVP：`app\build\outputs\apk\mvp\release\app-mvp-release.apk`（**73.1 KB / 74,839 字节**）
 
-```
-set JAVA_HOME=C:\Users\load\Android\jdk
-set ANDROID_HOME=C:\Users\load\Android\sdk
-C:\Users\load\Android\gradle\gradle-8.9\bin\gradle.bat --no-daemon assembleRelease
-```
+比 v0.1.4 的 65,981 字节涨约 9 KB，原因是内置了协议页：`assets/protocol.html`（约 9.5 KB 未压缩）+ `ProtocolActivity` + 自适应图标矢量。
+
+调试包换成 `assembleHwDebug` / `assembleMvpDebug`，路径在 `apk\<flavor>\debug\`。
+仓库 `.gitignore` 不跟踪 `app/build/`、`*.apk`。
 
 ## 装到手机
 
 ```
-C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\apk\release\app-release.apk
+:: 正式版
+C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\apk\hw\release\app-hw-release.apk
+:: MVP 演示版（可与上面共存）
+C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\apk\mvp\release\app-mvp-release.apk
 ```
+
+启动组件名注意：namespace 不变，所以 MVP 的 Activity 是 `com.aicu.tomato.mvp/com.aicu.tomato.light.SetupActivity`（包名与类名不同源，这是 flavor 只改 applicationId 的必然结果）。
+
+## 图标与协议页
+
+- **图标**：自适应图标（`mipmap-anydpi-v26/ic_launcher[_round]`），前景是绿色圆环（`drawable/ic_launcher_foreground.xml`，线性渐变 #7DFFCE→#00D09A→#009E7C，环宽 7/108），背景是径向深绿（`ic_launcher_background.xml`），另带 `ic_launcher_mono` 给 Android 13+ 主题图标。通知小图标是纯白环 `drawable/ic_ring.xml`（系统只取 alpha）。
+- **协议页**：`assets/protocol.html`（唯一副本，离线、无 JS），入口是引导页的「查看控灯协议 v1」按钮，由 `ProtocolActivity` 加载（WebView，禁 JS、禁文件访问）。同一份文件也可直接用浏览器打开。
+- **版本号**：引导页标题下方常显 `v0.2.0（5）· 包名`，协议页顶部也带版本。
 
 首次打开是**授权引导页**，三项必须逐项点亮（黄色✕ → 绿色✓）：
 
@@ -50,7 +69,7 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 
 国产 ROM 还要再手动开两处，**App 侧无法绕过**：小米/红米「后台弹出界面」；华为/荣耀「应用启动管理 → 手动管理」。
 
-## 代码结构（9 个文件，零第三方依赖，不引 Compose）
+## 代码结构（10 个文件，零第三方依赖，不引 Compose）
 
 | 文件 | 职责 |
 |---|---|
@@ -60,11 +79,16 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | `LightView.kt` | 自绘视图：`Form{PANEL,ROUND,BAR_V,BAR_H}` 四形态、角标（视觉 36dp / 命中 48dp / 图形占 0.55 / 圆心最近命中）、右下抓手、灯条绘制（横条 / 旋转 90° 的竖条）、触摸分发（拖动 / 抓手缩放 / 捏合 / 点按优先命中角标 / 长按关闭角标收灯） |
 | `Synth.kt` | 运行时合成音效（`AudioTrack` PCM，不落音频文件）：投币音 800→1000Hz，完成音 21 音上行琶音 |
 | `OverlayService.kt` | 前台服务 + `TYPE_APPLICATION_OVERLAY` 窗口 + 100ms 驱动循环 + 常驻通知 + 熄屏停帧 + 位置尺寸落盘 + 边界夹取 + `snapOrRelease()`（面板↔竖条/横条互转，含角落手势方向判定与 `barEdge` 记录） |
-| `SetupActivity.kt` | 授权引导页（纯代码 UI，无 XML 布局）：三项检查、不透明度 SeekBar、显示/收起、ROM 提示 |
+| `SetupActivity.kt` | 授权引导页（纯代码 UI，无 XML 布局）：版本号常显、三项检查、不透明度 SeekBar、显示/收起、协议入口、ROM 提示 |
+| `ProtocolActivity.kt` | 协议页：一个 WebView 加载 `assets/protocol.html`（禁 JS / 禁文件访问），约 50 行 |
+| `assets/protocol.html` | 控灯协议 v1 的**唯一副本**：命令语义、`mode` 表、前向兼容三铁律、固件 `strstr` 三红线、四级发现、降级表、三端适配 |
 | `AndroidManifest.xml` | `specialUse` 前台服务类型 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE=pomodoro_timer_overlay` |
-| `res/drawable/ic_tomato.xml` | 应用图标与通知小图标（矢量，随 R8 后仍很小） |
+| `res/drawable/ic_launcher_foreground.xml` | 图标前景：绿色圆环（渐变 #7DFFCE→#00D09A→#009E7C，环宽 7/108）+ 一道淡光弧 |
+| `res/drawable/ic_launcher_background.xml` / `ic_launcher_mono.xml` | 图标背景（径向深绿）/ Android 13+ 主题图标单色层 |
+| `res/drawable/ic_ring.xml` | 通知小图标：纯白环（系统只取 alpha） |
+| `res/mipmap-anydpi-v26/ic_launcher[_round].xml` | 自适应图标声明（含 monochrome） |
 
-版本：`com.aicu.tomato.light` / versionName 0.1.4 / versionCode 4 / minSdk 31 / targetSdk 35 / release 65,981 字节（64.4 KB）。
+版本：两个 flavor 共用 versionName 0.2.0 / versionCode 5 / minSdk 31 / targetSdk 35；release 正式版 74,811 字节、MVP 74,839 字节（均 73.1 KB）。hw=`com.aicu.tomato.light`，mvp=`com.aicu.tomato.mvp`，可共存安装。
 
 ## 已知限制（预期行为，不是 bug）
 
@@ -144,6 +168,16 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 
 验证：把 `stage` 手改成 `FOCUS_V2`（模拟未来版本写入）后重启 → 面板回到 25:00 待机，位置/尺寸原样，`logcat -b crash` 空；点静音角标后 `muted=true` 落盘；静音态长按关闭 900ms → 悬浮窗消失、本包 `ServiceRecord` 0、通知清零、无崩溃。
 
+
+### 第五轮实测（v0.2.0 图标 / 协议页 / 双 flavor 共存）
+
+AVD `t31`（API 35，1080×2340）上 `install -r` 两个 release 包均 Success，`pm list packages` 同时存在 `com.aicu.tomato.light` 与 `com.aicu.tomato.mvp`：
+
+- 应用抽屉：两枚完全相同的绿色圆环图标并排，标签「番茄M…」与「番茄灯」可区分（`SetupActivity` 的 `android:label` 专门缩短为 `番茄MVP`，桌面只放得下 4 字）。
+- 设置页：标题「番茄灯 MVP · 安卓端」，其下绿色小字 `v0.2.0（5）· com.aicu.tomato.mvp`，三项授权、不透明度滑杆、三按钮。
+- 协议页：「查看控灯协议 v1」→ 环 logo + 标题 + 「协议版本 v1」+ 各节渲染正常，`pre` 块横向可滚。
+- 出灯与状态：MVP 面板 `mAttrs={(40,240)(550x715)}`，通知「待机 · 点悬浮灯开始 25 分钟专注」；点灯体后 1 秒内通知变「专注中 · 24:58」。
+- **共存**：两版同时出灯时 `dumpsys window windows` 里 `Window{... com.aicu.tomato.light}` 与 `Window{... com.aicu.tomato.mvp}` 同时存在，互不冲突（各自 data 目录、通知渠道、图标）。
 
 ## 未做（二期）
 

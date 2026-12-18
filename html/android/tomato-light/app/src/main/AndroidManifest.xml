@@ -15,21 +15,28 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/ic_tomato"
-        android:roundIcon="@drawable/ic_tomato"
-        android:label="番茄灯"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_label"
         android:supportsRtl="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
             android:name=".SetupActivity"
             android:exported="true"
+            android:label="@string/launcher_label"
             android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 协议页：读 assets/protocol.html，纯本地，不联网 -->
+        <activity
+            android:name=".ProtocolActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize" />
 
         <service
             android:name=".OverlayService"

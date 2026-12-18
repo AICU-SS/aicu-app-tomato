@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>番茄灯 · 控灯协议 v1</title>
+<style>
+  :root{
+    --bg:#08110e; --panel:#0f1d18; --line:#1d322b;
+    --ink:#e6f2ec; --dim:#8fa9a0; --acc:#00d09a; --acc2:#7dffce;
+    --warn:#fdcb6e; --bad:#e87858;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; padding:28px 20px 56px;
+    background:radial-gradient(120% 80% at 50% 0%,#10241e 0%,var(--bg) 60%) no-repeat, var(--bg);
+    color:var(--ink);
+    font:15px/1.75 -apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  .ring{
+    width:64px;height:64px;margin:6px auto 18px;border-radius:50%;
+    background:conic-gradient(from 210deg,#7dffce,#00d09a,#009e7c,#7dffce);
+    -webkit-mask:radial-gradient(circle,transparent 56%,#000 58%);
+            mask:radial-gradient(circle,transparent 56%,#000 58%);
+    animation:breathe 4s ease-in-out infinite;
+  }
+  @keyframes breathe{0%,100%{opacity:.55;transform:scale(.97)}50%{opacity:1;transform:scale(1.03)}}
+  h1{font-size:21px;font-weight:500;letter-spacing:.5px;text-align:center;margin:0 0 6px}
+  .sub{text-align:center;color:var(--dim);font-size:12.5px;margin:0 0 30px}
+  h2{font-size:15px;font-weight:600;color:var(--acc2);margin:34px 0 10px;padding-left:10px;border-left:3px solid var(--acc)}
+  p{margin:8px 0}
+  code{background:#132a23;color:#b8f5dd;padding:1px 5px;border-radius:4px;font-size:13px}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:12.5px;line-height:1.6}
+  pre code{background:none;padding:0;color:#cfe9df}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  .k{color:var(--acc)}
+  .warn{color:var(--warn)}
+  .bad{color:var(--bad)}
+  ul{padding-left:20px;margin:8px 0}
+  li{margin:5px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+  .foot{margin-top:44px;padding-top:14px;border-top:1px solid var(--line);color:var(--dim);font-size:12px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="ring"></div>
+<h1>番茄灯 · 控灯协议</h1>
+<p class="sub">语义一份 · 传输三份 &nbsp;|&nbsp; 协议版本 v1 &nbsp;|&nbsp; 文档随 App 2.x 发行</p>
+
+<h2>0. 一句话原则</h2>
+<p>命令的<b>语义只有一份</b>（本文），<b>传输各有三份实现</b>（HTML 页 / PC 端 / Android 端）。三个端互不 import 代码，只共同遵守这张表。改语义要先改本文，再改三端。</p>
+
+<h2>1. 只发一条命令</h2>
+<p>当前只定义 <code>CMD_SET_MODE</code>（固件值 <code>0x01</code>）。其它命令（阈值、ARM、PING）本协议暂不使用。</p>
+<pre><code>POST /api/aicu/cmd
+Content-Type: application/json
+
+{ "cmd": 1, "mode": 1, "duration_sec": 1500, "v": 1, "id": "a1b2c3" }</code></pre>
+
+<table>
+  <tr><th>字段</th><th>必填</th><th>含义</th></tr>
+  <tr><td><code>cmd</code></td><td>是</td><td>命令码，整数，<b>永远只发一位数</b></td></tr>
+  <tr><td><code>mode</code></td><td>是</td><td>0–3，见下表</td></tr>
+  <tr><td><code>duration_sec</code></td><td>否</td><td>相对时长（秒），只发"还剩多久"，不发绝对时刻</td></tr>
+  <tr><td><code>v</code></td><td>否</td><td>协议版本，缺省按 1</td></tr>
+  <tr><td><code>id</code></td><td>否</td><td>幂等号，同一 <code>id</code> 在 30 秒内重复到达，固件只执行一次</td></tr>
+  <tr><td><code>src</code></td><td>否</td><td>来源标记（html / pc / android），仅供日志</td></tr>
+</table>
+
+<h2>2. mode 取值</h2>
+<table>
+  <tr><th>值</th><th>态</th><th>灯效（期望）</th></tr>
+  <tr><td>0</td><td>IDLE 待机</td><td>绿色呼吸，0.3Hz</td></tr>
+  <tr><td>1</td><td>FOCUS 专注</td><td>绿色常亮</td></tr>
+  <tr><td>2</td><td>BREAK 休息</td><td>暖黄慢呼吸</td></tr>
+  <tr><td>3</td><td>COMPLETED 完成</td><td>橙色闪三次后回 IDLE</td></tr>
+  <tr><td>4+</td><td>未定义</td><td>固件按 0 处理，不报错</td></tr>
+</table>
+
+<h2>3. 前向兼容三条铁律</h2>
+<div class="card">
+<ul>
+  <li><b>只加不改</b>：新字段只能新增，不能改旧字段的类型与含义；旧字段不能删。</li>
+  <li><b>不认识就忽略</b>：收到未知字段一律跳过，不得报错、不得中断处理。</li>
+  <li><b>枚举只追加</b>：<code>mode</code> 的新值只能往后排，不能重排已有值。</li>
+</ul>
+</div>
+
+<h2>4. 固件解析红线（血泪）</h2>
+<p>固件当前用 <code>strstr</code> 做子串匹配，不是真正的 JSON 解析，所以命令必须避开下面三种写法：</p>
+<table>
+  <tr><th>红线</th><th>反例</th><th>正确写法</th></tr>
+  <tr><td>命令码只发一位数或 <code>0x0N</code></td><td><span class="bad">"cmd":12</span> 会命中 <code>"cmd":1</code></td><td><code>"cmd":1</code></td></tr>
+  <tr><td>字符串值不得撞已有 token</td><td><span class="bad">"src":"ARM"</span> 会被当成 <code>CMD_ARM</code></td><td><code>"src":"android"</code></td></tr>
+  <tr><td>数字之间不要形成子串</td><td><span class="bad">1500</span> 与 <span class="bad">150</span> 同时出现</td><td>一次只发一个时长</td></tr>
+</table>
+
+<h2>5. 怎么找到灯（四级发现）</h2>
+<ol>
+  <li><b>缓存 IP</b>：上次连上的地址直接试，3 秒超时。</li>
+  <li><b>mDNS</b>：查 <code>_aicu-lamp._tcp</code>，2 秒。</li>
+  <li><b>UDP 广播</b>：向 <code>40404</code> 端口发 <code>AICU?</code>，等回包里的 IP。</li>
+  <li><b>手填</b>：以上都失败，让用户输一次地址。</li>
+</ol>
+<p>四级都失败时<b>不报错弹窗</b>，只在界面上显示一个"未连接"小点，灯照常按本地计时工作。</p>
+
+<h2>6. 降级表</h2>
+<table>
+  <tr><th>情形</th><th>行为</th></tr>
+  <tr><td>灯不在线</td><td>本地照常计时，仅显示未连接</td></tr>
+  <tr><td>请求超时（3s）</td><td>重试一次，仍失败则静默放弃</td></tr>
+  <tr><td>返回 400 <code>unknown_cmd</code></td><td>停止本次会话的灯控，标注"固件版本较旧"</td></tr>
+  <tr><td>返回 400 <code>bad_mode</code></td><td>降到 <code>mode=0</code> 再发一次</td></tr>
+  <tr><td>返回 5xx</td><td>视同离线，不重试</td></tr>
+  <tr><td>能力表 <code>caps</code> 缺某命令</td><td>该命令整体不启用</td></tr>
+  <tr><td>同一 <code>id</code> 重复</td><td>固件幂等，30 秒窗口内只执行一次</td></tr>
+</table>
+
+<h2>7. 三端适配清单</h2>
+<table>
+  <tr><th>端</th><th>传输</th><th>注意</th></tr>
+  <tr><td>HTML 页</td><td><code>fetch</code> POST</td><td>会被 CORS 挡，需要灯侧带 <code>Access-Control-Allow-Origin</code></td></tr>
+  <tr><td>PC 端（exe）</td><td>WinHTTP / 原始 socket</td><td>无第三方库，手写一段最小的 POST 即可</td></tr>
+  <tr><td>Android</td><td><code>HttpURLConnection</code></td><td>targetSdk 36 起要申请本地网络权限；明文 HTTP 要放开 <code>cleartext</code></td></tr>
+</table>
+
+<h2>8. 版本与演进</h2>
+<ul>
+  <li>协议版本只在<b>不兼容</b>时进位；加字段不进位。</li>
+  <li>能力协商走 <code>caps</code> 字段：固件回自己支持的命令与模式集合，客户端据此裁剪界面。</li>
+  <li>任何一端遇到比自己新的 <code>v</code>，按"只读已知字段、其余忽略"处理，不得拒绝启动。</li>
+</ul>
+
+<p class="foot">
+  本页随 App 内置（<code>assets/protocol.html</code>），离线可读，不联网、不统计。<br />
+  完整决策过程见仓库 <code>doc/🟠-decision/14-灯控端口规约-三端传输抽象.md</code>。
+</p>
+
+</body>
+</html>

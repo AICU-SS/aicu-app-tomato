@@ -144,8 +144,7 @@
 
 ### 📱 Android 端原生悬浮灯（`android/tomato-light/`，2026-12-18 方案 → 代码已落）
 
-**定位**：与 `pc/tomato-light-mvp/` **同级**的第二个原生形态。用户口径：不贴状态栏，始终在最前、可拖动、可缩放、可关闭、带透明度。方案与边界见 [`../doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md`](../doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md)。
-**代码已落并在 Android 12（API 31）模拟器实测通过，release APK 64.4 KB（65,981 字节，2026-12-19 v0.1.4；角标触摸化放大 + 长按关闭角标彻底收灯 + 快照 stateSchema 兼容，见该目录 README「模拟器实测」）**。
+**代码已落并在 Android 12/15（API 31/35）模拟器实测通过。2026-12-19 v0.2.0 拆成两个 flavor 出双包：正式版 `app-hw-release.apk` 73.1 KB（74,811 字节，`com.aicu.tomato.light`）、MVP 演示版 `app-mvp-release.apk` 73.1 KB（74,839 字节，`com.aicu.tomato.mvp`，**不含任何连硬件代码**），包名不同可同机共存；本轮补齐绿色圆环自适应图标 + 内置控灯协议 v1 页 + 界面版本号，详见该目录 README**。
 
 | 维度 | 结论 |
 |---|---|
@@ -155,10 +154,10 @@
 | 模糊 | 两级降级：L1 伪磨砂（默认唯一主力，与 PC `draw_glass()` 同参数）+ L2 纯半透明（不透明度 <60% 或省电模式）。**系统 blur（L0）经用户拍板不做**，因此不接 `isCrossWindowBlurEnabled`；**不采屏**（不用 MediaProjection） |
 | 版本 | **minSdk 31（Android 12）**——不是为吃系统模糊，而是砍掉旧版通知/前台服务双分支 |
 | 与 PC 差异 | 贴边收条**改为收灯条**（左右→46dp 竖条、上下→横条，保留玻璃/状态色/呼吸，点一下回面板，拖离 30dp 还原）；红黄绿角标语义重映射为 静音 / 缩圆灯 / 关闭本轮，角标视觉 36dp、命中 48dp；**长按关闭角标 = 彻底收灯**；右下角抓手单指缩放（双指捏合同样保留） |
-| 边界 | 别的 App 可 `HIDE_OVERLAY_WINDOWS` 主动隐藏悬浮窗（银行/支付），锁屏与权限弹窗也不显示——属预期，不是 bug |
-| 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，实测 release APK **64.4 KB / 65,981 字节**（v0.1.4，R8 + shrinkRes 后）；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort`（协议见 `doc/🟠-decision/14`，权限边界见 `doc/🟠-decision/15`，下一版候选见 `doc/🟠-decision/16`，下一版候选见 `doc/🟠-decision/16`） |
+| 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，实测 release APK **73.1 KB / 74,811 字节**（v0.2.0 `hw`，R8 + shrinkRes 后；MVP flavor 74,839 字节）；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort`（协议见 `doc/🟠-decision/14`，权限边界见 `doc/🟠-decision/15`，下一版候选见 `doc/🟠-decision/16`） |
+| 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，实测 release APK **73.1 KB / 74,811 字节**（v0.2.0 hw，R8 + shrinkRes 后；MVP flavor 74,839 字节）；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort`（协议见 `doc/🟠-decision/14`，权限边界见 `doc/🟠-decision/15`，下一版候选见 `doc/🟠-decision/16`，下一版候选见 `doc/🟠-decision/16`） |
 
-**构建前置（已就位，2026-12-18 实测）**：JDK 17.0.21.1（Temurin）、commandline-tools 13114758、`platforms;android-35` / `build-tools;35.0.0` / `platform-tools`、Gradle 8.9，全在 `C:\Users\load\Android\`。`build.cmd` 自带这些路径，双击即出 `app/build/outputs/apk/release/app-release.apk`（增量 27s，冷启约 1.5min）。**不要求 Android Studio**。
+**构建前置（已就位，2026-12-18 实测）**：JDK 17.0.21.1（Temurin）、commandline-tools 13114758、`platforms;android-35` / `build-tools;35.0.0` / `platform-tools`、Gradle 8.9，全在 `C:\Users\load\Android\`。`build.cmd` 自带这些路径，双击出 `app\build\outputs\apk\hw\release\app-hw-release.apk` 与 `...\mvp\release\app-mvp-release.apk` 两个包（增量约 27s，冷启约 1.5min；改单包用 `assembleHwRelease` / `assembleMvpRelease`）。**不要求 Android Studio**。
 **已拍板项**（2026-12-18）：Q1 本机出 APK / Q2 minSdk 31 / Q3 不做系统真模糊。Q4–Q6 按倾向先实现（圆灯 72dp、下限 56dp；关闭=只关本轮回待机；knowledge 教案另开一轮）。
 
 ### ✅ 已落地（2026-12-17，P1–P9 核心层 + Web 调试台 P7）
@@ -258,8 +257,8 @@ tomato/html/
 ├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格 + 改造边界（README.md / RECORD-SPEC.md / CUSTOM-SPEC.md）
 ├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）+ 平台 API 控制台（method-api.html/js + method-client.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）+ method-daemon.js（番茄工作法母体 PC 局域网宿主；运行数据 pc/data/ 不入库）
-│                       └ tomato-light-mvp/ ← 🖥️ PC 端**原生 exe**形态（纯 Win32/GDI 单文件，复刻 v0.0.0-mvp 固件显示与状态机；不依赖 Node、不接总线）
-├── android/        ← 📱 安卓端**原生悬浮灯**形态（与 pc/ 同级；Kotlin 单模块零依赖，release APK 59.2 KB，模拟器实测通过，见 doc/🟠-decision/13）
+├── android/        ← 📱 安卓端**原生悬浮灯**形态（与 pc/ 同级；Kotlin 单模块零依赖，release APK 73.1 KB，`hw` / `mvp` 双包可共存，图标 / 协议页 / 版本号齐备，见 doc/🟠-decision/13）
+├── android/        ← 📱 安卓端**原生悬浮灯**形态（与 pc/ 同级；Kotlin 单模块零依赖，release APK 73.1 KB、hw/mvp 双包可共存，图标/协议页/版本号齐备，见 doc/🟠-decision/13）
 │                       └ tomato-light/ ← 悬浮窗 + 自绘玻璃 + 前台服务 + 授权引导页；不接母体，二期接 LightPort
 ├── tests/          ← 36 个 Node 测试套件（718 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）

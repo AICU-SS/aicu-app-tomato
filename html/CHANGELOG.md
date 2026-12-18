@@ -2,6 +2,19 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-19 安卓端 v0.2.0：绿色圆环图标 + 内置控灯协议页 + 界面版本号 + `hw`/`mvp` 双包可共存
+
+用户口径：「用绿色圆环做安装包图标、启动器图标、App 图标，把协议放到 html 文档里，程序里放版本号，拿这个图标加协议做一个 MVP 版本；这一版不要任何连接硬件的功能，只实现当前功能；MVP 要操作跟手、反应迅速、带版本号、带授权、代码量小；MVP 要能和连硬件版本一起装到同一台机器上」。
+
+- **图标全部换绿色圆环（手写 vector，不引位图）**：`ic_launcher_foreground.xml` 是 108dp 画布上外径 31 / 内径 24 的环（线性渐变 `#7DFFCE → #00D09A → #009E7C`）加一道 3.5dp 的 `#4DFFF2` 呼吸光弧；`ic_launcher_background.xml` 径向深绿底（`#10241E → #08110E`）；`mipmap-anydpi-v26/ic_launcher[_round].xml` 组装 adaptive-icon 并挂 `ic_launcher_mono.xml` 作 Android 13+ 主题图标单色层；通知小图标新建 `ic_ring.xml`（24dp 纯白实心环，系统只取 alpha），`OverlayService` 两处 `R.drawable.ic_tomato` 改 `ic_ring`，旧 `ic_tomato.xml` 删除。
+- **协议进 App 且只有一份**：`app/src/main/assets/protocol.html`（深绿玻璃风、环 logo 带呼吸、离线无 JS、8 节：一句话原则 / 只发一条命令 / `mode` 值表 / 前向兼容三铁律 / 固件 `strstr` 三红线 / 四级发现 / 7 行降级表 / 三端适配 / 版本与演进），内容取自 `doc/🟠-decision/14`。**这份 assets 文件同时就是交付给用户的 HTML 文档**，不再另存副本，避免双份漂移。
+- **协议页**：新增 `ProtocolActivity.kt`（约 50 行，`WebView` 关 JS、关 `allowFileAccess`/`allowContentAccess`，`loadUrl("file:///android_asset/protocol.html")`），清单里 `exported="false"`（`adb am start` 会被拒，只能从界面进）。
+- **版本号常显**：开 `buildFeatures { buildConfig = true }`；`versionCode` 4→5、`versionName` 0.1.4→0.2.0；设置页标题下加绿色行 `v0.2.0（5）· 包名`。
+- **双 flavor 共存（关键判断）**：当前并不存在任何"连硬件"代码（固件 `c6/main.ino` 只把 `mode` 打进串口日志），所以 MVP 与正式版功能等价，差异只在包名与标识。为避免复制第二份工程，用 product flavor 分 `hw` / `mvp`——**共用一份源码、两个 `applicationId`**（两套 data 目录、两条通知渠道、两个桌面图标，可同机共存）：`hw`→`com.aicu.tomato.light` / 桌面名「番茄灯」；`mvp`→`com.aicu.tomato.mvp` / 桌面名「番茄MVP」（桌面只放得下 4 字，刻意缩短以便与正式版区分）。构建任务随之改名 `assembleHwRelease` / `assembleMvpRelease`，`build.cmd` 已同步一次出两个包。
+- **产物**：`app-hw-release.apk` **74,811 字节（73.1 KB）**、`app-mvp-release.apk` **74,839 字节（73.1 KB）**；比 v0.1.4 的 65,981 涨约 9 KB，全部是协议页 + 协议页 Activity + 图标矢量。
+- **上机（AVD `t31` / API 35 / 1080×2340）**：两包 `install -r` 均 Success，`pm list packages` 同时存在两个包名；应用抽屉两枚相同绿环、标签「番茄M…」与「番茄灯」可辨；设置页显示 `v0.2.0（5）· com.aicu.tomato.mvp`；协议页正常渲染；点灯体 1 秒内通知变「专注中 · 24:58」；两版同时出灯时 `dumpsys window` 里两个 overlay 窗口并存。
+- **过程中的坑**：①先启模拟器再跑 Gradle → Kotlin daemon 报 `Could not create the Java Virtual Machine`（内存争抢），解法是**先 `adb emu kill` 再编译**、`-Xmx` 降到 900m；②MVP 的 `am start` 组件名是 `com.aicu.tomato.mvp/com.aicu.tomato.light.SetupActivity`（flavor 只改 applicationId，namespace 不变）；③照截图目测坐标点按钮屡次点空，改用 `uiautomator dump` 取 `bounds` 算中心才准。
+
 ## 2026-12-19 安卓端 v0.1.4：向后兼容三处收口 + 静音态不振动 + 后续版本候选池
 
 用户口径：「按你的建议改，然后回灌 readme 知识库 push」。即把上一轮体检表里"建议修但没动"的四条按建议处理完。
