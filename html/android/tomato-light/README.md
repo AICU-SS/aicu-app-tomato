@@ -64,7 +64,7 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | `AndroidManifest.xml` | `specialUse` 前台服务类型 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE=pomodoro_timer_overlay` |
 | `res/drawable/ic_tomato.xml` | 应用图标与通知小图标（矢量，随 R8 后仍很小） |
 
-版本：`com.aicu.tomato.light` / versionName 0.1.3 / versionCode 3 / minSdk 31 / targetSdk 35。
+版本：`com.aicu.tomato.light` / versionName 0.1.4 / versionCode 4 / minSdk 31 / targetSdk 35 / release 65,981 字节（64.4 KB）。
 
 ## 已知限制（预期行为，不是 bug）
 
@@ -135,6 +135,15 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 
 验证：454×619 与 471×631 两种面板下角标明显变大且不误触发；点静音正确切换（喇叭图标在"有声/静音"两态间变化）；短按关闭角标只回待机、窗口与通知都在；长按关闭角标 600ms → 窗口消失、`NotificationRecord` 计数 0、`ServiceRecord` 计数 0，再点桌面图标能重新出灯并恢复原位置形态。
 
+第四轮实测（v0.1.4 向后兼容三处修正）：
+
+| 现象 | 根因 | 修法 |
+|---|---|---|
+| 读到不认识的 `stage` 会把整条快照丢掉，等于连灯的位置、尺寸、静音一起没了 | `loadState()` 里 `Stage.valueOf` 失败直接 `return null` | 快照写 `stateSchema=1`；未知枚举名退回 `IDLE`、只把计时归零，`muted`/`completed` 照常恢复；快照版本比本包新时按"没有"处理 |
+| 静音态长按收灯仍会振一下，"静音"名不副实 | 振动没看 `muted` | `onQuit()` 加 `if (light?.muted != true)`，静音即不震 |
+
+验证：把 `stage` 手改成 `FOCUS_V2`（模拟未来版本写入）后重启 → 面板回到 25:00 待机，位置/尺寸原样，`logcat -b crash` 空；点静音角标后 `muted=true` 落盘；静音态长按关闭 900ms → 悬浮窗消失、本包 `ServiceRecord` 0、通知清零、无崩溃。
+
 
 ## 未做（二期）
 
@@ -144,3 +153,4 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 - 开机自恢复（本轮移除了 `RECEIVE_BOOT_COMPLETED`，不留空权限）。
 - 长休、每 4 个番茄的长休节拍、专注力档位（P9 那套在 `core/`，不在本期）。
 - 系统真模糊（若未来 Android 开放跨窗口 blur 给三方悬浮窗，再评估）。
+- 下一版候选功能（固件灯效映射、真发命令、长休息、统计、小部件等）见 [`../../doc/🟠-decision/16-后续版本功能路线-候选池.md`](../../doc/🟠-decision/16-后续版本功能路线-候选池.md)——是候选池，不是承诺。

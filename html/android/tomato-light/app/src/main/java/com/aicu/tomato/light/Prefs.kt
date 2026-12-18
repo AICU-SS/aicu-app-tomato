@@ -41,6 +41,7 @@ class Prefs(ctx: Context) {
     fun saveState(light: TomatoLight) {
         val s = light.snapshot()
         sp.edit()
+            .putInt("stateSchema", STATE_SCHEMA)
             .putString("stage", s.stage.name)
             .putLong("spent", s.spent)
             .putLong("runStart", s.runStart)
@@ -53,7 +54,23 @@ class Prefs(ctx: Context) {
 
     fun loadState(): TomatoLight.Snapshot? {
         val name = sp.getString("stage", null) ?: return null
-        val stage = runCatching { Stage.valueOf(name) }.getOrNull() ?: return null
+        // 快照版本：比自己新（未来版本写的）宁可当没有，避免按旧语义误读字段
+        val schema = sp.getInt("stateSchema", 0)
+        if (schema > STATE_SCHEMA) return null
+        val stage = runCatching { Stage.valueOf(name) }.getOrNull()
+        if (stage == null) {
+            // 未知 stage（旧包/新包写入的枚举名变了）：不再整条丢弃——
+            // 只把计时归零退回 IDLE，静音与历史完成数照常恢复
+            return TomatoLight.Snapshot(
+                stage = Stage.IDLE,
+                spent = 0L,
+                runStart = 0L,
+                completed = sp.getInt("completed", 0),
+                muted = sp.getBoolean("muted", false),
+                lastRemain = TomatoLight.FOCUS_MS,
+                savedAt = sp.getLong("savedAt", 0L)
+            )
+        }
         return TomatoLight.Snapshot(
             stage = stage,
             spent = sp.getLong("spent", 0L),
@@ -63,5 +80,10 @@ class Prefs(ctx: Context) {
             lastRemain = sp.getLong("lastRemain", TomatoLight.FOCUS_MS),
             savedAt = sp.getLong("savedAt", 0L)
         )
+    }
+
+    companion object {
+        /** 状态机快照的键集合版本。加键/改语义时 +1，并在 loadState 里按版本分支。 */
+        const val STATE_SCHEMA = 1
     }
 }

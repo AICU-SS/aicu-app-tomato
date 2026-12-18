@@ -366,8 +366,9 @@ class OverlayService : Service(), LightView.Host {
     }
 
     override fun onQuit() {
-        // 长按「关闭本轮」= 彻底收灯。先给一次重击振动，让手指知道这一下不是只关本轮
-        runCatching {
+        // 长按「关闭本轮」= 彻底收灯。非静音时给一次短振动，让手指知道这一下不是只关本轮；
+        // 静音态下用户明确表达了"别出声"，振动同理省掉（设置页的喇叭角标就是这条开关）
+        if (light?.muted != true) runCatching {
             val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
             vm.defaultVibrator.vibrate(
                 VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE)

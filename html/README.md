@@ -145,7 +145,7 @@
 ### 📱 Android 端原生悬浮灯（`android/tomato-light/`，2026-12-18 方案 → 代码已落）
 
 **定位**：与 `pc/tomato-light-mvp/` **同级**的第二个原生形态。用户口径：不贴状态栏，始终在最前、可拖动、可缩放、可关闭、带透明度。方案与边界见 [`../doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md`](../doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md)。
-**代码已落并在 Android 12（API 31）模拟器实测通过，release APK 64.3 KB（65,793 字节，2026-12-19 v0.1.3；角标触摸化放大 + 长按关闭角标彻底收灯，见该目录 README「模拟器实测」）**。
+**代码已落并在 Android 12（API 31）模拟器实测通过，release APK 64.4 KB（65,981 字节，2026-12-19 v0.1.4；角标触摸化放大 + 长按关闭角标彻底收灯 + 快照 stateSchema 兼容，见该目录 README「模拟器实测」）**。
 
 | 维度 | 结论 |
 |---|---|
@@ -156,7 +156,7 @@
 | 版本 | **minSdk 31（Android 12）**——不是为吃系统模糊，而是砍掉旧版通知/前台服务双分支 |
 | 与 PC 差异 | 贴边收条**改为收灯条**（左右→46dp 竖条、上下→横条，保留玻璃/状态色/呼吸，点一下回面板，拖离 30dp 还原）；红黄绿角标语义重映射为 静音 / 缩圆灯 / 关闭本轮，角标视觉 36dp、命中 48dp；**长按关闭角标 = 彻底收灯**；右下角抓手单指缩放（双指捏合同样保留） |
 | 边界 | 别的 App 可 `HIDE_OVERLAY_WINDOWS` 主动隐藏悬浮窗（银行/支付），锁屏与权限弹窗也不显示——属预期，不是 bug |
-| 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，实测 release APK **64.3 KB / 65,793 字节**（v0.1.3，R8 + shrinkRes 后）；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort`（协议见 `doc/🟠-decision/14`，权限边界见 `doc/🟠-decision/15`） |
+| 工程 | Kotlin 单模块、零第三方依赖、不引 Compose，实测 release APK **64.4 KB / 65,981 字节**（v0.1.4，R8 + shrinkRes 后）；一期离线自持（`SharedPreferences`），不接母体，二期接 `LightPort`（协议见 `doc/🟠-decision/14`，权限边界见 `doc/🟠-decision/15`，下一版候选见 `doc/🟠-decision/16`，下一版候选见 `doc/🟠-decision/16`） |
 
 **构建前置（已就位，2026-12-18 实测）**：JDK 17.0.21.1（Temurin）、commandline-tools 13114758、`platforms;android-35` / `build-tools;35.0.0` / `platform-tools`、Gradle 8.9，全在 `C:\Users\load\Android\`。`build.cmd` 自带这些路径，双击即出 `app/build/outputs/apk/release/app-release.apk`（增量 27s，冷启约 1.5min）。**不要求 Android Studio**。
 **已拍板项**（2026-12-18）：Q1 本机出 APK / Q2 minSdk 31 / Q3 不做系统真模糊。Q4–Q6 按倾向先实现（圆灯 72dp、下限 56dp；关闭=只关本轮回待机；knowledge 教案另开一轮）。
