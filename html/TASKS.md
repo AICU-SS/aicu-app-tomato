@@ -438,3 +438,9 @@
   - 按用户澄清：用户打开 `html/web/method-api.html` 先看到置顶的主工作流五步，不需要先读长说明；使用说明（工作流 / 传感器 / 如何工作更高效）从原文首折叠块移到页面末尾 `<section id="usage-guide">`，顶部工作流区保留锚点链接 `#usage-guide`。
   - `html/tests/test_method_platform.js` P5 补静态检查：使用说明位于连接区之后、顶部存在 `href="#usage-guide"` 锚点；`node tests/run_all.js` **36 套 718/718 全绿**，`node web/build.js --check` 一致。
   - 同步 `html/README.md` 描述；本文件 §0 收工转 §6。
+
+- **2026-12-18**：**番茄灯 MVP 的 PC 原生 exe 形态落仓**（Doubao，新增 `pc/tomato-light-mvp/`，未动 core/web/fw）。
+  形态：纯 Win32 + GDI + PlaySound 单文件 48 KB，零依赖零网络；四态磨砂玻璃、无边框自研拖动与八向缩放、开始后不绘制任何控件（仅光晕 + 计时，三枚角标半隐可用）、贴屏幕任一边收灯条（计时 / 状态色 / 呼吸继续）。
+  本轮新增**附着**：灯条可贴任意窗口标题栏（挤在 `- □ ×` 左侧；宽度不足自动缩迷你灯「色点 + 剩余分钟」，再不够竖挂右上）、任务栏上沿、屏幕四边；附着窗口不在前台时淡到 30%。真嵌入（跨进程 `SetParent`）会废掉分层窗口的半透明与毛玻璃，故采用「DWM 定位 + 保持独立顶层分层窗口」的跟随方案；Win11 26200 + WinUI 记事本实测可用。
+  变更文件：`html/pc/tomato-light-mvp/`（`main.c` / `build.cmd` / `README.md` / `attach.ps1` / `collapse.ps1` / `shot.ps1` / `test/targethost.c`，均新建）、`html/README.md`（目录树补一行 + 新增「PC 端原生 exe」小节）、仓根 `README.md`（目录分工与常用入口各补一行）、本文件（收工记录）。
+  边界：当前不接母体、不走总线（下一版接 `LightPort`，端口契约在 `core/method-ports.js`）；附着窗口被遮挡时灯条仍浮在其上（不做遮挡判定）；任务栏只能浮贴上沿（Win11 XAML 任务栏下 DeskBand 已失效、托盘 16×16 不适用）。exe 不入库，`build.cmd` 现场编。

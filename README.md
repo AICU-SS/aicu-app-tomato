@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 |---|---|
 | `fw/` | 番茄灯固件 + C6 通用固件（Level 1 起步），含 `Firmware/now/v2.0.0/` 与 PC 模拟器 |
-| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）|
+| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）|
 | `wechat/` | 预留（当前为空目录；小程序侧未落地）|
 | `doc/` | 📚 三层截断规约文档入口（2026-12-15 从 fw/doc/ 和 html/ 统一归组）|
 
@@ -98,6 +98,10 @@ node web/serve.js  # 选 mock 通道
 # PC 局域网宿主（番茄工作法母体 + 标准接入接口 + 扩展开发接口 + 静态 API 控制台）
 node html/pc/method-daemon.js --port 8787
 # 启动后按打印的局域网地址打开 /method-api.html?token=...
+
+# PC 端原生 exe（番茄灯 MVP 桌面形态，纯 Win32，不依赖 Node）
+cd html/pc/tomato-light-mvp
+build.cmd                  # 产物 TomatoLight-MVP.exe（约 48 KB；*.exe 不入库）
 ```
 
 ## 4. 与主仓的关系

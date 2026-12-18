@@ -125,6 +125,23 @@
 
 > 三层状态分开记：**领域状态 / 调度状态 / 设备状态**；阶段迁移不回滚去等灯光确认，设备上报只形成候选记录。未决 8 项（权威计时位置 / 多灯协同 / 声音来源 / 习惯确认规则 / 离线恢复 / 甘特图粒度 / 专注力档位 / 错误恢复入口）见 H37 §11，**拍板前不写死**。
 
+### 🖥️ PC 端原生 exe（`pc/tomato-light-mvp/`，2026-12-18）
+
+**定位**：PC 端的**原生桌面形态**，不是母体的一部分。它把 `fw/Firmware/archive/v0.0.0-mvp/TheTomotaLightTimer` 那版
+固件内嵌 Web 页的显示与状态机原样搬到 Windows 桌面（纯 Win32 + GDI + PlaySound，单文件 48 KB，零依赖、零网络），
+用来验证"这盏灯长在桌面上是什么样"。当前**不接母体、不走总线**，四态自持；要接母体（`LightPort`）属下一步，接口在 `core/method-ports.js`。
+
+| 维度 | 实现 |
+|---|---|
+| 视觉 | 四态同一套磨砂玻璃（`WS_EX_LAYERED` + 逐像素预乘 ARGB）；专注=玻璃 + 0.3Hz 呼吸光晕，休息=玻璃 + 半透明暖黄，完成=橙 |
+| 交互 | 无边框、自研拖动与八向缩放（最小 200×160）；开始后不绘制任何控件，只剩光晕与计时，三枚角标半隐可用 |
+| 收条 | 拖到屏幕任一边松手 → 收成灯条（横 300×46 / 竖 46×300），计时、状态色、呼吸全部继续；点一下展开回原尺寸 |
+| 附着 | 灯条可贴到**任意窗口标题栏**（挤在 `– □ ×` 左侧）、**任务栏上沿**、屏幕四边；宽度不足自动缩迷你灯（色点 + 剩余分钟），再不够竖挂右上；附着窗口不在前台时淡到 30% |
+| 音频 | 启动投币音、完成过关音运行时合成（不落地音频文件），节奏与固件一致 |
+
+细节、坑位与验收脚本见 [`pc/tomato-light-mvp/README.md`](pc/tomato-light-mvp/README.md)。
+**exe 不入库**（仓根 `.gitignore` 的 `*.exe`），`build.cmd` 现场编。
+
 ### ✅ 已落地（2026-12-17，P1–P9 核心层 + Web 调试台 P7）
 
 | 序 | 模块（`core/`） | 能力 | 验收证据 |
@@ -222,6 +239,7 @@ tomato/html/
 ├── apps/           ← 一灯多 App 承载层：意图说明 + 预设入口 + 记录规格 + 改造边界（README.md / RECORD-SPEC.md / CUSTOM-SPEC.md）
 ├── web/            ← 本地 HTML 调试台（index.html + app.js + page-bridge.js + serve.js + build.js）+ 平台 API 控制台（method-api.html/js + method-client.js）
 ├── pc/             ← proc-daemon + proc-worker（PC 端进程守护）+ method-daemon.js（番茄工作法母体 PC 局域网宿主；运行数据 pc/data/ 不入库）
+│                       └ tomato-light-mvp/ ← 🖥️ PC 端**原生 exe**形态（纯 Win32/GDI 单文件，复刻 v0.0.0-mvp 固件显示与状态机；不依赖 Node、不接总线）
 ├── tests/          ← 36 个 Node 测试套件（718 项全绿）
 │                       └ dual-control / handoff / broadcast / pairing 的"为什么"见主仓 knowledge/H26（复制呈现）、H27（目标态双控）
 ├── _archive/wechat-miniprogram/ ← 🏛️ 原微信小程序（pages/ + app.json + test_focus.js）
