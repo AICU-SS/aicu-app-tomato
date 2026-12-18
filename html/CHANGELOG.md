@@ -2,6 +2,21 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-18 安卓端：模拟器上机崩溃排查，1 个致命崩溃 + 4 个缺陷全修
+
+上机环境：MINI-PC（Intel G5400 / 7.9 GB RAM，WHPX 可用）装 Android Emulator 37.3.10 + `system-images;android-31;default;x86_64`，建 AVD `t31`（Pixel 5），`-no-window -gpu swiftshader_indirect -memory 2048` 启动，30 秒 `sys.boot_completed=1`，1080×2340 / density 2.75。
+
+- **致命崩溃（首次点「显示悬浮灯」就崩）**：`Unable to start service ... OverlayService` ← `NullPointerException: Matrix.setScale(...) on a null object reference`。根因是 `GlassPainter` **字段初始化顺序**：`noiseTile = buildNoiseTile()` 排在使用 `noiseMatrix`/`noiseShader` 之前，Kotlin 按声明顺序初始化，噪点 tile 构造时两者都还是 null。修法：矩阵改成 `buildNoiseTile()` 里的局部 `Matrix()`，删掉字段 `noiseMatrix`（`noiseShader` 的 `apply` 块里现建现用）。
+- **拖动只走 44% 位移**：拖动用 `e.x/e.y`（view 内坐标）做差，可窗口跟着手指移动，每帧坐标系都在变，位移被自己吃掉。拖动 / 捏合 / 点按判定全部改 `e.rawX/rawY`、`e.getRawX(i)`（minSdk 31 可用），角标命中判定仍用 view 内坐标。修后 600×800 手指位移残差 6–7px（touchSlop 首帧，可接受）。
+- **位置不落盘**：原来只在 `onDestroy` 存，被系统杀掉就回默认 (40,240)。改为 `moveBy` 置脏标记、tick 每 5 秒存一次、`stopEverything()` 也存；`force-stop` 后重启实测恢复 (40,509)。
+- **圆灯没出口**：圆灯态不画角标，缩下去就回不来了。加**长按 600ms 回面板**（短按仍走 body 语义）。
+- **「关闭」角标语义错**：原来直接 `stopEverything()` 把灯灭了，与 README 写的"只关本轮、灯还在"不符。改为 `abort()` + 存档 + 刷通知。
+- **贴右下角钻到导航栏底下**：`clampInto()` 按全屏 bounds 夹，但系统会按系统栏内缩悬浮窗（`lp.y=240` 实际 frame y=306）。改用 `currentWindowMetrics.bounds` 减 `getInsetsIgnoringVisibility(systemBars())`，实测停在 (882,1944) 正好贴可用区边。
+- **上机验证通过**：引导页三项权限状态 + 不透明度滑杆；出灯 / 点一下开始（`AudioTrack` 11025 帧 = 250ms 投币音）/ 专注无控件 / 暂停「已暂停 · 点一下继续」/ 恢复；熄屏 20 秒再亮屏计时 23:47→23:22 正确推进；缩圆 198×198 显示分钟；长按回面板；专注到点→休息（暖黄 + 149,058 帧 = 3.38s 完成音 + 通知「休息中 · 04:57」）；休息到点→完成（橙卡 + 通知「完成一个番茄 · 已完成 1 个」）；点完成回待机；静音角标变绿 + `muted=true` 落盘；「收起悬浮灯」窗口与通知一起消失，全程无崩溃日志。
+- **未覆盖**：多点捏合（`adb input` 不支持多点注入）、国产 ROM 后台策略——留真机。
+- **release APK 重编**：59.2 KB（60,613 字节），含以上全部修复。
+- **构建内存坑**：模拟器占 2 GB + Gradle `-Xmx2048m` 会把 daemon 或 Kotlin daemon 打崩（出现过 JVM crash 落 `hs_err_pid*.log`、`Connection to the Kotlin daemon has been unexpectedly lost`）。稳定参数：`--no-daemon "-Dorg.gradle.jvmargs=-Xmx1280m"`，编 release 前先把模拟器关掉。PowerShell 里 `-Dorg...` 必须加引号，否则被拆成任务名报 `Task '.gradle.jvmargs=...' not found`。
+
 ## 2026-12-18 安卓端原生悬浮灯：代码落盘，release APK 58.4 KB
 
 接上一轮方案：`html/android/tomato-light/` 从"只立方案"变成**可编译、可出 APK** 的 Kotlin 单模块工程。**本机编译通过（debug + release 都过），aapt2 校验清单正确；未上机实测。**

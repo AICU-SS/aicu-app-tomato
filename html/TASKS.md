@@ -18,7 +18,7 @@
 
 （暂无进行中条目；2026-12-18「README 增补节律评估节」已收工并入 §6 末尾记录）
 
-- [进行中] Doubao · 2026-12-18 · `html/android/tomato-light/**`（9 个源文件 + `build.cmd` + `README.md`）/ `html/README.md` / `html/CHANGELOG.md` / 本文件 · 安卓端第二原生形态**代码已落**：悬浮窗 + 自绘磨砂玻璃 + 前台服务 + 授权引导页，`build.cmd` 本机出 `app-release.apk` **58.4 KB**（编译通过、**未上机实测**）；Q1–Q3 已拍板（本机出 APK / minSdk 31 / 不做系统真模糊），Q4–Q6 按倾向先实现（圆灯 72dp、下限 56dp / 关闭=回待机 / knowledge 教案另轮）
+- [已收工] Doubao · 2026-12-18 · `html/android/tomato-light/**`（3 个 `.kt` 修复 + `README.md` 实测节）/ `html/README.md` / `html/CHANGELOG.md` / 本文件 · 安卓端第二原生形态**模拟器上机实测通过**：AVD `t31`（API 31 / x86_64 / 1080×2340）跑通出灯 → 开始 → 暂停 → 恢复 → 缩圆 → 长按回面板 → 拖动夹取 → 重启位置恢复 → 熄屏计时 → 专注→休息→完成 → 静音 → 收灯；**修掉 1 个致命崩溃**（`GlassPainter` 字段初始化顺序致 `Matrix.setScale` NPE）+ 4 个交互缺陷（拖动坐标系、位置不落盘、圆灯无出口、关闭语义）+ 边界夹取扣系统栏；release APK 重编 **59.2 KB / 60,613 字节**。过程与复现手法见 `html/CHANGELOG.md` 同日条与 `html/android/tomato-light/README.md`「模拟器实测」节
 
 （此前：2026-12-17「使用说明移到页面末尾」条目已收工并入 §6 末尾记录）
 

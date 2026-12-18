@@ -19,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
+import android.view.WindowInsets
 import android.view.WindowManager
 import kotlin.math.max
 import kotlin.math.min
@@ -63,6 +64,7 @@ class OverlayService : Service(), LightView.Host {
     private var screenOn = true
     private var lastSecond = -1L
     private var lastSaveAt = 0L
+    private var posDirty = false
 
     private val density by lazy { resources.displayMetrics.density }
 
@@ -172,9 +174,14 @@ class OverlayService : Service(), LightView.Host {
     }
 
     private fun clampInto() {
-        val b = wm.currentWindowMetrics.bounds
-        lp.x = lp.x.coerceIn(0, max(0, b.width() - lp.width))
-        lp.y = lp.y.coerceIn(0, max(0, b.height() - lp.height))
+        // 悬浮窗被系统按系统栏内缩摆放（fitTypes 含 STATUS_BARS / NAVIGATION_BARS），
+        // 所以可用区域要减掉系统栏，否则右下会压到状态栏/导航栏底下去
+        val metrics = wm.currentWindowMetrics
+        val ins = metrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars())
+        val availW = metrics.bounds.width() - ins.left - ins.right
+        val availH = metrics.bounds.height() - ins.top - ins.bottom
+        lp.x = lp.x.coerceIn(0, max(0, availW - lp.width))
+        lp.y = lp.y.coerceIn(0, max(0, availH - lp.height))
         if (shown) runCatching { wm.updateViewLayout(view, lp) }
     }
 
@@ -199,6 +206,7 @@ class OverlayService : Service(), LightView.Host {
         lp.x += dx.roundToInt()
         lp.y += dy.roundToInt()
         clampInto()
+        posDirty = true
     }
 
     override fun onResize(wDp: Float, hDp: Float) {
@@ -239,10 +247,10 @@ class OverlayService : Service(), LightView.Host {
                 }
             }
             LightView.Badge.CLOSE -> {
+                // 只关本轮，回待机；灯本身留着（要彻底收灯走通知「收灯」或引导页「收起悬浮灯」）
                 lg.abort()
                 prefs.saveState(lg)
-                stopEverything()
-                return
+                updateNotification()
             }
         }
         view?.invalidate()
@@ -276,7 +284,15 @@ class OverlayService : Service(), LightView.Host {
         if (now - lastSaveAt > 5000L) {
             lastSaveAt = now
             prefs.saveState(lg)
+            savePos()
         }
+    }
+
+    private fun savePos() {
+        if (!shown) return
+        prefs.x = lp.x
+        prefs.y = lp.y
+        posDirty = false
     }
 
     // ---------------- 通知 ----------------
@@ -352,6 +368,7 @@ class OverlayService : Service(), LightView.Host {
 
     private fun stopEverything() {
         light?.let { prefs.saveState(it) }
+        savePos()
         handler.removeCallbacks(loop)
         removeOverlay()
         runCatching { unregisterReceiver(screenOffReceiver) }

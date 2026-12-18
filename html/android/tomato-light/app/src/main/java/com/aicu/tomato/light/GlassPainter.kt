@@ -21,9 +21,12 @@ import kotlin.random.Random
  */
 class GlassPainter(private val density: Float) {
 
+    // 顺序要紧：noiseShader 依赖 noiseTile；把 setLocalMatrix 放进 apply，
+    // 避免在 buildNoiseTile() 里引用尚未初始化完的字段（那会在真机上抛 NPE）
     private val noiseTile: Bitmap = buildNoiseTile()
-    private val noiseShader = BitmapShader(noiseTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
-    private val noiseMatrix = Matrix()
+    private val noiseShader = BitmapShader(noiseTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+        setLocalMatrix(Matrix().apply { setScale(1.6f, 1.6f) })
+    }
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val noisePaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -45,8 +48,6 @@ class GlassPainter(private val density: Float) {
             }
         }
         bmp.setPixels(px, 0, n, 0, 0, n, n)
-        noiseMatrix.setScale(1.6f, 1.6f)
-        noiseShader.setLocalMatrix(noiseMatrix)
         return bmp
     }
 

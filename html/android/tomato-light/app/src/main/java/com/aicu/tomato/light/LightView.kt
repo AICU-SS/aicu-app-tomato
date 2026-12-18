@@ -68,10 +68,13 @@ class LightView(context: Context) : View(context) {
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private var mode = 0 // 0=空闲 1=拖动 2=缩放
-    private var lastX = 0f
-    private var lastY = 0f
-    private var downX = 0f
-    private var downY = 0f
+    // 拖动必须用屏幕坐标：窗口会跟着手指移动，view 内坐标每帧都在变，
+    // 用 e.x 做差会让位移被自己吃掉一半（真机实测只走 44%）
+    private var lastRawX = 0f
+    private var lastRawY = 0f
+    private var downRawX = 0f
+    private var downRawY = 0f
+    private var downAt = 0L
     private var moved = false
     private var pinchStart = 0f
     private var pinchW = 0f
@@ -288,10 +291,11 @@ class LightView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                lastX = e.x
-                lastY = e.y
-                downX = e.x
-                downY = e.y
+                lastRawX = e.rawX
+                lastRawY = e.rawY
+                downRawX = e.rawX
+                downRawY = e.rawY
+                downAt = SystemClock.elapsedRealtime()
                 moved = false
                 mode = 0
             }
@@ -311,21 +315,27 @@ class LightView(context: Context) : View(context) {
                         host?.onResize(pinchW / density * k, pinchH / density * k)
                     }
                 } else if (mode != 2) {
-                    val dx = e.x - lastX
-                    val dy = e.y - lastY
-                    if (!moved && hypot(e.x - downX, e.y - downY) > touchSlop) moved = true
+                    val dx = e.rawX - lastRawX
+                    val dy = e.rawY - lastRawY
+                    if (!moved && hypot(e.rawX - downRawX, e.rawY - downRawY) > touchSlop) moved = true
                     if (moved) {
                         host?.moveBy(dx, dy)
-                        lastX = e.x
-                        lastY = e.y
+                        lastRawX = e.rawX
+                        lastRawY = e.rawY
                     }
                 }
             }
             MotionEvent.ACTION_UP -> {
-                val far = hypot(e.x - downX, e.y - downY) > touchSlop
+                val far = hypot(e.rawX - downRawX, e.rawY - downRawY) > touchSlop
                 if (!moved && !far && mode != 2) {
-                    val badge = if (round) null else badgeAt(e.x, e.y)
-                    if (badge != null) host?.onBadge(badge) else host?.onTapBody()
+                    val held = SystemClock.elapsedRealtime() - downAt > 600L
+                    if (round) {
+                        // 圆灯没有角标：长按回面板，短按走 body 语义
+                        if (held) host?.onBadge(Badge.SHRINK) else host?.onTapBody()
+                    } else {
+                        val badge = badgeAt(e.x, e.y)
+                        if (badge != null) host?.onBadge(badge) else host?.onTapBody()
+                    }
                 }
                 mode = 0
                 moved = false
@@ -340,8 +350,8 @@ class LightView(context: Context) : View(context) {
 
     private fun spacing(e: MotionEvent): Float {
         if (e.pointerCount < 2) return 0f
-        val dx = e.getX(0) - e.getX(1)
-        val dy = e.getY(0) - e.getY(1)
+        val dx = e.getRawX(0) - e.getRawX(1)
+        val dy = e.getRawY(0) - e.getRawY(1)
         return hypot(dx, dy)
     }
 
