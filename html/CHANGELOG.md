@@ -2,6 +2,16 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-19 安卓 v0.2.1 收口：MVP 去协议页、补许可全文（B1/B2）
+
+用户口径：「协议不要，阿帕奇2.0授权要。如果 MVP 没有协议只有授权，就不要动」。
+
+- **协议页只进 hw**：`git mv` 把 `assets/protocol.html` 从 `src/main` 移到 `src/hw/assets/`（全仓仍只有一份副本），`SetupActivity` 的「查看控灯协议 v1」按钮按 `BuildConfig.FLAVOR == "hw"` 出现。`apkanalyzer files list` 核对：mvp 包内 `assets/` 只剩 `LICENSE.txt`，协议文档是**真的不在包里**，不是靠隐藏入口。
+- **许可全文进两个包**：`src/main/assets/LICENSE.txt`（仓根 `LICENSE` 副本，11,568 B）+ 设置页「许可（Apache 2.0）」。`ProtocolActivity` 扩成两用途（`EXTRA_DOC=license`），许可用 `TextView` 等宽小字渲染——**实测 WebView 加载 `.txt` 在 API 31 AOSP 上是空白页**，所以许可这半条走 TextView（可滚、可选、不依赖 WebView）。读 assets 用 `java.io` 手写循环，仍守 `CrashLog` 那条体积纪律。
+- **体积**：mvp **90,577 B（88.5 KB）**、hw **104,959 B（102.5 KB）**。mvp 去掉协议页（-7,909 B 源）又加进许可全文（+11,568 B 源），两者都高度压缩，净变化很小。
+- **上机核对**（AVD `t31`）：mvp 设置页底部只有「诊断日志」「许可（Apache 2.0）」，uiautomator dump 确认无协议按钮；点许可 → `ProtocolActivity` 正常渲染 `Apache License / Version 2.0, January 2004` 全文。
+- **回灌**：17 档 §2.2 B1/B2 转 ✅、§1 体积口径重写；`doc/README`、`html/README`、该目录 README、本文件、`TASKS` §6。
+
 ## 2026-12-19 线 A P0 安卓 MVP 优化：熄屏降频 + 崩溃日志 + 渲染看门狗 + 通知快捷键（v0.2.1）
 
 用户口径：「优化安卓的 mvp 这个版本……走 P0」。范围锁定 `doc/🟠-decision/17` §2.1 的 A1–A4，不动任何硬件语义。

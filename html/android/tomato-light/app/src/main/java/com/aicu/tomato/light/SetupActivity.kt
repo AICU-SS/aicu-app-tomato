@@ -164,12 +164,30 @@ class SetupActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) }
         )
 
+        // 控灯协议页只属于连硬件版本：mvp 演示包里既没有这份文档，也不给入口
+        if (BuildConfig.FLAVOR == "hw") {
+            root.addView(
+                Button(this).apply {
+                    text = "查看控灯协议 v1"
+                    isAllCaps = false
+                    setOnClickListener {
+                        startActivity(Intent(this@SetupActivity, ProtocolActivity::class.java))
+                    }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) }
+            )
+        }
+
+        // 许可入口：两个 flavor 都必须有（Apache 2.0 第 4 条要求随分发附许可）
         root.addView(
             Button(this).apply {
-                text = "查看控灯协议 v1"
+                text = "许可（Apache 2.0）"
                 isAllCaps = false
                 setOnClickListener {
-                    startActivity(Intent(this@SetupActivity, ProtocolActivity::class.java))
+                    startActivity(
+                        Intent(this@SetupActivity, ProtocolActivity::class.java)
+                            .putExtra(ProtocolActivity.EXTRA_DOC, ProtocolActivity.DOC_LICENSE)
+                    )
                 }
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) }

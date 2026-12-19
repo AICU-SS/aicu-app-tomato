@@ -104,6 +104,10 @@
 
 ## 6. 完成记录
 
+- **2026-12-19**：**MVP 去协议页、补许可全文（B1/B2）**（Doubao；按用户口径「协议不要，Apache 2.0 授权要」）。
+  变更文件：`git mv app/src/main/assets/protocol.html → app/src/hw/assets/protocol.html`；新增 `app/src/main/assets/LICENSE.txt`（仓根 LICENSE 副本）；改 `ProtocolActivity.kt`（两用途：协议 WebView / 许可 TextView）、`SetupActivity.kt`（协议按钮仅 hw + 许可按钮两 flavor 都有）；`doc/🟠-decision/17`（B1/B2 转 ✅、§1 体积口径）、`doc/README.md`、`html/README.md`、`html/CHANGELOG.md`、该目录 `README.md`、本文件。
+  **验收**：`apkanalyzer files list` 确认 mvp 包 `assets/` 只有 `LICENSE.txt`；uiautomator dump 确认 mvp 设置页无协议按钮；点许可 → 正常渲染 Apache 2.0 全文。体积 mvp **90,577 B** / hw **104,959 B**。
+
 - **2026-12-19**：**线 A P0 安卓 MVP 优化（A1 熄屏降频 / A2 崩溃日志 / A3 渲染看门狗 / A4 通知快捷键）落码并上机**（Doubao；与并行线 B 端口改动合并、同一版本 v0.2.1）。
   变更文件：`html/android/tomato-light/app/src/main/java/.../` 新增 `CrashLog.kt`、`TomatoApp.kt`，改 `OverlayService.kt`/`LightView.kt`/`SetupActivity.kt`、`AndroidManifest.xml`（`android:name=".TomatoApp"`）、`build.gradle.kts`（0.2.1 / 6），新增 `res/drawable/ic_pause.xml`/`ic_play.xml`/`ic_stop.xml`；`doc/🟠-decision/17-…进度表.md`（§1 全表按合并后实测重写 + 新增 §2.5 落地记录 + §5 Q3 进展）、`doc/README.md`、`html/README.md`、`html/CHANGELOG.md`、该目录 `README.md`、仓根 `README.md`、本文件。
   **验收**：MVP 亮屏 30s CPU 590 jiffies → 熄屏 0 jiffies；`am crash` 后 `crash-20261219-094350.txt` 793 B 落盘且设置页出现「诊断日志（崩溃 1 次）」，`START_STICKY` 让灯自恢复续走计时；通知展开可见「继续」「收灯」，点继续 `专注已暂停 · 24:29` → `专注中 · 24:20`。**A3 只验代码路径，未做假异常注入。**

@@ -82,8 +82,9 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | `SetupActivity.kt` | 授权引导页（纯代码 UI，无 XML 布局）：版本号常显、三项检查、不透明度 SeekBar、显示/收起、协议入口、灯地址、**按需出现的「诊断日志（崩溃 N 次）」**、ROM 提示 |
 | `CrashLog.kt` | 崩溃与降级留痕：`Thread.setDefaultUncaughtExceptionHandler` → `filesDir/crash-<ts>.txt`（留 5 份）+ `notes.log`（留 20 行）。**纯 `java.io`，禁用 `kotlin.io`/`kotlin.collections` 扩展族**（会整族拉进 dex，实测 +2.7 KB） |
 | `TomatoApp.kt` | `Application`，`onCreate` 里装崩溃 handler（Manifest 已挂 `android:name`） |
-| `ProtocolActivity.kt` | 协议页：一个 WebView 加载 `assets/protocol.html`（禁 JS / 禁文件访问），约 50 行 |
-| `assets/protocol.html` | 控灯协议 v1 的**唯一副本**：命令语义、`mode` 表、前向兼容三铁律、固件 `strstr` 三红线、四级发现、降级表、三端适配 |
+| `ProtocolActivity.kt` | 只读文档页，一个 Activity 两个用途：hw 用 WebView 加载协议页；`EXTRA_DOC=license` 时用 TextView 显示 Apache 2.0 全文（WebView 读 `.txt` 在 API 31 是空白页，实测踩到） |
+| `assets/LICENSE.txt`（main） | Apache 2.0 全文（仓根 `LICENSE` 副本，11,568 B），**两个 flavor 都带**；设置页「许可（Apache 2.0）」入口 |
+| `assets/protocol.html`（**hw**） | 控灯协议 v1 的**唯一副本**：命令语义、`mode` 表、前向兼容三铁律、固件 `strstr` 三红线、四级发现、降级表、三端适配。**只打进 hw**，mvp 包里没有这份文件、设置页也没有入口 |
 | `AndroidManifest.xml` | `specialUse` 前台服务类型 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE=pomodoro_timer_overlay` |
 | `res/drawable/ic_launcher_foreground.xml` | 图标前景：绿色圆环（渐变 #7DFFCE→#00D09A→#009E7C，环宽 7/108）+ 一道淡光弧 |
 | `res/drawable/ic_launcher_background.xml` / `ic_launcher_mono.xml` | 图标背景（径向深绿）/ Android 13+ 主题图标单色层 |
@@ -95,7 +96,7 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | `LightPortImpl.kt`（mvp） | no-op 桩（零 `java.net.*`），演示版不含连硬件代码 |
 | `res/xml/network_security_config.xml` | 明文例外：XML 整体放行 + 代码层私网校验兜底（详见 17 档 §4.1 Q3 偏差） |
 
-版本：两个 flavor 共用 versionName 0.2.1 / versionCode 6 / minSdk 31 / targetSdk 35。hw=`com.aicu.tomato.light`，mvp=`com.aicu.tomato.mvp`，可共存安装。
+版本：两个 flavor 共用 versionName 0.2.1 / versionCode 6 / minSdk 31 / targetSdk 35。hw=`com.aicu.tomato.light`，mvp=`com.aicu.tomato.mvp`，可共存安装。体积：**hw 104,959 B（102.5 KB）/ mvp 90,577 B（88.5 KB）**——mvp 已去协议页、只留许可全文。
 
 ## 灯控适配（线 B 手机侧 · 2026-12-19）
 
@@ -122,7 +123,7 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 6. **圆灯形态没有角标**：缩成圆灯后三枚角标不画（会挤成一团），改用**长按 600ms 回面板**，短按仍是"点一下"语义。
 7. **灯条形态没有角标**：46dp 宽的条塞不下三枚角标，点一下（或长按）就回面板，静音/关闭在面板里点。
 8. **模拟器不等于真机**：已在 Android 12（API 31、x86_64、1080×2340）模拟器跑通主流程，见下节；国产 ROM 的后台策略仍需真机复核。
-9. **体积从 73.1 KB 长到 87.4 KB（MVP）**：v0.2.1 新增两个 API 面（通知动作、崩溃留痕）把 Kotlin stdlib 拉宽，且 MVP 仍打包 `assets/protocol.html`（7,909 B）。瘦身项 B1（协议页只打进 `hw`）尚未做，落地前不要再引用 73 KB 这个数字。
+9. **体积从 73.1 KB 长到 88.5 KB（MVP）**：v0.2.1 新增两个 API 面（通知动作、崩溃留痕）把 Kotlin stdlib 拉宽；协议页已移出 mvp（只进 hw），但按用户口径补了 Apache 2.0 全文（11,568 B 源文件），两块都高度可压缩。对外引用体积请用 88.5 / 102.5 KB 这一组。
 10. **渲染看门狗（A3）未做假异常注入**：降级分支能编译、路径可达，但"注入后灯仍在、服务不重启"这条判据还欠一次真实验证。
 
 ## 模拟器实测（Android 12 / API 31 / x86_64 / 1080×2340 / density 2.75）
@@ -239,9 +240,10 @@ limitations under the License.
 **两件容易混的事**：
 
 - **许可**（Apache 2.0 + 上述署名）是本项目的法律条款，随分发附上；本 README 即为其在安卓工程侧的位置。
-- **控灯协议 v1**（`assets/protocol.html`）是设备/端之间的通信约定，不是许可。App 里「查看控灯协议 v1」入口现在指向后者。
+- **控灯协议 v1**（`assets/protocol.html`，仅 hw）是设备/端之间的通信约定，不是许可。App 里「查看控灯协议 v1」入口现在指向后者。
+- **App 内入口**：设置页「许可（Apache 2.0）」→ 显示 `assets/LICENSE.txt` 全文（两 flavor 都有）；「查看控灯协议 v1」只在 hw 出现（2026-12-19 起 mvp 不带协议文档）。
 
-> 待办（下一版，本轮不改程序）：设置页再加一个「许可」入口显示 Apache 2.0 全文；固件仓的许可声明下一次修改时同步补上。
+> 待办（下一版，本轮不改程序）：固件仓的许可声明下一次修改时同步补上。
 ## 未做（二期）
 
 - 接母体 `LightPort` / 状态上报：**`hw` flavor 已接最小闭环**（2026-12-19，见上文「灯控适配」），`mvp` 仍是 no-op 桩；状态**上报**（App → 母体）与 `/status` 回读（A5）未做。协议与降级规则见 [`../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md`](../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md)。

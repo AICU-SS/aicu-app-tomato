@@ -23,9 +23,9 @@
 
 | 项 | 值 | 来源 |
 |---|---|---|
-| MVP APK | **89,523 B（87.4 KB）** v0.2.1(6) · minSdk 31 / targetSdk 35 · 含线 A P0 + 线 B no-op 端口桩 | 本地 `assembleMvpRelease` 实测（2026-12-19 09:37） |
-| hw APK | **99,923 B（97.6 KB）** v0.2.1(6) · 含真 HTTP 灯控端口 | 本地 `assembleHwRelease` 实测（2026-12-19 09:49） |
-| 体积增量 | 对 v0.2.0 基线 74,839 B：MVP **+14,684 B**、hw **+25,112 B**。构成未做逐项归因，已知两项：新增 API 面把 Kotlin stdlib 拉宽、`assets/protocol.html` 7,909 B 仍打进 MVP（B1 未做） | 同上 |
+| MVP APK | **90,577 B（88.5 KB）** v0.2.1(6) · minSdk 31 / targetSdk 35 · 含线 A P0 + 线 B no-op 端口桩 + Apache 2.0 全文（**不含协议页**） | 本地 `assembleMvpRelease` 实测（2026-12-19 10:0x） |
+| hw APK | **104,959 B（102.5 KB）** v0.2.1(6) · 含真 HTTP 灯控端口 + 协议页 + 许可页 | 本地 `assembleHwRelease` 实测（同上） |
+| 体积增量 | 对 v0.2.0 基线 74,839 B：MVP **+15,738 B**、hw **+30,148 B**。MVP 已去协议页（-7,909 B 源），同时加了 Apache 2.0 全文（+11,568 B 源）；两块都高度可压缩，净增主要是 Kotlin stdlib 被新 API 面拉宽 | 同上 |
 | 安卓源码 | 27 个文件（v0.2.0 的 16 + 线 A `CrashLog.kt`/`TomatoApp.kt`/3 个矢量图标 + 线 B `LampStatus.kt`/双 `LightPortImpl.kt`/`network_security_config.xml`） | 本地实测（2026-12-19） |
 | 驱动循环 | 亮屏 `TICK_ON_MS=100` / 熄屏 `TICK_OFF_MS=1000`，亮熄屏广播里立即换挡并刷一次通知；熄屏期间通知每 30s 刷一次 | `OverlayService.kt`（v0.2.1） |
 | 状态持久化 | 每 5s + 每次事件 + `stopEverything()`；`START_STICKY` 已开（实测崩溃后 overlay 自恢复并续走计时） | 同上 |
@@ -55,8 +55,8 @@
 
 | 号 | 事项 | 做法 | 备注 |
 |---|---|---|---|
-| **B1** | MVP 瘦身 | `sourceSets` 把 `ProtocolActivity` + `assets/protocol.html` **只打进 hw**；`SetupActivity` 的协议入口按 `BuildConfig.FLAVOR` 隐藏 | 预计 -3~5 KB（压缩后，实测为准）。MVP 是演示版，不必承诺"看协议" |
-| **B2** | 许可入口 | 设置页加「许可」→ 复用 `ProtocolActivity` 换 assets，补 Apache 2.0 全文 | README 已记的待办，一件小事 |
+| **B1** | MVP 瘦身 | `sourceSets` 把 `ProtocolActivity` + `assets/protocol.html` **只打进 hw**；`SetupActivity` 的协议入口按 `BuildConfig.FLAVOR` 隐藏 | ✅ 2026-12-19 已落：`protocol.html` 移到 `app/src/hw/assets/`（单副本不变），`apkanalyzer files list` 确认 mvp 包内只剩 `assets/LICENSE.txt`，设置页 mvp 也无协议按钮（uiautomator dump 核对） |
+| **B2** | 许可入口 | 设置页加「许可」→ 复用 `ProtocolActivity` 换 assets，补 Apache 2.0 全文 | ✅ 2026-12-19 已落：`assets/LICENSE.txt`（仓根 `LICENSE` 副本，11,568 B）+ 两个 flavor 都有入口；许可用 `TextView` 显示（WebView 加载 `.txt` 在 API 31 上是空白页，实测踩到） |
 | **B3** | 版本口径分开 | MVP 用 `versionName=0.2.0-mvp` | 两包同版本号时 `dumpsys`/日志里分不清是哪一个 |
 | **B4** | 多点捏合真机验证 | 模拟器 `adb input` 注入不了多点（README 已记 ⚠️）。要么真机手工过一次，要么把「右下抓手」提成唯一缩放入口 | 不保留"不可验证的功能"这条纪律 |
 
@@ -79,7 +79,7 @@ V1 灯条文字方向（待拍板：横排更像通知但挤宽度）· V3 透�
 
 **两条体积纪律**（已写进 `CrashLog.kt` 文件头）：①不引 `kotlin.io` / `kotlin.collections` 扩展族（`readText`/`writeText`/`sortedByDescending`/`takeLast`/`joinToString`/`buildString` 会把整族拉进 dex，实测 **+2.7 KB**）；②日志自己拼 `StringBuilder`，不用格式化库。
 
-**体积现状与下一刀**：MVP 89,523 B，比 v0.2.0 基线多 14,684 B。已知两处可回收：`assets/protocol.html`（7,909 B，B1 只打进 hw 即可去掉）、协议页 `ProtocolActivity` 及其 WebView 引用。**在 B1 落地前，不要再对外引用"73 KB"这个数字。**
+**体积现状与下一刀**：MVP 90,577 B、hw 104,959 B。MVP 已按用户口径去掉协议页、只留 Apache 2.0 许可（B1/B2 落地）。**在瘦身统计口径稳定前，不要再对外引用"73 KB"这个数字。** 下一刀若还要压体积，方向是 Kotlin stdlib 的引用面（新增 API 各自带一点）、以及 hw 里 21.7 KB 的 `LightPortImpl` 是否可拆细。
 
 ---
 
