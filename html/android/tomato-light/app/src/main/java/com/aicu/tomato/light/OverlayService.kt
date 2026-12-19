@@ -36,8 +36,17 @@ class OverlayService : Service(), LightView.Host {
     companion object {
         const val ACTION_SHOW = "com.aicu.tomato.light.SHOW"
         const val ACTION_HIDE = "com.aicu.tomato.light.HIDE"
+        /** 通知上的两个显式动作：不做 toggle，暂停与继续各走各的，重复投递同一条也不会反转 */
+        const val ACTION_PAUSE = "com.aicu.tomato.light.PAUSE"
+        const val ACTION_RESUME = "com.aicu.tomato.light.RESUME"
+        /** 设置页改了灯地址：通知正在跑的服务用新地址重新协商 */
+        const val ACTION_LAMP_RECONFIG = "com.aicu.tomato.light.LAMP_RECONFIG"
+        const val EXTRA_LAMP_HOST = "lamp_host"
         private const val CH_ID = "tomato_light"
         private const val NOTI_ID = 1001
+        /** 亮屏 100ms（呼吸要连续）；熄屏 1000ms（计时只按秒用，少 90% 唤醒） */
+        private const val TICK_ON_MS = 100L
+        private const val TICK_OFF_MS = 1000L
         private const val MIN_DP = 56f
         private const val MAX_W_DP = 360f
         private const val MAX_H_DP = 480f
@@ -68,6 +77,8 @@ class OverlayService : Service(), LightView.Host {
 
     private var view: LightView? = null
     private var light: TomatoLight? = null
+    /** 灯控端口：hw = 真 HTTP / mvp = no-op。由 flavor 决定，主循环不认识 HTTP。 */
+    private lateinit var lamp: LightPort
     private var form = LightView.Form.PANEL
     /** 灯条贴的是哪条边：0=左 1=右 2=上 3=下（判断要不要弹回面板时只看这条边） */
     private var barEdge = 0
@@ -81,13 +92,30 @@ class OverlayService : Service(), LightView.Host {
 
     private fun dp(v: Float) = (v * density).roundToInt()
 
+    /** 设置页改地址后广播到这里，让运行中的服务立刻重协商，不必收灯再开 */
+    private val lampReconfigReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            if (!::lamp.isInitialized) return
+            lamp.setEndpoint(intent.getStringExtra(EXTRA_LAMP_HOST).orEmpty())
+        }
+    }
+
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             when (intent.action) {
-                Intent.ACTION_SCREEN_OFF -> screenOn = false
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenOn = false
+                    // 换挡要立刻生效：等下一次 100ms 回调再降频就白跑半秒
+                    handler.removeCallbacks(loop)
+                    handler.post(loop)
+                    updateNotification()
+                }
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     screenOn = true
+                    handler.removeCallbacks(loop)
+                    handler.post(loop)
                     view?.invalidate()
+                    updateNotification()
                 }
             }
         }
@@ -96,7 +124,7 @@ class OverlayService : Service(), LightView.Host {
     private val loop = object : Runnable {
         override fun run() {
             tick()
-            handler.postDelayed(this, 100L)
+            handler.postDelayed(this, if (screenOn) TICK_ON_MS else TICK_OFF_MS)
         }
     }
 
@@ -105,9 +133,19 @@ class OverlayService : Service(), LightView.Host {
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         prefs = Prefs(this)
         handler = Handler(Looper.getMainLooper())
+        // 服务可能是在熄屏状态下被 START_STICKY 拉起来的，先问系统真实状态，
+        // 否则会用一个不存在的"亮屏"预测去跑 100ms 循环
+        screenOn = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive
         val lg = TomatoLight()
         lg.restore(prefs.loadState())
         light = lg
+
+        // 灯控端口：状态回调由实现投递到主线程，这里只做"把状态交给 view 画小点"，
+        // 绝不在这里发网络请求——网络在端口自己的线程（14 档 §6 纪律 2）。
+        lamp = LightPortImpl(this)
+        lamp.setListener { st -> view?.lampStatus = st; view?.invalidate() }
+        view?.lampStatus = lamp.status
+
         createChannel()
         registerReceiver(
             screenOffReceiver,
@@ -117,13 +155,30 @@ class OverlayService : Service(), LightView.Host {
                 addAction(Intent.ACTION_USER_PRESENT)
             }
         )
+        runCatching { registerReceiver(lampReconfigReceiver, IntentFilter(ACTION_LAMP_RECONFIG)) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_HIDE -> {
-                stopEverything()
+                stopEverything() // 收灯前先发 mode=0（在 stopEverything 里统一做）
                 return START_NOT_STICKY
+            }
+            // 通知里的暂停/继续：显式动作、不做 toggle。服务已经在跑，
+            // 所以这里不必再 startForeground，改完状态刷新通知即可
+            ACTION_PAUSE, ACTION_RESUME -> {
+                val lg = light
+                if (lg != null) {
+                    val wantPause = intent.action == ACTION_PAUSE
+                    if ((lg.stage == Stage.FOCUS || lg.stage == Stage.BREAK) && lg.isPaused() != wantPause) {
+                        lg.togglePause()
+                        prefs.saveState(lg)
+                        reportLamp() // 通知栏暂停/继续也要让灯跟上
+                    }
+                    updateNotification()
+                    view?.invalidate()
+                }
+                return START_STICKY
             }
             else -> Unit
         }
@@ -136,6 +191,9 @@ class OverlayService : Service(), LightView.Host {
         if (!shown) showOverlay()
         handler.removeCallbacks(loop)
         handler.post(loop)
+        // START_STICKY 拉起 / 重新显示时补发一次当前 mode：
+        // 灯可能重启过（忘了上一状态），手机才是计时真源，这里把灯对齐回来
+        reportLamp()
         return START_STICKY
     }
 
@@ -388,6 +446,7 @@ class OverlayService : Service(), LightView.Host {
             Stage.COMPLETED -> lg.idle()
         }
         prefs.saveState(lg)
+        reportLamp()
         updateNotification()
         view?.invalidate()
     }
@@ -416,10 +475,29 @@ class OverlayService : Service(), LightView.Host {
                 // 只关本轮，回待机；灯本身留着（要彻底收灯走通知「收灯」或引导页「收起悬浮灯」）
                 lg.abort()
                 prefs.saveState(lg)
+                reportLamp()
                 updateNotification()
             }
         }
         view?.invalidate()
+    }
+
+    // ---------------- 灯控（线 B 手机适配） ----------------
+
+    /**
+     * 把当前状态机映射成一条 SET_MODE 交给端口。只在"状态真正变了"的地方调：
+     * 开始 / 暂停 / 继续 / 收灯 / 阶段迁移——绝不在 100ms tick 里逐帧发（14 档 §6 纪律 2）。
+     * 端口内部再做 1 条/秒限流与幂等，这里不必自己数数。
+     */
+    private fun reportLamp(now: Long = SystemClock.elapsedRealtime()) {
+        val lg = light ?: return
+        val mode = when (lg.stage) {
+            Stage.IDLE -> 0
+            Stage.FOCUS -> 1
+            Stage.BREAK -> 2
+            Stage.COMPLETED -> 3
+        }
+        lamp.sendMode(mode, lg.isPaused(), (lg.remainingMs(now) / 1000L).toInt())
     }
 
     // ---------------- 驱动循环 ----------------
@@ -445,7 +523,8 @@ class OverlayService : Service(), LightView.Host {
         val sec = lg.remainingMs(now) / 1000L
         if (sec != lastSecond) {
             lastSecond = sec
-            updateNotification()
+            // 熄屏时锁屏上看不到这一秒的变化，30 秒刷一次够用；亮屏仍逐秒刷
+            if (screenOn || sec % 30L == 0L) updateNotification()
         }
         if (now - lastSaveAt > 5000L) {
             lastSaveAt = now
@@ -492,21 +571,36 @@ class OverlayService : Service(), LightView.Host {
             this, 1, Intent(this, OverlayService::class.java).setAction(ACTION_HIDE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        return Notification.Builder(this, CH_ID)
+
+        val builder = Notification.Builder(this, CH_ID)
             .setSmallIcon(R.drawable.ic_ring)
             .setContentTitle("番茄灯")
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(open)
-            .addAction(
-                Notification.Action.Builder(
-                    Icon.createWithResource(this, R.drawable.ic_ring),
-                    "收灯",
-                    stop
-                ).build()
+
+        // 专注/休息中才给暂停键：待机与完成态没有可暂停的东西，多一个按钮只是噪声
+        if (lg?.stage == Stage.FOCUS || lg?.stage == Stage.BREAK) {
+            val paused = lg.isPaused()
+            val act = if (paused) ACTION_RESUME else ACTION_PAUSE
+            val label = if (paused) "继续" else "暂停"
+            val icon = if (paused) R.drawable.ic_play else R.drawable.ic_pause
+            val pi = PendingIntent.getService(
+                this, if (paused) 3 else 2,
+                Intent(this, OverlayService::class.java).setAction(act),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
             )
-            .build()
+            builder.addAction(
+                Notification.Action.Builder(Icon.createWithResource(this, icon), label, pi).build()
+            )
+        }
+        builder.addAction(
+            Notification.Action.Builder(
+                Icon.createWithResource(this, R.drawable.ic_stop), "收灯", stop
+            ).build()
+        )
+        return builder.build()
     }
 
     private fun startForegroundCompat() {
@@ -533,12 +627,17 @@ class OverlayService : Service(), LightView.Host {
     // ---------------- 收尾 ----------------
 
     private fun stopEverything() {
+        // 收灯先发一条待机 mode=0（若端口已连）。sendMode 异步投递到端口线程，
+        // 端口 close() 用 quitSafely 放行已入队消息，这条一定会发出去。
+        reportLamp()
         light?.let { prefs.saveState(it) }
         savePos()
         handler.removeCallbacks(loop)
         removeOverlay()
         runCatching { unregisterReceiver(screenOffReceiver) }
+        runCatching { unregisterReceiver(lampReconfigReceiver) }
         stopForeground(STOP_FOREGROUND_REMOVE)
+        if (::lamp.isInitialized) lamp.close()
         stopSelf()
     }
 
@@ -546,7 +645,9 @@ class OverlayService : Service(), LightView.Host {
         handler.removeCallbacks(loop)
         light?.let { prefs.saveState(it) }
         runCatching { unregisterReceiver(screenOffReceiver) }
+        runCatching { unregisterReceiver(lampReconfigReceiver) }
         removeOverlay()
+        if (::lamp.isInitialized) lamp.close()
         super.onDestroy()
     }
 

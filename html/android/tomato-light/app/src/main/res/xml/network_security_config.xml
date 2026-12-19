@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  局域网明文例外（17 档 Q3 / 15 档 §3）——这里有一个必须记录的平台偏差：
+
+  理想是"只对私网段开 http 明文"，但 Android 的 <domain> 走域名匹配：
+  对 IP 字面量只能【精确匹配】，无法用 "192.168." 这种网段前缀 + includeSubdomains 放行。
+  灯地址是用户手填的任意局域网 IP，编译期 XML 不可能预置。因此：
+    · 本层用 base-config 整体放行明文（targetSdk 35 默认禁，不放行则灯连不上）；
+    · "只连局域网"的真实边界由 LightPortImpl.normalize() 的私网校验在代码层兑现——
+      公网 IP / 公网域名一律拒绝，绝不会拿明文去连公网。
+
+  即：XML 负责"能连上"，代码负责"只连局域网"。二者缺一都会出事。
+  未用 manifest 的 android:usesCleartextTraffic 整体开关（17 档 Q3 明令禁止）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

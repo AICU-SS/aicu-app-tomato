@@ -57,7 +57,7 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 
 - **图标**：自适应图标（`mipmap-anydpi-v26/ic_launcher[_round]`），前景是绿色圆环（`drawable/ic_launcher_foreground.xml`，线性渐变 #7DFFCE→#00D09A→#009E7C，环宽 7/108），背景是径向深绿（`ic_launcher_background.xml`），另带 `ic_launcher_mono` 给 Android 13+ 主题图标。通知小图标是纯白环 `drawable/ic_ring.xml`（系统只取 alpha）。
 - **协议页**：`assets/protocol.html`（唯一副本，离线、无 JS），入口是引导页的「查看控灯协议 v1」按钮，由 `ProtocolActivity` 加载（WebView，禁 JS、禁文件访问）。同一份文件也可直接用浏览器打开。
-- **版本号**：引导页标题下方常显 `v0.2.0（5）· 包名`，协议页顶部也带版本。
+- **版本号**：引导页标题下方常显 `v0.2.1（6）· 包名`，协议页顶部也带版本。（v0.2.1 = 线 A P0 熄屏降频/崩溃日志/看门狗/通知快捷；线 B 手机适配叠加在同一版本上。）
 
 首次打开是**授权引导页**，三项必须逐项点亮（黄色✕ → 绿色✓）：
 
@@ -69,7 +69,7 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 
 国产 ROM 还要再手动开两处，**App 侧无法绕过**：小米/红米「后台弹出界面」；华为/荣耀「应用启动管理 → 手动管理」。
 
-## 代码结构（10 个文件，零第三方依赖，不引 Compose）
+## 代码结构（零第三方依赖，不引 Compose）
 
 | 文件 | 职责 |
 |---|---|
@@ -78,17 +78,39 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 | `GlassPainter.kt` | 磨砂玻璃绘制：竖向渐变 `#1E2129→#0C0D10` + 64×64 噪点 tile + 1dp 白边 + 顶部内高光；`stageAccent` 四态强调色；`breath()` 0.3Hz（待机 0.12Hz） |
 | `LightView.kt` | 自绘视图：`Form{PANEL,ROUND,BAR_V,BAR_H}` 四形态、角标（视觉 36dp / 命中 48dp / 图形占 0.55 / 圆心最近命中）、右下抓手、灯条绘制（横条 / 旋转 90° 的竖条）、触摸分发（拖动 / 抓手缩放 / 捏合 / 点按优先命中角标 / 长按关闭角标收灯） |
 | `Synth.kt` | 运行时合成音效（`AudioTrack` PCM，不落音频文件）：投币音 800→1000Hz，完成音 21 音上行琶音 |
-| `OverlayService.kt` | 前台服务 + `TYPE_APPLICATION_OVERLAY` 窗口 + 100ms 驱动循环 + 常驻通知 + 熄屏停帧 + 位置尺寸落盘 + 边界夹取 + `snapOrRelease()`（面板↔竖条/横条互转，含角落手势方向判定与 `barEdge` 记录） |
-| `SetupActivity.kt` | 授权引导页（纯代码 UI，无 XML 布局）：版本号常显、三项检查、不透明度 SeekBar、显示/收起、协议入口、ROM 提示 |
+| `OverlayService.kt` | 前台服务 + `TYPE_APPLICATION_OVERLAY` 窗口 + 驱动循环（**亮屏 100ms / 熄屏 1000ms**）+ 常驻通知（含**暂停/继续/收灯**三键）+ 熄屏换挡 + 位置尺寸落盘 + 边界夹取 + `snapOrRelease()`（面板↔竖条/横条互转，含角落手势方向判定与 `barEdge` 记录）+ 灯控端口接线（`reportLamp()`） |
+| `SetupActivity.kt` | 授权引导页（纯代码 UI，无 XML 布局）：版本号常显、三项检查、不透明度 SeekBar、显示/收起、协议入口、灯地址、**按需出现的「诊断日志（崩溃 N 次）」**、ROM 提示 |
+| `CrashLog.kt` | 崩溃与降级留痕：`Thread.setDefaultUncaughtExceptionHandler` → `filesDir/crash-<ts>.txt`（留 5 份）+ `notes.log`（留 20 行）。**纯 `java.io`，禁用 `kotlin.io`/`kotlin.collections` 扩展族**（会整族拉进 dex，实测 +2.7 KB） |
+| `TomatoApp.kt` | `Application`，`onCreate` 里装崩溃 handler（Manifest 已挂 `android:name`） |
 | `ProtocolActivity.kt` | 协议页：一个 WebView 加载 `assets/protocol.html`（禁 JS / 禁文件访问），约 50 行 |
 | `assets/protocol.html` | 控灯协议 v1 的**唯一副本**：命令语义、`mode` 表、前向兼容三铁律、固件 `strstr` 三红线、四级发现、降级表、三端适配 |
 | `AndroidManifest.xml` | `specialUse` 前台服务类型 + `PROPERTY_SPECIAL_USE_FGS_SUBTYPE=pomodoro_timer_overlay` |
 | `res/drawable/ic_launcher_foreground.xml` | 图标前景：绿色圆环（渐变 #7DFFCE→#00D09A→#009E7C，环宽 7/108）+ 一道淡光弧 |
 | `res/drawable/ic_launcher_background.xml` / `ic_launcher_mono.xml` | 图标背景（径向深绿）/ Android 13+ 主题图标单色层 |
 | `res/drawable/ic_ring.xml` | 通知小图标：纯白环（系统只取 alpha） |
+| `res/drawable/ic_pause.xml` / `ic_play.xml` / `ic_stop.xml` | 通知快捷键矢量图标：暂停 / 继续 / 收灯（收灯键用它取代原来的 `ic_ring`） |
 | `res/mipmap-anydpi-v26/ic_launcher[_round].xml` | 自适应图标声明（含 monochrome） |
+| `LampStatus.kt`（main） | 线 B 手机侧：`LightPort` 端口接口 + `LampState` 三态 + `LampStatus`，两 flavor 共享 |
+| `LightPortImpl.kt`（hw） | 真灯控：HTTP `/ping` + `/api/aicu/cmd`、独立 HandlerThread、协商/限流/幂等/60s 重试/私网校验 |
+| `LightPortImpl.kt`（mvp） | no-op 桩（零 `java.net.*`），演示版不含连硬件代码 |
+| `res/xml/network_security_config.xml` | 明文例外：XML 整体放行 + 代码层私网校验兜底（详见 17 档 §4.1 Q3 偏差） |
 
-版本：两个 flavor 共用 versionName 0.2.0 / versionCode 5 / minSdk 31 / targetSdk 35；release 正式版 74,811 字节、MVP 74,839 字节（均 73.1 KB）。hw=`com.aicu.tomato.light`，mvp=`com.aicu.tomato.mvp`，可共存安装。
+版本：两个 flavor 共用 versionName 0.2.1 / versionCode 6 / minSdk 31 / targetSdk 35。hw=`com.aicu.tomato.light`，mvp=`com.aicu.tomato.mvp`，可共存安装。
+
+## 灯控适配（线 B 手机侧 · 2026-12-19）
+
+`hw` flavor 现在能连局域网里的番茄灯（纯手机侧，固件侧另案）：
+
+- **设置页多一项「灯地址」**：填 IPv4 私网地址（如 `192.168.1.7`），点「测试」立即协商并显示状态；留空 = 只做本机计时。**公网 IP / 域名一律不接受**（端口层私网校验拒绝），这是"绝不用明文连公网"的真实边界。
+- **四态灯控**：开始 → `mode=1`、暂停 → `paused=1`、休息 → `mode=2`、完成 → `mode=3`、收灯/待机 → `mode=0`。只在状态真正变化时发，不在 100ms tick 里逐帧发。
+- **协商**：启动和改地址时读 `/ping`。当前固件还没 `caps`（属 v2.1.1 待做），按规约退到 v1 最小集（认为 `set_mode` 可用）；只有明确返回 `caps` 且不含 `set_mode` 才显示「仅计时」。
+- **限流幂等**：自限 1 条/秒、同 mode 合并、超时重试最多 2 次且全程复用同一 `id`（8 hex）。
+- **断连降级**：超时/5xx → 标离线 → 60s 后重试；重连成功自动补发当前 mode。界面左下角一个小点：绿=已连接 / 红=离线 / 灰=仅计时，**绝不弹错、绝不打断计时**。
+- **命令格式**：`{"cmd":1,"mode":0-3,"duration_sec":…,"v":1,"paused":0/1,"id":"8hex","src":"android"}`，逐字段对上固件 `strstr` 解析器（cmd 一位数、src 不撞 token）。
+
+> ⚠️ **现在装真机点开始只会看到 HTTP 200，灯不会亮**——固件 v2.1.0（灯效执行层）与灯珠实物对版尚未做（`17` 档 §1 的地基）。这是固件侧待办，不是手机侧的 bug。手机侧全部逻辑已就位，待固件长好就能接上。
+
+详见 [`../../doc/🟠-decision/17-安卓MVP优化与固件手机适配进度表.md`](../../doc/🟠-decision/17-安卓MVP优化与固件手机适配进度表.md) §4.1。
 
 ## 已知限制（预期行为，不是 bug）
 
@@ -100,6 +122,8 @@ C:\Users\load\Android\sdk\platform-tools\adb.exe install -r app\build\outputs\ap
 6. **圆灯形态没有角标**：缩成圆灯后三枚角标不画（会挤成一团），改用**长按 600ms 回面板**，短按仍是"点一下"语义。
 7. **灯条形态没有角标**：46dp 宽的条塞不下三枚角标，点一下（或长按）就回面板，静音/关闭在面板里点。
 8. **模拟器不等于真机**：已在 Android 12（API 31、x86_64、1080×2340）模拟器跑通主流程，见下节；国产 ROM 的后台策略仍需真机复核。
+9. **体积从 73.1 KB 长到 87.4 KB（MVP）**：v0.2.1 新增两个 API 面（通知动作、崩溃留痕）把 Kotlin stdlib 拉宽，且 MVP 仍打包 `assets/protocol.html`（7,909 B）。瘦身项 B1（协议页只打进 `hw`）尚未做，落地前不要再引用 73 KB 这个数字。
+10. **渲染看门狗（A3）未做假异常注入**：降级分支能编译、路径可达，但"注入后灯仍在、服务不重启"这条判据还欠一次真实验证。
 
 ## 模拟器实测（Android 12 / API 31 / x86_64 / 1080×2340 / density 2.75）
 
@@ -179,7 +203,19 @@ AVD `t31`（API 35，1080×2340）上 `install -r` 两个 release 包均 Success
 - 出灯与状态：MVP 面板 `mAttrs={(40,240)(550x715)}`，通知「待机 · 点悬浮灯开始 25 分钟专注」；点灯体后 1 秒内通知变「专注中 · 24:58」。
 - **共存**：两版同时出灯时 `dumpsys window windows` 里 `Window{... com.aicu.tomato.light}` 与 `Window{... com.aicu.tomato.mvp}` 同时存在，互不冲突（各自 data 目录、通知渠道、图标）。
 
+### 第六轮实测（v0.2.1 · 线 A P0 四项 + 与线 B 端口共存）
+
+同一 AVD `t31`，`assembleMvpRelease` + `assembleHwRelease` 双包通过后装 `com.aicu.tomato.mvp` 走一遍：
+
+- **A1 熄屏降频**：专注中读 `/proc/<pid>/stat`，亮屏 30 s 增 **590 jiffies（约 19.7% 一个核）**；`input keyevent 26` 熄屏后 30 s 增 **0 jiffies**；再唤醒 tick 立即恢复。模拟器熄屏会把进程整段冻结，所以"熄屏是否仍准点 1 s 跳"这一条只能真机确认（计时按时间戳算，抖动不影响结果）。
+- **A2 崩溃日志**：`adb shell am crash com.aicu.tomato.mvp` → `files/crash-20261219-094350.txt`（793 B）落盘，头三行 `app= / version=0.2.1(6) / android=12 / sdk 31`，后接完整堆栈；重启后设置页出现「诊断日志（崩溃 1 次）」，点开可看可复制。顺带确认 `START_STICKY`：进程被杀后悬浮灯自动回来、计时续走（21:58），不是从头开始。
+- **A4 通知快捷键**：暂停态通知展开只有「继续」「收灯」（专注态才出「暂停」，按状态挂键而非 toggle）；点「继续」后通知文案 `专注已暂停 · 24:29` → `专注中 · 24:20`，秒数正常推进；`dumpsys` 记 `isForeground=true foregroundId=1001 foregroundNoti actions=2`。
+- **状态**：`v0.2.1（6）· com.aicu.tomato.mvp`；设置页同时出现线 B 的「灯地址」输入 + 「测试」（MVP 里是 no-op 桩，点了不会有网络动作）。
+- **A3 看门狗**：本轮**只验到代码路径与降级分支进包**，没做假异常注入，判据仍欠一次。
+
 ## 许可（Apache License 2.0）
+
+
 
 本仓（含本安卓工程）采用 **Apache License 2.0**，与主仓 `aicu-ss` 同一许可、同一署名，英文全文见仓根 [`LICENSE`](../../../LICENSE)。
 
@@ -208,8 +244,8 @@ limitations under the License.
 > 待办（下一版，本轮不改程序）：设置页再加一个「许可」入口显示 Apache 2.0 全文；固件仓的许可声明下一次修改时同步补上。
 ## 未做（二期）
 
-- 接母体 `LightPort` / 状态上报（当前完全离线自持）。协议与降级规则见 [`../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md`](../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md)。
-- 控灯通道（局域网 HTTP `POST /api/aicu/cmd`、手填灯 IP）：已出规约，未落码。
+- 接母体 `LightPort` / 状态上报：**`hw` flavor 已接最小闭环**（2026-12-19，见上文「灯控适配」），`mvp` 仍是 no-op 桩；状态**上报**（App → 母体）与 `/status` 回读（A5）未做。协议与降级规则见 [`../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md`](../../doc/🟠-decision/14-灯控端口规约-三端传输抽象.md)。
+- 自动发现（A4：缓存 → mDNS → UDP 40404 → 手填）：`hw` 目前只有"手填 IP"这一条路，靠固件 v2.2.0 才有多播应答。
 - BLE 观察（只读 BAND 广播）：依赖固件落码，权限与配额边界见 [`../../doc/🟠-decision/15-安卓系统能力边界-蓝牙WiFi与本地网络.md`](../../doc/🟠-decision/15-安卓系统能力边界-蓝牙WiFi与本地网络.md)。
 - 开机自恢复（本轮移除了 `RECEIVE_BOOT_COMPLETED`，不留空权限）。
 - 长休、每 4 个番茄的长休节拍、专注力档位（P9 那套在 `core/`，不在本期）。

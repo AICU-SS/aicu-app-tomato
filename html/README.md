@@ -144,7 +144,9 @@
 
 ### 📱 Android 端原生悬浮灯（`android/tomato-light/`，2026-12-18 方案 → 代码已落）
 
-**代码已落并在 Android 12/15（API 31/35）模拟器实测通过。2026-12-19 v0.2.0 拆成两个 flavor 出双包：正式版 `app-hw-release.apk` 73.1 KB（74,811 字节，`com.aicu.tomato.light`）、MVP 演示版 `app-mvp-release.apk` 73.1 KB（74,839 字节，`com.aicu.tomato.mvp`，**不含任何连硬件代码**），包名不同可同机共存；本轮补齐绿色圆环自适应图标 + 内置控灯协议 v1 页 + 界面版本号，详见该目录 README**。
+**代码已落并在 Android 12/15（API 31/35）模拟器实测通过。2026-12-19 拆成两个 flavor 出双包：正式版 `app-hw-release.apk`、MVP 演示版 `app-mvp-release.apk`（`com.aicu.tomato.mvp`，**不含任何连硬件代码**），包名不同可同机共存；v0.2.1 起同时承载**线 A P0（熄屏降频 / 崩溃日志 / 渲染看门狗 / 通知暂停继续）**与**线 B 手机侧灯控端口**，实测体积 正式版 **99,923 字节（97.6 KB）** / MVP **89,523 字节（87.4 KB）**（v0.2.0 的 73.1 KB 口径已作废：新增两个 API 面把 Kotlin stdlib 拉宽，且 MVP 仍打包 7.9 KB 的 `protocol.html`，B1 瘦身后可回收）。**本轮另补两项实机证据**：`adb shell am crash` 后崩溃日志落盘 793 B、通知「继续」键把 `专注已暂停 · 24:29` 推回 `专注中 · 24:20`；熄屏 30s 进程 CPU 从 590 jiffies 掉到 0。详见该目录 README 与 `doc/🟠-decision/17` §2.5**。
+
+**2026-12-19 线 B 手机侧最小闭环落地**：`hw` flavor 增加灯地址设置 + HTTP 控灯（`LightPort` 端口双 flavor 实现，`hw` 真 HTTP / `mvp` no-op 桩），完成 A1 手填 IP 发 SET_MODE、A2 `/ping` 能力协商（无 caps 退 v1 最小集）、A3 限流 1 条/秒 + 同 mode 合并 + 重试复用 id、A6 超时标离线 60s 后重试 + 小点降级；网络全在独立线程、100ms 主循环零网络。`gradle assembleHwDebug assembleMvpDebug` 双包通过，flavor 隔离经 javap 反编译确认（mvp 桩无 `java.net.*`）。**灯要真亮仍需固件 v2.1.0 + 灯珠对版（另案）**；详见 `doc/🟠-decision/17` §4.1 与该目录 README。
 
 | 维度 | 结论 |
 |---|---|

@@ -9,7 +9,7 @@
 | 目录 | 内容 |
 |---|---|
 | `fw/` | 番茄灯固件 + C6 通用固件（Level 1 起步），含 `Firmware/now/v2.0.0/` 与 PC 模拟器 |
-| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）+ **安卓端原生悬浮灯**（`html/android/tomato-light/`，release APK 58.4 KB）|
+| `html/` | HTML 调试台 + 协议级 mock + `apps/` 一灯多 App 承载层（无硬件可开发）+ **PC 端原生 exe**（`html/pc/tomato-light-mvp/`）+ **安卓端原生悬浮灯**（`html/android/tomato-light/`，v0.2.1 代码已落并上机：正式版 97.6 KB / MVP 87.4 KB）|
 | `wechat/` | 预留（当前为空目录；小程序侧未落地）|
 | `doc/` | 📚 三层截断规约文档入口（2026-12-15 从 fw/doc/ 和 html/ 统一归组）|
 
@@ -22,7 +22,14 @@
 - [🟠-decision/设计决策](doc/🟠-decision/02-设计决策规约.md) · 架构决策规约（含 §9 多源融合：同量纲异源渠道分区，2026-12-15 新增）
 - [🟠-decision/sim测试](doc/🟠-decision/03-sim测试规约.md) · sim 架构与测试规约
 - [🟠-decision/自检清单](doc/🟠-decision/04-自检清单规约.md) · 固件抽象纪律自检
+- [🟠-decision/蓝牙观察通道](doc/🟠-decision/12-蓝牙观察通道-A方案边界.md) · BLE observe A 方案：只观察不控制 / 纯广播预留连接 / 母体 Wi-Fi 下发档位
 - [🟠-decision/安卓端原生悬浮灯](doc/🟠-decision/13-安卓端原生悬浮灯-方案边界.md) · 悬浮窗形态判据 / 三项授权与前台服务 / 模糊两级（拍板不做系统 blur、不采屏）/ 与 PC 版差异 / 已拍板 minSdk 31 + 本机出 APK / 未决 Q4–Q6
+- [🟠-decision/灯控端口规约](doc/🟠-decision/14-灯控端口规约-三端传输抽象.md) · 语义一份传输三份 / 只发 CMD_SET_MODE / 前向兼容与四级发现 / 固件 strstr 三红线
+- [🟠-decision/安卓系统能力边界](doc/🟠-decision/15-安卓系统能力边界-蓝牙WiFi与本地网络.md) · 权限矩阵 31–36 / BLE 前台短扫 / Android 16 本地网络权限会断链
+- [🟠-decision/后续版本功能路线](doc/🟠-decision/16-后续版本功能路线-候选池.md) · H/F/V/E 候选池（非待办）/ 只做一个就做 H1+H2
+- [🟠-decision/安卓MVP优化与固件手机适配进度表](doc/🟠-decision/17-安卓MVP优化与固件手机适配进度表.md) · 线 A 安卓优化 + 线 B 固件版本 · 手机适配 A1–A7 · §2.5 线 A P0 四项已落码并上机（模拟器）· §4.1 手机侧 A1/A2/A3/A6 已落码
+- [知识教案/B15 能量收集与无源节点](../aicu-ss/knowledge/B-电子工程/B15-能量收集与无源自供电节点.md) · 无源门铃归属 / 主灯不可无源判据 / 未来无源按钮节点准入边界
+- [知识教案/B16 无线范式横评](../aicu-ss/knowledge/B-电子工程/B16-无线范式横评-从BLE4.0到WiFi-Zigbee-Thread.md) · BLE 4.0 服务基线 / 5.0–6.1 演进 / Wi-Fi·Zigbee·Thread·Matter 对照 / 通道选型判据
 - [🟣-产品/使用手册](doc/🟣-产品/01-使用手册.md) · 用户使用说明
 - 历史设计文档已移至主仓外部归档 `_archive/tomato-history/`
 - 抽 knowledge 教案已写入 `aicu-ss/knowledge/I-项目专题/TW-番茄灯/`

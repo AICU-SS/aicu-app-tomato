@@ -2,6 +2,10 @@ package com.aicu.tomato.light
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -14,6 +18,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -32,7 +37,12 @@ class SetupActivity : Activity() {
     private lateinit var rowNoti: TextView
     private lateinit var rowBattery: TextView
     private lateinit var btnShow: Button
+    private lateinit var btnDiag: Button
     private lateinit var opacityLabel: TextView
+    private lateinit var lampStatusText: TextView
+
+    /** 设置页用的临时端口：只做"测试连接"的地址协商，不参与悬浮灯计时。 */
+    private var testPort: LightPort? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +73,37 @@ class SetupActivity : Activity() {
         rowOverlay = row(root, "悬浮窗权限", "未授予", "去开启") { openOverlaySettings() }
         rowNoti = row(root, "通知权限", "检查中", "去开启") { askNotifications() }
         rowBattery = row(root, "电池不优化", "检查中", "去设置") { askBattery() }
+
+        // 灯地址（线 B 手机适配）：只收 IPv4 私网地址，公网在端口层被拒。
+        // mvp flavor 的端口是 no-op，这段 UI 仍显示但填了也没用——见下方提示。
+        root.addView(hint("灯地址（可选）：填局域网里番茄灯的地址，如 192.168.1.7。留空 = 只做本机计时；填错或灯不在线也不影响计时，界面只出一个小点。"))
+        val ipBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        val ipEdit = EditText(this).apply {
+            hint = "192.168.1.7"
+            textSize = 14f
+            setTextColor(Color.rgb(226, 232, 240))
+            setHintTextColor(Color.rgb(110, 120, 135))
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        lampStatusText = TextView(this).apply {
+            textSize = 12f
+            setTextColor(Color.rgb(148, 163, 184))
+            setPadding(dp(8), 0, 0, 0)
+        }
+        val btnTest = Button(this).apply {
+            text = "测试"
+            textSize = 12f
+            setOnClickListener { testLamp(ipEdit.text.toString().trim()) }
+        }
+        ipBox.addView(ipEdit)
+        ipBox.addView(lampStatusText)
+        ipBox.addView(btnTest)
+        root.addView(ipBox)
 
         opacityLabel = TextView(this).apply {
             setTextColor(Color.rgb(226, 232, 240))
@@ -111,6 +152,18 @@ class SetupActivity : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) }
         )
 
+        // 只在真有记录时出现：干净安装不摆一个空按钮
+        btnDiag = Button(this).apply {
+            text = "诊断日志"
+            isAllCaps = false
+            visibility = ViewGroup.GONE
+            setOnClickListener { showDiagnostics() }
+        }
+        root.addView(
+            btnDiag,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(8) }
+        )
+
         root.addView(
             Button(this).apply {
                 text = "查看控灯协议 v1"
@@ -129,11 +182,37 @@ class SetupActivity : Activity() {
         val sv = ScrollView(this).apply { addView(root) }
         setContentView(sv)
         refreshOpacity()
+
+        // 回填上次保存的灯地址 + 当前链路状态（临时端口只读不计时，用完即关）
+        testPort = LightPortImpl(this)
+        testPort?.setListener { lampStatusText.text = it.detail }
+        ipEdit.setText(testPort?.getEndpoint().orEmpty())
     }
 
     override fun onResume() {
         super.onResume()
         refresh()
+    }
+
+    override fun onDestroy() {
+        testPort?.close()
+        super.onDestroy()
+    }
+
+    /** 测试连接：把地址落盘、触发协商，并让正在跑的服务一起重配；结果由端口回调写进 lampStatusText。 */
+    private fun testLamp(host: String) {
+        val port = testPort ?: return
+        if (host.isEmpty()) {
+            lampStatusText.text = "未填 · 仅计时"
+            port.setEndpoint("")
+        } else {
+            lampStatusText.text = "协商中…"
+            port.setEndpoint(host)
+        }
+        // 通知运行中的悬浮灯服务用新地址重协商（服务没跑也没关系，广播无人收即丢弃）
+        val i = android.content.Intent(OverlayService.ACTION_LAMP_RECONFIG)
+            .putExtra(OverlayService.EXTRA_LAMP_HOST, host)
+        sendBroadcast(i)
     }
 
     private fun refresh() {
@@ -153,6 +232,25 @@ class SetupActivity : Activity() {
         val ok = pm.isIgnoringBatteryOptimizations(packageName)
         rowBattery.text = "电池不优化　" + if (ok) "已加入 ✓" else "未加入 ✕"
         rowBattery.setTextColor(if (ok) Color.rgb(0, 208, 154) else Color.rgb(232, 120, 88))
+
+        val crashes = CrashLog.count(this)
+        btnDiag.visibility = if (CrashLog.hasRecord(this)) ViewGroup.VISIBLE else ViewGroup.GONE
+        btnDiag.text = if (crashes > 0) "诊断日志（崩溃 $crashes 次）" else "诊断日志"
+    }
+
+    /** 崩溃 / 渲染降级之类"没崩但值得看"的记录，就地展示 + 一键复制，不依赖任何外部服务 */
+    private fun showDiagnostics() {
+        val text = CrashLog.dump(this)
+        AlertDialog.Builder(this)
+            .setTitle("诊断日志")
+            .setMessage(text)
+            .setPositiveButton("复制") { _, _ ->
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("番茄灯诊断日志", text))
+                Toast.makeText(this, "已复制到剪贴板", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("关闭", null)
+            .show()
     }
 
     private fun refreshOpacity() {

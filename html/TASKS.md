@@ -16,13 +16,18 @@
 
 **当前条目**：
 
-（暂无进行中条目；2026-12-18「README 增补节律评估节」已收工并入 §6 末尾记录）
+（暂无进行中条目；2026-12-19「线 A P0 安卓 MVP 优化 A1–A4」已收工并入 §6 开头，与同日「线 B 手机侧最小闭环」合并为 v0.2.1）
+
+（暂无进行中条目；2026-12-19「线 B 手机侧最小闭环 A1+A2+A3+A6」已收工并入 §6 开头）
+
+（历史条目；2026-12-18「B15 能量收集教案 + 决策档 12 无源上行通道边界」已收工并入 §6 末尾记录）
+
+（暂无进行中条目；2026-12-18「BLE observe A 方案决策档」已收工并入 §6 末尾记录）
 
 - [已收工] Doubao · 2026-12-18 · `html/android/tomato-light/**`（3 个 `.kt` 修复 + `README.md` 实测节）/ `html/README.md` / `html/CHANGELOG.md` / 本文件 · 安卓端第二原生形态**模拟器上机实测通过**：AVD `t31`（API 31 / x86_64 / 1080×2340）跑通出灯 → 开始 → 暂停 → 恢复 → 缩圆 → 长按回面板 → 拖动夹取 → 重启位置恢复 → 熄屏计时 → 专注→休息→完成 → 静音 → 收灯；**修掉 1 个致命崩溃**（`GlassPainter` 字段初始化顺序致 `Matrix.setScale` NPE）+ 4 个交互缺陷（拖动坐标系、位置不落盘、圆灯无出口、关闭语义）+ 边界夹取扣系统栏；release APK 重编 **59.2 KB / 60,613 字节**。过程与复现手法见 `html/CHANGELOG.md` 同日条与 `html/android/tomato-light/README.md`「模拟器实测」节
 - [已收工] Doubao · 2026-12-18 · `html/android/tomato-light/**`（4 个 `.kt` + `build.gradle.kts` 版本 0.1.2）/ 该目录 `README.md` / `html/README.md` / `html/CHANGELOG.md` · 安卓端**触摸化与形态细化**：右上角三枚角标半径 `9dp → min(14dp, 面板宽×0.072)`、命中区外扩 5dp（合计约 38dp）；新增右下 36dp 抓手单指缩放（550×715→454×619，双指捏合保留）；`Form{PANEL,ROUND,BAR_V,BAR_H}` 取代布尔圆灯态——贴左右边缘收 46dp 竖条、贴上下收横条（长 150–280dp，保留玻璃/状态色/呼吸，点一下回面板、拖离贴着那条边 30dp 还原），角落同时贴双边时按手势主方向判定；修「贴角灯条拖到屏幕中间不还原」（新增 `barEdge` 只判贴着的那条边）与 `showOverlay()` 里 `clampInto()` 早于 `shown=true` 的落位 bug。模拟器逐条通过（竖条 127×715 / 横条 550×127 / 454×127），圆灯视觉**按用户口径未改**；release APK 重编 **63.7 KB / 65,189 字节**。
 - [已收工] Doubao · 2026-12-19 · `html/android/tomato-light/**`（2 个 `.kt` + `AndroidManifest.xml` + `build.gradle.kts` 0.1.3）/ 该目录 `README.md` / `html/README.md` / `html/CHANGELOG.md` / `doc/README.md` / 新增 `doc/🟠-decision/14-灯控端口规约-三端传输抽象.md`·`15-安卓系统能力边界-蓝牙WiFi与本地网络.md` · **角标按触摸屏放大**（诊断：不是圆小而是图形只占 0.40，改半径 `min(18dp, 宽×0.095)` + 图形 0.55 + 底 alpha 0.18），**命中改"圆心+半径取最近"修掉相邻命中圈重叠误触发**，命中直径补到 48dp；**长按「关闭本轮」600ms = 彻底收灯**（短按仍只关本轮，三条出口共用 `stopEverything()`，加 45ms 振动 + `VIBRATE` 普通权限）；**灯控协议定成"语义一份、传输三份"**（只发 `CMD_SET_MODE`、`mode` 0–3、`v/paused/id/src` 前向字段、只加不改、未知命令显式拒绝、能力表协商、四级发现、7 行降级表、固件 `strstr` 三条红线）；**安卓平台边界固化**（权限矩阵 31–36、BLE 只前台短扫、不读系统 WiFi 列表、Android 16 本地网络权限会断链、12 条向后兼容体检）。模拟器逐条通过（454×619 / 471×631 两种面板角标不误触发；长按收灯后 `NotificationRecord` 0 且 `ServiceRecord` 0）；release APK **64.3 KB / 65,793 字节**。
 - [已收工] Doubao · 2026-12-19 · `html/android/tomato-light/**`（`Prefs.kt`·`OverlayService.kt`·`build.gradle.kts` 0.1.4）/ 该目录 `README.md` / `html/README.md` / `html/CHANGELOG.md` / `doc/README.md` / `doc/🟠-decision/15-…md`（补 §9 落地记录）/ 新增 `doc/🟠-decision/16-后续版本功能路线-候选池.md` · **向后兼容三处收口**：①快照加 `stateSchema=1`，未知 `stage` 不再整条丢弃（退回 IDLE、只清计时、保 `muted`/`completed`/位置尺寸），比自己新的快照按"没有"处理；②静音态长按收灯不振动（`if (light?.muted != true)`）；③渠道 id 与 `targetSdk 36` 定为规矩不落码。上机复验：手改 `stage=FOCUS_V2` 重启回待机 25:00、位置保留、crash 空；静音长按 900ms 收灯后本包服务与通知计数 0。release **65,981 字节（64.4 KB）**。
-- [已收工] Doubao · 2026-12-19 · `html/android/tomato-light/**`（图标 vector 4 个 + `mipmap-anydpi-v26/` + `assets/protocol.html` + `ProtocolActivity.kt` + `build.gradle.kts` 0.2.0 + flavor + `AndroidManifest.xml` + `SetupActivity.kt` + `OverlayService.kt` + `build.cmd`）/ 该目录 `README.md` / `html/README.md` / `html/CHANGELOG.md` · **安卓端 v0.2.0 MVP 版**：①图标全部换手写 vector 绿色圆环（adaptive-icon + `ic_launcher_mono` 单色层 + 通知 `ic_ring` 纯白环），旧 `ic_tomato.xml` 删除；②控灯协议 v1 做成 `assets/protocol.html` 单文件（离线无 JS，既是 App 内置协议页也是交付给用户的 HTML 文档，不另存副本），新增 `ProtocolActivity`（WebView 禁 JS 禁文件访问，`exported=false`）；③界面常显版本号 `v0.2.0（5）· 包名`；④**拆 flavor 出双包可同机共存**——`hw`=`com.aicu.tomato.light`（桌面「番茄灯」）/ `mvp`=`com.aicu.tomato.mvp`（桌面「番茄MVP」），共用一份源码，`assembleHwRelease` / `assembleMvpRelease` 取代旧 `assembleRelease`，`build.cmd` 同步；两包 release **74,811 / 74,839 字节（73.1 KB）**。上机（AVD `t31`/API 35）：双包并存、抽屉两枚绿环标签可辨、协议页渲染正常、点灯体 1 秒内进专注、两个 overlay 窗口同时存在。
 
 （此前：2026-12-17「使用说明移到页面末尾」条目已收工并入 §6 末尾记录）
 
@@ -98,6 +103,17 @@
   （模拟删 `createModel` 导出即报缺失）。
 
 ## 6. 完成记录
+
+- **2026-12-19**：**线 A P0 安卓 MVP 优化（A1 熄屏降频 / A2 崩溃日志 / A3 渲染看门狗 / A4 通知快捷键）落码并上机**（Doubao；与并行线 B 端口改动合并、同一版本 v0.2.1）。
+  变更文件：`html/android/tomato-light/app/src/main/java/.../` 新增 `CrashLog.kt`、`TomatoApp.kt`，改 `OverlayService.kt`/`LightView.kt`/`SetupActivity.kt`、`AndroidManifest.xml`（`android:name=".TomatoApp"`）、`build.gradle.kts`（0.2.1 / 6），新增 `res/drawable/ic_pause.xml`/`ic_play.xml`/`ic_stop.xml`；`doc/🟠-decision/17-…进度表.md`（§1 全表按合并后实测重写 + 新增 §2.5 落地记录 + §5 Q3 进展）、`doc/README.md`、`html/README.md`、`html/CHANGELOG.md`、该目录 `README.md`、仓根 `README.md`、本文件。
+  **验收**：MVP 亮屏 30s CPU 590 jiffies → 熄屏 0 jiffies；`am crash` 后 `crash-20261219-094350.txt` 793 B 落盘且设置页出现「诊断日志（崩溃 1 次）」，`START_STICKY` 让灯自恢复续走计时；通知展开可见「继续」「收灯」，点继续 `专注已暂停 · 24:29` → `专注中 · 24:20`。**A3 只验代码路径，未做假异常注入。**
+  体积：MVP **89,523 B（87.4 KB）** / hw **99,923 B（97.6 KB）**，v0.2.0 的 73.1 KB 口径作废（B1 瘦身未做）；踩坑记录：`kotlin.io`/`kotlin.collections` 扩展族会整族进 dex（+2.7 KB），已写进 `CrashLog.kt` 文件头当纪律。
+
+- **2026-12-19**：**线 B 手机侧最小闭环 A1+A2+A3+A6 落码（hw flavor）**（WorkBuddy；在 master、保留工作区既有线 A P0 改动直接叠加）。
+  变更文件：`html/android/tomato-light/app/src/main/java/.../` 新增 `LampStatus.kt`、改 `OverlayService.kt`/`LightView.kt`/`SetupActivity.kt`、`AndroidManifest.xml`（INTERNET + networkSecurityConfig）、新增 `res/xml/network_security_config.xml`；`src/hw/java/.../LightPortImpl.kt`（新，真 HTTP）、`src/mvp/java/.../LightPortImpl.kt`（新，no-op 桩）；`doc/🟠-decision/17-…进度表.md`（A1/A2/A3/A6 转 ✅ + §4.1 落地记录）、`doc/README.md`、`html/README.md`、`html/CHANGELOG.md`、该目录 `README.md`、本文件（§0 登记→收工）。
+  **交付**：A1 手填 IP 发 SET_MODE（1.5s 超时、最多重试 2 次同 id）、A2 `/ping` 能力协商（无 caps 退 v1 最小集、不误判仅计时）、A3 自限 1 条/秒 + 同 mode 合并 + 4xx 不重试、A6 超时标离线 60s 后重试 + 重连补发 + 小点降级。端口双 flavor 编译隔离（javap 确认 mvp 桩无 `java.net.*`）；100ms 主循环零网络。
+  **Q3 平台偏差**：Android `<domain>` 对 IP 只能精确匹配，无法网段放行手填 IP → XML `base-config` 整体放行明文 + `normalize()` IPv4 私网校验兜底（公网一律拒绝），升 targetSdk 36 需补本地网络权限。
+  **验收**：`gradle assembleHwDebug assembleMvpDebug` BUILD SUCCESSFUL（70 tasks）；编译期修双 companion object 冲突与 4xx 走 inputStream 抛异常两处真 bug；协议字段逐项核对固件 `strstr` 解析器。**未验证**（无硬件/无 AVD）：灯真亮（依赖固件 v2.1.0 + 灯珠对版）、连点 10 次灯侧表现、拔电 60s 端到端补发。详见 `doc/🟠-decision/17` §4.1。
 
 - **2026-12-18**：**README 增补「节律评估（RhythmPort / AdvicePort）」规约节**（Doubao，纯文档，未动代码）。
   变更文件：`README.md`（新增一节）、本文件（§0 登记→收工）。
@@ -444,6 +460,21 @@
   - 按用户澄清：用户打开 `html/web/method-api.html` 先看到置顶的主工作流五步，不需要先读长说明；使用说明（工作流 / 传感器 / 如何工作更高效）从原文首折叠块移到页面末尾 `<section id="usage-guide">`，顶部工作流区保留锚点链接 `#usage-guide`。
   - `html/tests/test_method_platform.js` P5 补静态检查：使用说明位于连接区之后、顶部存在 `href="#usage-guide"` 锚点；`node tests/run_all.js` **36 套 718/718 全绿**，`node web/build.js --check` 一致。
   - 同步 `html/README.md` 描述；本文件 §0 收工转 §6。
+
+- **2026-12-18**：**BLE observe 通道 A 方案决策档落码**（Doubao，纯文档，未动固件/核心代码）。
+  变更文件：`doc/🟠-decision/12-蓝牙观察通道-A方案边界.md`（新建）、`doc/README.md`（入口表补 12 行）、仓根 `README.md`（文档入口补 12 行）、本文件（§0 登记→收工）。
+  入档两项拍板：① BLE 形态——先纯广播、预留连接，GATT 骨架留只读、不开写，控灯一律走 Wi-Fi；② 状态来源——母体经 Wi-Fi 下发档位，固件缓存后广播，离 Wi-Fi / 未下发退 `unknown`（不显示 `free`）。
+  边界：广播只带档位枚举 + 名字 + 服务 UUID，不带 `sessionId` / 倒计时 / 环境光；四档 BAND 复用 `html/core/broadcast.js`；环境光仅本机短科普、不上 BLE。BLE 固件实现（广播初始化 / 档位缓存 / 广播装配 / GATT 骨架）列为 M1 待办，未落码。
+
+- **2026-12-18**：**B15 能量收集教案 + 决策档 12 无源上行通道边界**（Doubao，纯文档，未动固件/核心代码）。
+  变更文件：主仓 `knowledge/B-电子工程/B15-能量收集与无源自供电节点.md`（新建）、本仓 `doc/🟠-decision/12-蓝牙观察通道-A方案边界.md`（补 §7A + 判据表 2 条 + 不做项 1 条）、`doc/README.md` 与仓根 `README.md`（挂 B15 引用）、本文件（§0 登记→收工）。
+  结论：无源门铃属事件取能（按压/冲击发电，动作即供能即发射），与持续取能（光/热/射频，需储能）区分；主灯执行器峰值数十至上百 mA 且为持续负载，能量收集高若干数量级，**主灯供电模型不变（USB-C → AMS1117 常供电）**。
+  后置候选边界：未来无源按钮节点走 BLE 上行事件广播，仍不开写；只准入触点/振动/压电触发件，PIR/光敏/麦克风/摄像头不进无源节点；事件帧预留设备类型 + 事件码 + 一次性序号。MVP 不引入 harvesting 硬件，不评估 BOM。
+
+- **2026-12-18**：**B16 无线范式横评教案落档**（Doubao，纯文档，未动固件/核心代码）。
+  变更文件：主仓 `knowledge/B-电子工程/B16-无线范式横评-从BLE4.0到WiFi-Zigbee-Thread.md`（新建）、本仓 `doc/README.md` 与仓根 `README.md`（挂 B16 引用）、本文件（§0 登记→收工）。
+  结论：以书 2.11 的 BLE 4.0 服务范式（Client/Server、Service/Characteristic、合约抽象、组合状态、无连接模型）为基线，梳理 5.0–6.1 演进（多 PHY、扩展广播、等时信道、AoA/AoD、subrating、PAwR、加密广播、Channel Sounding、决策式过滤）；六维对照 Wi-Fi / BLE / Zigbee PRO / Thread，Matter 定位为应用层。
+  场景判据：控制面走 Wi-Fi（常供电、指令要回执），observe 面走 BLE（不依赖家庭网络、短帧广播）；单机番茄灯不上 Zigbee/Thread，未来多灯组网再评估 Thread/Matter/Bluetooth Mesh；无源按钮节点匹配事件级 BLE 广播帧。版本与量级口径以蓝牙核心规范版本历史与芯片数据手册为准，教案内不替工程实测下结论。
 
 - **2026-12-18**：**番茄灯 MVP 的 PC 原生 exe 形态落仓**（Doubao，新增 `pc/tomato-light-mvp/`，未动 core/web/fw）。
   形态：纯 Win32 + GDI + PlaySound 单文件 48 KB，零依赖零网络；四态磨砂玻璃、无边框自研拖动与八向缩放、开始后不绘制任何控件（仅光晕 + 计时，三枚角标半隐可用）、贴屏幕任一边收灯条（计时 / 状态色 / 呼吸继续）。

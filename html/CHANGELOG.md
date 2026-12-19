@@ -2,6 +2,34 @@
 
 本项目历史变更记录。README 只保留当前状态与使用说明，过程性内容归档于此。
 
+## 2026-12-19 线 A P0 安卓 MVP 优化：熄屏降频 + 崩溃日志 + 渲染看门狗 + 通知快捷键（v0.2.1）
+
+用户口径：「优化安卓的 mvp 这个版本……走 P0」。范围锁定 `doc/🟠-decision/17` §2.1 的 A1–A4，不动任何硬件语义。
+
+- **A1 熄屏降频**：`OverlayService` 加 `TICK_ON_MS=100L` / `TICK_OFF_MS=1000L`，亮熄屏广播里 `removeCallbacks + postDelayed(当前档)` 立即换挡；`onCreate` 用 `PowerManager.isInteractive` 初始化 `screenOn`；熄屏期间通知从每秒刷改为每 30s 刷。实测（AVD `t31`）专注中亮屏 30s CPU **590 jiffies ≈19.7%**，熄屏 30s **0 jiffies**，唤醒即时恢复。
+- **A2 崩溃日志落地**：新增 `CrashLog.kt`（`Thread.setDefaultUncaughtExceptionHandler` → `filesDir/crash-<ts>.txt` 留 5 份 + `notes.log` 留 20 行）+ `TomatoApp.kt`（`Application` 注册，Manifest 加 `android:name`）；设置页按需出现「诊断日志（崩溃 N 次）」→ 弹窗展示 + 一键复制。实测 `adb shell am crash` 后 `crash-20261219-094350.txt` 793 B 落盘，含 `app/version/android/thread/at` 头 + 完整堆栈；同时确认 `START_STICKY` 让 overlay 死后自恢复并续走计时。
+- **A3 渲染看门狗**：`LightView.onDraw` 改 try/catch，旧逻辑抽成 `drawNormal()`；连续 3 帧失败 → `degraded=true` + `CrashLog.note()` + `drawDegraded()`（纯色块 + 状态色描边 + 时间 + “简化显示”），不再让一次 NPE 带走整个服务。**未做假异常注入，判据仍欠一次真实验证。**
+- **A4 通知快捷键**：新增显式 `ACTION_PAUSE` / `ACTION_RESUME`（**不做 toggle**，避免状态漂移），`onStartCommand` 早返回分支处理；`buildNotification()` 改 builder 式，只在专注/休息态挂暂停或继续键，收灯键从 `ic_ring` 换成新矢量 `ic_stop`。实测：暂停态通知展开只有「继续」「收灯」，点继续后文案 `专注已暂停 · 24:29` → `专注中 · 24:20`。
+- **体积事故与两条纪律**：首编 APK 从 73.1 KB 涨到 91.5 KB，定位到 `CrashLog` 里用了 `kotlin.io`（`readText/writeText/readLines`）与 `kotlin.collections`（`sortedByDescending/takeLast/joinToString/buildString`）扩展族，整族被拉进 dex。改纯 `java.io` + 手写循环/选择排序后回收 2.7 KB，纪律写进 `CrashLog.kt` 文件头。最终 MVP **89,523 B**、hw **99,923 B**（比 v0.2.0 多出的部分 = 新增 API 面 + 未瘦身的协议页，B1 待做）。
+- **合并**：与并行的线 B 手机侧端口（`LampStatus` / 双 `LightPortImpl` / `network_security_config`）落在同一份源码上，`OverlayService` / `LightView` / `SetupActivity` / `AndroidManifest` 两侧改动共存，`assembleHwRelease` + `assembleMvpRelease` 双双通过。
+- **回灌**：17 档 §1 全表按合并后实测重写 + 新增 §2.5 落地记录；`doc/README`、`html/README`、仓根 `README`、该目录 `README`、本文件、`TASKS` §0→§6。
+
+## 2026-12-19 线 B 手机侧最小闭环：A1 手填 IP 控灯 + A2 协商 + A3 限流幂等 + A6 断连降级（`hw` flavor）
+
+用户口径：「番茄灯的安卓分支，现在需要按照计划开发 fw 版本中的纯手机侧的适配」。拍板：在 master 上做、范围 A1+A2+A3+A6、保留工作区既有线 A P0 改动直接叠加。依据 `doc/🟠-decision/17` §4（进度表）与 §4.1（落地记录）。
+
+- **端口双 flavor 架构**：新增 `LampStatus.kt`（main：`LightPort` 接口 + `LampState` 三态 + `LampStatus`）；`LightPortImpl.kt` 在 `src/hw/`（真 HTTP，21.7KB）与 `src/mvp/`（no-op 桩，2.4KB）各一份，按 flavor 编译。**javap 反编译确认 mvp 桩无 `java.net.*` / HttpURLConnection / API 路径调用**——演示版真正不含连硬件代码（不是靠注释承诺）。
+- **A1**：Manifest 加 `INTERNET` + `networkSecurityConfig`；`HttpURLConnection` GET `/ping` + POST `/api/aicu/cmd`，1.5s 超时、最多重试 2 次且全程同 `id`（8 hex）；设置页加「灯地址」输入 + 「测试」，广播通知运行中的服务重协商。
+- **A2 协商反直觉点**：当前固件 `/ping` 只有 `device_ts/armed`，**没有 caps**（固件 T2 属 v2.1.1）。按 `14` 档 §3.5 判 `!caps -> set_mode 可用`（退 v1 最小集），**不误判成"仅计时"**；只有明确返回 caps 且不含 set_mode 才退 LOCAL_ONLY。
+- **A3**：自限 1 条/秒、同 mode 合并（只留最新）、4xx 不重试（固件较旧退子集）、5xx/超时才重试重试同 id。
+- **A6**：超时标离线 → 60s 后重协商 → 成功自动补发 lastCommand；左下角 3.5dp 小点（绿 LINKED / 红 OFFLINE / 灰 LOCAL_ONLY），不弹错、不打断计时。
+- **100ms 主循环零网络**：网络全在端口独立 `HandlerThread`；`OverlayService` 只在状态迁移点调 `reportLamp()`，状态回调由端口投递主线程刷小点。
+- **命令格式**：`{"cmd":1,"mode":0-3,"duration_sec":…,"v":1,"paused":0/1,"id":"8hex","src":"android"}`，逐字段核对固件 `_hasToken("cmd":1)` + `strstr("mode":)` 解析器，守住 cmd 一位数 / src 不撞 token 的红线。
+- **Q3 明文例外平台偏差（重要）**：Android `<domain>` 对 IP 字面量只能精确匹配，`192.168.` 网段通配对 IP 无效、编译期 XML 无法预置手填 IP。落地：XML `base-config` 整体放行明文 + `normalize()` 的 IPv4 私网校验兜底（公网 IP/域名一律拒绝）——"XML 负责能连上、代码负责只连局域网"。未用 `usesCleartextTraffic`。升 targetSdk 36 时需补本地网络权限（15 档 §4）。
+- **编译期抓到并修复两处真 bug**：①双 `companion object` 冲突（合并为一个）；②4xx 响应走 `inputStream` 抛 IOException 导致"不重试"判定失效（改走 `errorStream`）。
+- **验证**：`gradle assembleHwDebug assembleMvpDebug` → BUILD SUCCESSFUL（70 tasks）；协议字段静态核对通过。**未验证**（无硬件/无 AVD）：灯真亮（依赖固件 v2.1.0 + 灯珠对版）、连点 10 次灯侧表现、拔电 60s 端到端补发。
+- **回灌**：17 档 §4 表格 A1/A2/A3/A6 转 ✅ + 新增 §4.1 落地记录；`doc/README`、`html/README`、仓根 `README`（经 doc 入口）、本目录 README、本文件、TASKS §0→§6。
+
 ## 2026-12-19 安卓端 v0.2.0：绿色圆环图标 + 内置控灯协议页 + 界面版本号 + `hw`/`mvp` 双包可共存
 
 用户口径：「用绿色圆环做安装包图标、启动器图标、App 图标，把协议放到 html 文档里，程序里放版本号，拿这个图标加协议做一个 MVP 版本；这一版不要任何连接硬件的功能，只实现当前功能；MVP 要操作跟手、反应迅速、带版本号、带授权、代码量小；MVP 要能和连硬件版本一起装到同一台机器上」。

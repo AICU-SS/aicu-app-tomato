@@ -42,6 +42,10 @@ class LightView(context: Context) : View(context) {
     var light: TomatoLight? = null
     var host: Host? = null
 
+    /** 灯控链路状态（线 B 手机适配）：只画一个 3px 小点，不弹错、不打断计时 */
+    var lampStatus: LampStatus = LampStatus()
+        set(v) { field = v; invalidate() }
+
     /** 用户的"透明度"设定，乘到所有绘制透明度上 */
     var dim: Float = 1f
 
@@ -95,12 +99,39 @@ class LightView(context: Context) : View(context) {
     private var resizeW0 = 0f
     private var resizeH0 = 0f
 
+    /**
+     * 渲染看门狗：连续 3 帧画挂就永久降级成"纯色块 + 剩余时间"。
+     * 起因是真实发生过的一次 `Matrix.setScale` NPE —— 画挂的是 onDraw，服务还活着，
+     * 结果每帧都崩在主线程上，灯变成一块死玻璃。降级要保证"最差情况下还能看时间"。
+     */
+    private var drawFails = 0
+    private var degraded = false
+
     init {
         isClickable = true
         isFocusable = false
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (degraded) {
+            drawDegraded(canvas)
+            return
+        }
+        try {
+            drawNormal(canvas)
+            drawFails = 0
+        } catch (t: Throwable) {
+            drawFails++
+            android.util.Log.e("LightView", "onDraw failed $drawFails/3", t)
+            if (drawFails >= 3) {
+                degraded = true
+                context?.let { CrashLog.note(it, "渲染降级：" + (t.message ?: t.javaClass.simpleName)) }
+                runCatching { drawDegraded(canvas) }
+            }
+        }
+    }
+
+    private fun drawNormal(canvas: Canvas) {
         val lg = light ?: return
         val w = width.toFloat()
         val h = height.toFloat()
@@ -110,6 +141,44 @@ class LightView(context: Context) : View(context) {
             Form.ROUND -> drawRoundLight(canvas, lg, w, h, now)
             Form.BAR_V, Form.BAR_H -> drawBarLight(canvas, lg, w, h, now)
             Form.PANEL -> drawPanelLight(canvas, lg, w, h, now)
+        }
+    }
+
+    /** 保底形态：不碰 GlassPainter，只画底色 + 状态色描边 + 时间。 */
+    private fun drawDegraded(canvas: Canvas) {
+        val lg = light ?: return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 1f || h <= 1f) return
+        val r = min(w, h) * 0.11f
+        rect.set(0f, 0f, w, h)
+
+        fillPaint.color = Color.rgb(18, 21, 27)
+        fillPaint.alpha = 245
+        canvas.drawRoundRect(rect, r, r, fillPaint)
+
+        glyphPaint.style = Paint.Style.STROKE
+        glyphPaint.strokeWidth = dp(1.5f)
+        glyphPaint.color = GlassPainter.stageAccent(lg.stage)
+        glyphPaint.alpha = 200
+        canvas.drawRoundRect(rect, r, r, glyphPaint)
+
+        val now = SystemClock.elapsedRealtime()
+        val text = when (lg.stage) {
+            Stage.IDLE -> "25:00"
+            Stage.COMPLETED -> "完成"
+            else -> mmss(lg.remainingMs(now))
+        }
+        timerPaint.textSize = min(w, h) * (if (bar) 0.46f else 0.26f)
+        timerPaint.color = Color.WHITE
+        timerPaint.alpha = 235
+        canvas.drawText(text, w / 2, h / 2 + timerPaint.textSize * 0.34f, timerPaint)
+
+        if (!bar && !round) {
+            labelPaint.textSize = min(w, h) * 0.06f
+            labelPaint.color = Color.rgb(148, 163, 184)
+            labelPaint.alpha = 200
+            canvas.drawText("简化显示", w / 2, h * 0.72f, labelPaint)
         }
     }
 
@@ -196,6 +265,28 @@ class LightView(context: Context) : View(context) {
         // 右下角缩放抓手：单指拖它比双指捏合好找，也给鼠标/触控笔留了条路
         layoutGrip(w, h)
         if (!gripRect.isEmpty) drawGrip(canvas, if (lg.isActive()) 0.20f * op else 0.38f * op)
+
+        drawLampDot(canvas, w, h, op)
+    }
+
+    /**
+     * 灯控状态小点（线 B A6）：LINKED 绿 / OFFLINE 红 / LOCAL_ONLY 灰。
+     * 贴左下角，离右上角三枚角标与右下抓手都远，互不干扰。
+     * 面板太小就省略——不为一个小点挤掉正文。
+     */
+    private fun drawLampDot(canvas: Canvas, w: Float, h: Float, op: Float) {
+        if (min(w, h) < dp(96f)) return
+        val color = when (lampStatus.state) {
+            LampState.LINKED -> Color.rgb(0, 208, 154)
+            LampState.OFFLINE -> Color.rgb(232, 120, 88)
+            LampState.LOCAL_ONLY -> Color.rgb(120, 130, 145)
+        }
+        fillPaint.color = color
+        fillPaint.alpha = (255 * 0.75f * op).toInt().coerceIn(0, 255)
+        val r = dp(3.5f)
+        val x = dp(14f) + r
+        val y = h - dp(14f) - r
+        canvas.drawCircle(x, y, r, fillPaint)
     }
 
     private fun layoutGrip(w: Float, h: Float) {

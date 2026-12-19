@@ -1,7 +1,8 @@
 # 17 · 安卓 MVP 优化 + 固件版本计划（手机适配进度表）
 
-> 立档：2026-12-19。上游：`16-后续版本功能路线-候选池`（H/F/V/E 编号）· `14-灯控端口规约`（命令语义唯一真源）· `15-安卓系统能力边界` · `13-安卓端原生悬浮灯` · 仓根 `NEXT-STEPS.md` · `html/android/tomato-light/README.md`（v0.2.0 现状）。
+> 立档：2026-12-19。上游：`16-后续版本功能路线-候选池`（H/F/V/E 编号）· `14-灯控端口规约`（命令语义唯一真源）· `15-安卓系统能力边界` · `13-安卓端原生悬浮灯` · 仓根 `NEXT-STEPS.md` · `html/android/tomato-light/README.md`（v0.2.1 现状）。
 > 定位：**计划，不是待办台账**。把"安卓端该怎么优化"和"固件每个版本给手机什么"合成一条时间线；拍板后进 `html/TASKS.md §0`，不做完不挪走。
+> 2026-12-19 合并说明：本条线由两路并行推进——线 A P0（§2.5）与线 B 手机侧端口（§4.1）落在同一份源码、同一版本号 v0.2.1 上，§1 所有数字已按合并后的实测值重写。
 
 ---
 
@@ -18,14 +19,17 @@
 
 ## 1. 现状锚点（口径写清，别凭印象）
 
+> **口径：v0.2.1（2026-12-19 合并后实测重建）**。线 A P0 与线 B 手机侧端口骨架同处一个版本、共用一份源码，下表的数字是两条线叠加后的真实值；v0.2.0 的旧口径（73.1 KB / 74,839 B）已作废，勿再引用。
+
 | 项 | 值 | 来源 |
 |---|---|---|
-| MVP APK | **74,839 B（73.1 KB）** v0.2.0(5) · minSdk 31 / targetSdk 35 | `html/android/tomato-light/README.md` |
-| hw APK | 74,811 B（同功能，仅包名/标签不同） | 同上 |
-| 安卓源码 | 16 个文件 ≈ 82 KB；最大 `LightView.kt` 20.4 / `OverlayService.kt` 19.2 / `SetupActivity.kt` 9.6 / `protocol.html` 7.7 | 本地实测（2026-12-19） |
-| 驱动循环 | `handler.postDelayed(this, 100L)` 固定 100ms；熄屏只停重绘（`if (screenOn) invalidate()`），**不退频** | `OverlayService.kt:99` |
-| 状态持久化 | 每 5s + 每次事件 + `stopEverything()`；`START_STICKY` 已开 | 同上 |
-| 手机侧网络能力 | Manifest **无 `INTERNET`**、无明文 HTTP 例外 | `AndroidManifest.xml` |
+| MVP APK | **89,523 B（87.4 KB）** v0.2.1(6) · minSdk 31 / targetSdk 35 · 含线 A P0 + 线 B no-op 端口桩 | 本地 `assembleMvpRelease` 实测（2026-12-19 09:37） |
+| hw APK | **99,923 B（97.6 KB）** v0.2.1(6) · 含真 HTTP 灯控端口 | 本地 `assembleHwRelease` 实测（2026-12-19 09:49） |
+| 体积增量 | 对 v0.2.0 基线 74,839 B：MVP **+14,684 B**、hw **+25,112 B**。构成未做逐项归因，已知两项：新增 API 面把 Kotlin stdlib 拉宽、`assets/protocol.html` 7,909 B 仍打进 MVP（B1 未做） | 同上 |
+| 安卓源码 | 27 个文件（v0.2.0 的 16 + 线 A `CrashLog.kt`/`TomatoApp.kt`/3 个矢量图标 + 线 B `LampStatus.kt`/双 `LightPortImpl.kt`/`network_security_config.xml`） | 本地实测（2026-12-19） |
+| 驱动循环 | 亮屏 `TICK_ON_MS=100` / 熄屏 `TICK_OFF_MS=1000`，亮熄屏广播里立即换挡并刷一次通知；熄屏期间通知每 30s 刷一次 | `OverlayService.kt`（v0.2.1） |
+| 状态持久化 | 每 5s + 每次事件 + `stopEverything()`；`START_STICKY` 已开（实测崩溃后 overlay 自恢复并续走计时） | 同上 |
+| 手机侧网络能力 | Manifest **已有 `INTERNET` + 明文例外**（线 B 落地的写法与本文 §5 Q3 建议不同，偏差见 §4.1） | `AndroidManifest.xml` |
 | html 母体测试 | 718/718（36 套，2026-12-17 本地实测） | `html/TASKS.md §2` |
 | fw sim | 47/47 断言（2026-12-17 msys2 复跑） | `fw/README.md` |
 | 固件灯效 | `gLed.begin()` 之后**再没有一次 `gLed` 调用**；`SET_MODE` 走到 `ConfigManager::setMode()` 就停 | `c6/main.ino` |
@@ -45,6 +49,8 @@
 | **A3** | 渲染看门狗 | 连续 3 次 `invalidate`/`onDraw` 抛异常 → 永久降级成纯色块 + 一行剩余时间，不再画玻璃 | 已经历过一次 `Matrix.setScale` NPE 致命崩，不能再靠运气 | 注入一次假异常，灯仍在、服务不重启 |
 | **A4** | 通知快捷 | 常驻通知挂「暂停/继续」+「收灯」两个 `PendingIntent`；用**显式 `ACTION_*`** 不用 toggle | 不必把灯拖出来点；口袋里也能停 | 通知栏直按能暂停；`dumpsys` 里服务与通知计数正常 |
 
+> **2026-12-19 已全部落码，A1/A2/A4 模拟器上机验证，A3 只做了代码路径（未注入假异常）。证据见 §2.5。**
+
 ### 2.2 P1 — 做小与收口
 
 | 号 | 事项 | 做法 | 备注 |
@@ -61,6 +67,19 @@ V1 灯条文字方向（待拍板：横排更像通知但挤宽度）· V3 透�
 ### 2.4 明确不做
 
 系统真 blur · 采屏 `MediaProjection` · PiP / 气泡 · 上架商店适配 · Compose / 第三方玻璃库 · 圆灯改实心（沿用 `13`/`16` 档已拍板结论）。
+
+### 2.5 线 A P0 落地记录（2026-12-19 · mvp flavor；hw 共用同一份源码同受益）
+
+| 号 | 落点 | 实测结果 |
+|---|---|---|
+| **A1** | `OverlayService.kt`：`TICK_ON_MS=100L` / `TICK_OFF_MS=1000L`；亮熄屏广播里 `removeCallbacks + postDelayed(…, 当前档)` 立即换挡；`onCreate` 用 `PowerManager.isInteractive` 初始化；熄屏时通知改为每 30s 刷一次 | AVD `t31`（API 31）专注中：亮屏 30s 进程 CPU **590 jiffies（≈19.7%）**；按电源键熄屏后 30s **0 jiffies**；唤醒即时恢复 tick。**注意**：模拟器熄屏后进程被整段冻结，所以"熄屏期间是否仍准点 1s 跳"在模拟器上验不了；计时按时间戳算不受影响，真机再确认一次 |
+| **A2** | 新增 `CrashLog.kt`（纯 `java.io`，不引 `kotlin.io` 集合扩展；`filesDir/crash-<ts>.txt` 留 5 份 + `notes.log` 留 20 行）+ `TomatoApp.kt`（`Application` 装 handler）+ 设置页按需出现的「诊断日志（崩溃 N 次）」→ 弹窗 + 一键复制 | `adb shell am crash` 打一次后：`files/crash-20261219-094350.txt`（793 B）落盘，含 `app= / version=0.2.1(6) / android=12 / sdk 31 / thread=main / at=` + 完整堆栈；重启后设置页出现「诊断日志（崩溃 1 次）」。顺带确认 `START_STICKY`：进程被打死后 overlay 自动回来、计时续走（21:58） |
+| **A3** | `LightView.kt`：`onDraw` 包 try/catch，旧逻辑抽成 `drawNormal()`；连续 3 帧失败 → `degraded=true` + `CrashLog.note()` + `drawDegraded()`（纯色块 + 状态色描边 + 时间 + "简化显示"） | 只证明降级分支能编译进包、代码路径可达；**未做假异常注入**，判据（注入后灯仍在、服务不重启）仍欠一次真实证据 |
+| **A4** | `OverlayService.kt`：新增显式 `ACTION_PAUSE` / `ACTION_RESUME`（不做 toggle），`onStartCommand` 早返回分支处理；`buildNotification()` 改 builder 式，只在专注/休息态挂暂停或继续键；新增 `ic_pause/ic_play/ic_stop.xml`，收灯键由 `ic_ring` 换成 `ic_stop` | 通知展开可见「继续」「收灯」（暂停态只出「继续」= 按状态挂键生效）；点「继续」后文案 `专注已暂停 · 24:29` → `专注中 · 24:20` 且秒数正常推进；`dumpsys` 记 `isForeground=true foregroundId=1001 foregroundNoti actions=2` |
+
+**两条体积纪律**（已写进 `CrashLog.kt` 文件头）：①不引 `kotlin.io` / `kotlin.collections` 扩展族（`readText`/`writeText`/`sortedByDescending`/`takeLast`/`joinToString`/`buildString` 会把整族拉进 dex，实测 **+2.7 KB**）；②日志自己拼 `StringBuilder`，不用格式化库。
+
+**体积现状与下一刀**：MVP 89,523 B，比 v0.2.0 基线多 14,684 B。已知两处可回收：`assets/protocol.html`（7,909 B，B1 只打进 hw 即可去掉）、协议页 `ProtocolActivity` 及其 WebView 引用。**在 B1 落地前，不要再对外引用"73 KB"这个数字。**
 
 ---
 
@@ -85,15 +104,50 @@ V1 灯条文字方向（待拍板：横排更像通知但挤宽度）· V3 透�
 
 | # | 能力 | 固件版本 | 手机侧动作 | 手机侧判据 | 状态 |
 |---|---|---|---|---|---|
-| **A1** | 手填 IP 发一条 `SET_MODE` | v2.1.0 | Manifest 加 `INTERNET` + 明文 HTTP 例外；新增 `HttpLightTransport`（`HttpURLConnection`，1.5s 超时，最多重试 2 次且同 `id`）；设置页「灯地址」+「测试连接」 | 点开始 1s 内灯变绿呼吸；点暂停灯压暗 | ⬜ |
-| **A2** | 能力协商 | v2.1.1 | 启动读 `/ping` 的 `caps`；无 `set_mode` → 只计时不控灯，面板出「仅计时」 | 装到旧固件上不崩、不假装控灯 | ⬜ |
-| **A3** | 发送侧限流与幂等 | v2.1.1 | 自限 1 条/秒（同 mode 的重复请求合并）；重试复用 `id` | 快速连点暂停/继续 10 次，灯不错乱、无错误堆积 | ⬜ |
-| **A4** | 自动发现 | v2.2.0 | 四级：缓存 IP（10min）→ mDNS → UDP 40404 → 手填；结果回写 prefs | 灯重启换 IP 后 5s 内自动找回；全失败静默退纯本地、不弹错 | ⬜ |
-| **A5** | 状态回读 | v2.2.0 | 每 10s 拉 `/status`；与本地不一致时**只提示不纠正** | 手改灯后 10s 内面板出「灯状态不一致」小点 | ⬜ |
-| **A6** | 断连降级 | v2.1.1 | 超时 → 标离线 → 60s 后重试；UI 只有一个小点 | 拔灯电 60s：App 计时不断、不报错；插回来自动补发当前 mode | ⬜ |
-| **A7** | BLE 观察 | v2.4.0+ | `BluetoothLeScanner` 前台短扫，按 service UUID 过滤，退出即停 | 设置页能扫到名字/档位，不写 GATT | ⬜ |
+| **A1** | 手填 IP 发一条 `SET_MODE` | v2.1.0 | Manifest 加 `INTERNET` + 明文 HTTP 例外；新增 `HttpLightTransport`（`HttpURLConnection`，1.5s 超时，最多重试 2 次且同 `id`）；设置页「灯地址」+「测试连接」 | 点开始 1s 内灯变绿呼吸；点暂停灯压暗 | ✅ 已落码（2026-12-19，见 §4.1） |
+| **A2** | 能力协商 | v2.1.1 | 启动读 `/ping` 的 `caps`；无 `set_mode` → 只计时不控灯，面板出「仅计时」 | 装到旧固件上不崩、不假装控灯 | ✅ 已落码（含"无 caps 退 v1 最小集"判定） |
+| **A3** | 发送侧限流与幂等 | v2.1.1 | 自限 1 条/秒（同 mode 的重复请求合并）；重试复用 `id` | 快速连点暂停/继续 10 次，灯不错乱、无错误堆积 | ✅ 已落码 |
+| **A4** | 自动发现 | v2.2.0 | 四级：缓存 IP（10min）→ mDNS → UDP 40404 → 手填；结果回写 prefs | 灯重启换 IP 后 5s 内自动找回；全失败静默退纯本地、不弹错 | ⬜ 本轮不做 |
+| **A5** | 状态回读 | v2.2.0 | 每 10s 拉 `/status`；与本地不一致时**只提示不纠正** | 手改灯后 10s 内面板出「灯状态不一致」小点 | ⬜ 本轮不做 |
+| **A6** | 断连降级 | v2.1.1 | 超时 → 标离线 → 60s 后重试；UI 只有一个小点 | 拔灯电 60s：App 计时不断、不报错；插回来自动补发当前 mode | ✅ 已落码 |
+| **A7** | BLE 观察 | v2.4.0+ | `BluetoothLeScanner` 前台短扫，按 service UUID 过滤，退出即停 | 设置页能扫到名字/档位，不写 GATT | ⬜ 本轮不做 |
+
+> **本轮（2026-12-19）落地范围**：A1+A2+A3+A6 最小闭环，全部在 `hw` flavor；`mvp` flavor 用 no-op 端口桩，不含任何网络代码。A4/A5/A7 留待固件 v2.2.0+。用户拍板：在 master 上做、保留工作区既有线 A P0 改动直接叠加、不新建分支。
 
 **进度口径**：A1 是最小可用闭环（做完这条番茄灯才从"手机上的动画"变成"能控的硬件"）；**A2/A3/A6 必须与 A1 同批**——否则第一次断网就会被当 bug 报；A4/A5 属于"装机即用"，可以晚一版。
+
+---
+
+## 4.1 落地记录（2026-12-19 · A1/A2/A3/A6 最小闭环）
+
+**代码落点**（全在 `html/android/tomato-light/`）：
+
+| 文件 | 作用 |
+|---|---|
+| `app/src/main/java/.../LampStatus.kt` | 端口接口 `LightPort` + 三态 `LampState`（LOCAL_ONLY/LINKED/OFFLINE）+ `LampStatus`。纯数据，两 flavor 共享 |
+| `app/src/hw/java/.../LightPortImpl.kt` | 真实现：`HttpURLConnection` GET `/ping` + POST `/api/aicu/cmd`；独立 `HandlerThread`；协商 / 限流 / 幂等 / 60s 重试 / 私网校验 |
+| `app/src/mvp/java/.../LightPortImpl.kt` | no-op 桩（2.4KB，零 `java.net.*`），演示版不含连硬件代码 |
+| `app/src/main/res/xml/network_security_config.xml` | 明文例外（见下方 Q3 偏差） |
+| `AndroidManifest.xml` | `INTERNET` + `networkSecurityConfig` 引用 |
+| `OverlayService.kt` | 持有端口、订阅状态回调；只在**状态迁移点**（开始/暂停/继续/收灯/阶段到点/重显）调 `reportLamp()`，100ms tick 里零网络 |
+| `LightView.kt` | 左下角 3.5dp 小点：LINKED 绿 / OFFLINE 红 / LOCAL_ONLY 灰 |
+| `SetupActivity.kt` | 「灯地址」输入 + 「测试」按钮；改地址广播通知运行中的服务重协商 |
+
+**四个关键判断**（对应 §5 拍板）：
+
+- **Q1（curve）**：采纳 §5 建议——走 `14` 档"设备侧展开"，手机只发 `mode` 0–3，`specs/` 不动。固件 `SET_MODE` 只存不用，灯效由固件自己展开。
+- **Q2（亮度衰减）**：采纳 §5 (b)——手机只发 `mode + duration_sec`，固件本地线性推进。本轮手机侧发的 `duration_sec` 是**本轮剩余秒数**，不是每帧刷新（限流 1 条/秒容不下）。
+- **Q3（明文例外）**：⚠️ **平台偏差，必须记录**。理想是"只对私网段开明文"，但 Android `network_security_config` 的 `<domain>` 对 **IP 字面量只能精确匹配**，无法用 `192.168.` 网段前缀 + `includeSubdomains` 放行；灯地址是用户手填的任意 IP，编译期 XML 无法预置。落地取舍：**XML 用 `base-config cleartextTrafficPermitted=true` 放行（否则 targetSdk 35 下灯根本连不上），"只连局域网"的真实边界由 `LightPortImpl.normalize()` 的 IPv4 私网校验兑现**（只收 10./172.16-31./192.168./127.，公网 IP 与域名一律返回空串=不控灯）。未用 manifest 的 `usesCleartextTraffic` 整体开关。**升 targetSdk 36 时需补本地网络权限（15 档 §4），本轮 targetSdk 仍 35 不受影响。**
+- **Q4（灯珠实物）**：本轮为纯手机侧适配，不涉及灯效对版；固件 v2.1.0（H1）仍待做。**现在装真机点开始只会看到 HTTP 200，灯不会亮**——这是 §1 "灯不会亮，前面所有协议都是纸面" 的地基，不是手机侧的 bug。
+
+**A2 协商的一个反直觉点**：当前固件 `/ping` 只返回 `{"device_ts":…,"armed":…}`，**没有 `caps`**（固件 T2 属 v2.1.1 待做）。按 `14` 档 §3.5「老固件没有 proto/caps → 退到 v1 最小集 = set_mode」，实现里判定为 `!caps -> canControl=true`，**不误判成"仅计时"**；只有明确返回了 `caps` 且不含 `set_mode`，才退 LOCAL_ONLY。否则最小闭环永远连不上灯。
+
+**验证证据（2026-12-19 本地实测）**：
+
+- `gradle assembleHwDebug assembleMvpDebug` → **BUILD SUCCESSFUL**（70 tasks）。编译期抓到并修复两处真实 bug：双 `companion object` 冲突、4xx 响应走 `inputStream` 抛异常导致"不重试"判定失效（改走 `errorStream`）。
+- **flavor 隔离**：`hwDebug/LightPortImpl.class = 21,716 B`（含完整 HTTP），`mvpDebug/LightPortImpl.class = 2,468 B`；javap 反编译确认 mvp 桩无 `java.net.*` / HttpURLConnection / API 路径调用。
+- **协议字段静态核对**：手机发 `{"cmd":1,"mode":0-3,"duration_sec":…,"v":1,"paused":0/1,"id":8hex,"src":"android"}` 逐字段对上固件 `HttpEventsApi.cpp` 的 `_hasToken("cmd":1)` + `strstr("mode":)/("duration_sec":)` 解析器；`cmd` 一位数、`src` 不撞 ARM/DISARM/PING token，守住了 `14` 档 §1.1 三条红线。
+- **未验证项**（无硬件、无 AVD）：真机点开始灯变绿呼吸（依赖固件 v2.1.0 + 灯珠实物）、快速连点 10 次的灯侧表现、拔电 60s 的端到端补发。手机侧逻辑已就位，但这些判据必须有灯才能验。
 
 ---
 
@@ -124,6 +178,7 @@ V1 灯条文字方向（待拍板：横排更像通知但挤宽度）· V3 透�
 - Manifest 现在**没有 `INTERNET`**，也没有明文例外。局域网 `http://` 在 targetSdk ≥28 默认被禁——不改这两处，v2.1.0 做完也连不上。
 - 做法：加 `INTERNET` + `network_security_config.xml`（只对局域网开 `cleartextTrafficPermitted`），别整体开 `usesCleartextTraffic`。
 - 另：`15 档 §4` 记的 **Android 16 本地网络权限**，升 targetSdk 36 前必须补，否则升一次版本就断链。
+- **2026-12-19 进展**：`INTERNET` + `network_security_config.xml` 已落（线 B）。实际写法与本节建议有偏差：Android 的 `<domain>` 对 IP 字面量只能精确匹配，手填 IP 无法在编译期预置，于是改成 `base-config` 整体放行 + 代码层 IPv4 私网校验兜底。偏差细节与理由见 §4.1 Q3。**targetSdk 36 与本地网络权限仍是欠账。**
 
 ### Q4 灯珠实物在不在？
 
@@ -133,7 +188,7 @@ V1 灯条文字方向（待拍板：横排更像通知但挤宽度）· V3 透�
 
 ## 6. 顺序（可并行的两条，汇合点只有一个）
 
-1. **今天就能开**：线 A 的 A1–A4（熄屏降频 / 崩溃日志 / 看门狗 / 通知快捷）——纯 App 侧，不依赖固件。
+1. **今天就能开**：线 A 的 A1–A4（熄屏降频 / 崩溃日志 / 看门狗 / 通知快捷）——纯 App 侧，不依赖固件。**（2026-12-19：已落码，A1/A2/A4 上机验过，A3 待假异常注入）**
 2. **同时开**：v2.1.0 灯效，`sim/` 门内可完成并断言（Q4 前半段）。
 3. **汇合点**：实物对版通过 → 做 A1 + A2 + A3 + A6（手机最小闭环），这时才第一次看到"手机点开始、桌上的灯变绿"。
 4. 之后才谈发现与回读（v2.2.0 / A4 / A5），再之后是解析器与上行事件。

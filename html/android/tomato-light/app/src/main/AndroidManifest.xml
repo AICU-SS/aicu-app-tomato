@@ -12,12 +12,16 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- 长按「关闭本轮」收灯时的短振动反馈（普通权限，安装即得，不弹窗） -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 线 B 手机适配：hw flavor 用 HTTP 控局域网的灯；mvp flavor 虽也声明但代码里零网络调用 -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
+        android:name=".TomatoApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_label"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
